@@ -1110,3 +1110,15 @@ html.rk-on canvas {
 .planet-label.pending {
   visibility: hidden !important;
 }
+
+/* ---------- gezegen odasına giriş (inceleme çekmecesi) ---------- */
+:root:root .drawer .room-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0 14px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font: 700 14px var(--display);
+  text-decoration: none;
+}
