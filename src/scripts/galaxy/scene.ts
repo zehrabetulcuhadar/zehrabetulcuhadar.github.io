@@ -9,7 +9,7 @@ import { CHARACTERS } from './characters';
 import type { Character, CharacterState } from './characters/kit';
 import { confetti } from './effects';
 import { DOT } from './sky';
-import { topics, posts, hobbies } from '../../data/site';
+import { topics, posts, hobbies, neighbors } from '../../data/site';
 import { L, lang, translate } from '../i18n';
 
 export type Theme = 'day' | 'night';
@@ -32,6 +32,12 @@ interface GalaxyOptions {
 }
 
 const SCOPE_FOV = 30;
+/**
+ * Komşu galaksinin uzaydaki sabit yeri: kendi güneş sistemimin çok dışında, arkada.
+ * Kamerayla birlikte gelmez; açılışta uzakta görünür, Gözlemevinden "Komşuları gözetle" ile yakından bakılır.
+ * Masaüstünde açılış görüntüsünün sol üstüne, telefonda ve tablette galaksinin arkasına (üstüne) düşer.
+ */
+const HOOD = { desk: [-34, -6, -58], mob: [-12, 4, -44] } as const;
 
 const THEMES = {
   day: {
@@ -67,6 +73,14 @@ export class Galaxy {
   private about!: PlanetBody;
   private growth!: PlanetBody;
   private contact!: PlanetBody;
+  /**
+   * Komşu galaksi: kuzenlerimin gezegenleri. Birbirinin etrafında dönen ikili bir sistem;
+   * galaksi düzleminin biraz altında ve arkasında, her ekranda (telefon, tablet, masaüstü) açılış ve gökyüzü
+   * görünümlerinin içinde kalacak bir yerde durur. Galaksi yavaşça dönerken bu sistem yerinde kalır.
+   */
+  private hood = new THREE.Group();
+  private hoodDisc?: THREE.Points;
+  private hoodLabel?: HTMLElement;
   private moons: THREE.Mesh[] = [];
   private sunMat: THREE.ShaderMaterial;
   private bgStars: THREE.Points;
@@ -288,6 +302,37 @@ export class Galaxy {
       });
     });
 
+    // komşu galaksi: iki gezegen ortak bir merkezin etrafında karşılıklı döner
+    if (neighbors.length) {
+      this.scene.add(this.hood);
+      this.hood.rotation.x = 0.32;
+      neighbors.forEach((n, j) => {
+        this.add(
+          {
+            key: 'neighbor',
+            char: n.char,
+            name: L(n.name),
+            color: n.color,
+            surface: 'rocky',
+            // yan yana dururlar (birbirini örtmesinler): ilki solda, ikincisi sağda
+            orbit: 3.6,
+            size: 1.5,
+            speed: 0,
+            phase: j === 0 ? Math.PI : 0,
+            y: 0,
+            nb: n.id,
+          },
+          this.hood,
+        );
+      });
+      this.hoodDisc = createHoodDisc(1.9);
+      this.hood.add(this.hoodDisc);
+      this.hoodLabel = document.createElement('div');
+      this.hoodLabel.className = 'hood-label';
+      this.hoodLabel.textContent = L('Komşu galaksi');
+      o.labels.appendChild(this.hoodLabel);
+    }
+
     this.ufo = new Ufo(this.scene);
     this.alien = new Alien(this.scene);
     this.meteors = new Meteors(this.scene);
@@ -334,8 +379,8 @@ export class Galaxy {
     this.renderer.setAnimationLoop(this.frame);
   }
 
-  private add(opts: Parameters<typeof createPlanet>[1]) {
-    const b = createPlanet(this.world, opts, this.o.labels);
+  private add(opts: Parameters<typeof createPlanet>[1], parent: THREE.Object3D = this.world) {
+    const b = createPlanet(parent, opts, this.o.labels);
     this.bodies.push(b);
     return b;
   }
@@ -390,6 +435,12 @@ export class Galaxy {
     this.sunMat.uniforms.uA.value.set(th.sunA);
     this.sunMat.uniforms.uB.value.set(th.sunB);
     (this.sgr.stars.material as THREE.PointsMaterial).color.set(th.line);
+    if (this.hoodDisc) {
+      const hm = this.hoodDisc.material as THREE.PointsMaterial;
+      hm.blending = night ? THREE.AdditiveBlending : THREE.NormalBlending;
+      hm.opacity = night ? 0.55 : 0.4;
+      hm.needsUpdate = true;
+    }
     (this.sgr.lines.material as THREE.LineBasicMaterial).color.set(th.line);
   }
 
@@ -431,6 +482,23 @@ export class Galaxy {
   get planets() {
     return this.bodies;
   }
+  private ctA = new THREE.Vector3();
+  private ctB = new THREE.Vector3();
+  /** Roket imleç için: farenin altındaki gezegenin ekrandaki merkezi ve yarıçapı (piksel). Yoksa null. */
+  cursorTarget() {
+    const b = this.hoveredAny;
+    if (!b || this.hoverStar || this.insp || this.scopeOn || this.pointer.overUi) return null;
+    if (document.documentElement.classList.contains('reading')) return null;
+    const P = b.holder.getWorldPosition(this.ctA);
+    this.ctB.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(b.opts.size).add(P);
+    P.project(this.camera);
+    this.ctB.project(this.camera);
+    if (P.z > 1) return null;
+    const x = (P.x * 0.5 + 0.5) * innerWidth,
+      y = (-P.y * 0.5 + 0.5) * innerHeight;
+    const r = Math.abs((this.ctB.x - P.x) * 0.5 * innerWidth);
+    return { x, y, r, id: b };
+  }
   /** Gezegenin ekrandaki yeri (piksel). */
   screenOf(b: PlanetBody) {
     b.holder.getWorldPosition(this.tmp).project(this.camera);
@@ -444,6 +512,11 @@ export class Galaxy {
     // gezegen (süsleriyle birlikte) merceğin yaklaşık üçte ikisini doldursun
     const R = b.opts.size * 2.05;
     const d = (R * innerHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(SCOPE_FOV / 2)) * 0.82 * r);
+    if (b.opts.key === 'neighbor') {
+      // komşu galaksiye önden bakılır: iki komşu yan yana durur, biri öbürünü örtmez
+      pos.set(P.x, P.y + d * 0.28, P.z + d * 0.96);
+      return;
+    }
     // yörüngeye teğet yönden, hafif yukarıdan bakar: güneş görüş alanının dışında kalır
     const rx = P.x,
       rz = P.z,
@@ -522,11 +595,15 @@ export class Galaxy {
 
   private fov = 48;
   private baseFov() {
-    return innerWidth < 900 ? 64 : 48;
+    return innerWidth < 700 ? 64 : 48;
   }
 
   private mobile() {
-    return innerWidth < 900;
+    return innerWidth < 700;
+  }
+  /** Masaüstü düzeninde ekranın ne kadar geniş olduğu: 1 = normal yatay ekran, küçüldükçe dikey tablet. */
+  private wide() {
+    return Math.max(0.4, Math.min(1, innerWidth / innerHeight / 1.6));
   }
 
   /** Menüden bir bölüme gidince kamera ara bölümlerden geçmeden, yay çizerek doğrudan uçar. */
@@ -564,14 +641,17 @@ export class Galaxy {
     const f = this.kf.set(-r.z, 0, r.x).multiplyScalar(side); // bakış yönü
     if (m) {
       // telefonda kart alttadır: gezegen ekranın üst üçte birinde durur
-      pos.copy(P).addScaledVector(f, -s * 9);
-      pos.y += s * 2;
-      look.copy(P).addScaledVector(r, s * 1.3); // hafifçe dışa bak: güneş kenardan yarım görünmesin
-      look.y -= s * 3;
+      pos.copy(P).addScaledVector(f, -s * 6.6);
+      pos.y += s * 1.8;
+      look.copy(P).addScaledVector(r, s * 0.35); // hafifçe dışa bak: güneş kenardan yarım görünmesin
+      look.y -= s * 1.35;
     } else {
-      pos.copy(P).addScaledVector(f, -s * 6.2);
+      // dikey tablette ekran dar ve uzun: kamera biraz geri çekilir, gezegen kartın yanındaki dar alana sığar
+      const k = this.wide(),
+        far = 1 / Math.pow(k, 0.7);
+      pos.copy(P).addScaledVector(f, -s * 6.2 * far);
       pos.y += s * 1.5;
-      look.copy(P).addScaledVector(r, s * 2.1);
+      look.copy(P).addScaledVector(r, s * 2.1 * Math.pow(k, 0.9) * far);
       look.y += i === 1 ? s * 0.5 : s * 0.15;
     }
   }
@@ -617,7 +697,8 @@ export class Galaxy {
     const P = I.b.holder.getWorldPosition(this.tmp);
     const R = I.b.opts.size;
     const m = this.mobile();
-    const dist = R * (m ? 7.6 : 6.3) * I.zoom;
+    const kw = m ? 1 : this.wide();
+    const dist = R * (m ? 7.6 : 6.3 / Math.pow(kw, 0.7)) * I.zoom;
     const ce = Math.cos(I.el);
     pos.set(P.x + Math.sin(I.az) * ce * dist, P.y + Math.sin(I.el) * dist, P.z + Math.cos(I.az) * ce * dist);
     look.copy(P);
@@ -625,8 +706,9 @@ export class Galaxy {
     const shift = R * I.zoom;
     if (m) look.y -= shift * 1.5;
     else {
-      look.x += Math.cos(I.az) * shift * 1.25;
-      look.z -= Math.sin(I.az) * shift * 1.25;
+      const sh = 1.25 * Math.pow(kw, 0.9) / Math.pow(kw, 0.7);
+      look.x += Math.cos(I.az) * shift * sh;
+      look.z -= Math.sin(I.az) * shift * sh;
       look.y += shift * 0.1;
     }
   }
@@ -820,6 +902,20 @@ export class Galaxy {
     confetti(this.o.labels, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, this.o.reduce ? 0 : 80);
   }
 
+  /** Komşu galaksiyi yerine koyar; açılışta galaksiyle birlikte merkezden doğar. */
+  private placeHood() {
+    if (!neighbors.length) return;
+    const H = this.mobile() ? HOOD.mob : HOOD.desk;
+    const w = this.world.scale.x;
+    this.hood.position.set(H[0] * w, H[1] * w, H[2] * w);
+    this.hood.scale.setScalar(Math.max(0.001, w));
+  }
+
+  /** Komşu gezegenlerden biri: tıklanınca açılan kartta sitesine bağlantı vardır. */
+  neighbor(id: string) {
+    return this.bodies.find((b) => b.opts.nb === id) ?? null;
+  }
+
   /**
    * Takımyıldızı gökyüzünde gerçek bir yerde durur (ekrana yapışık değil):
    * açılış görüntüsünün sağ üstüne denk gelecek yönde, uzakta. Kamera hareket edince doğal olarak kayar.
@@ -881,6 +977,7 @@ export class Galaxy {
     this.bodies.forEach((b) => (b.material.uniforms.uNight.value = this.night));
     this.moons.forEach((m) => ((m.material as THREE.ShaderMaterial).uniforms.uNight.value = this.night));
     this.world.rotation.y += dt * 0.005 * spd;
+    if (this.hoodDisc) this.hoodDisc.rotation.y += dt * 0.04 * spd;
     this.bodies.forEach((b) => {
       b.pivot.rotation.y += b.opts.speed * dt * spd * (this.insp ? 0.12 : sec === 3 ? 0.35 : 1);
       b.mesh.rotation.y += dt * 0.18 * spd;
@@ -897,6 +994,7 @@ export class Galaxy {
     this.keyframe(i, this.A.pos, this.A.look);
     this.keyframe(Math.min(i + 1, 4), this.B.pos, this.B.look);
     const e = this.smooth(0.12, 0.88, f);
+    this.placeHood();
     this.goal.pos.lerpVectors(this.A.pos, this.B.pos, e);
     this.goal.look.lerpVectors(this.A.look, this.B.look, e);
     if (this.scopeOn) this.scopeGoal(this.goal.pos, this.goal.look);
@@ -1246,18 +1344,23 @@ export class Galaxy {
                 'sgr',
                 '<small>Yay takımyıldızı ♐︎</small><span>Yay burcuyum, doğum günüm 25 Kasım 🎂</span><span>Tıkla, kutlayalım!</span>',
               ]
-            : this.hoverUfo
-              ? ['ufo', '<small>Kimliği belirsiz uçan cisim</small><span>👽 Yakalamak için tıkla!</span>']
-              : this.hoverCat
-                ? ['cat', '<small>Ay kedi ☾</small><span>Uyuyor... 🐾</span><span>Dokun, güneş doğsun</span>']
-                : this.hoverSun
-                  ? [
-                      'sun',
-                      this.theme === 'day'
-                        ? '<small>Güneş</small><span>☀ Dokun, aya dönüşsün</span>'
-                        : '<small>Ay</small><span>☾ Dokun, güneş doğsun</span>',
-                    ]
-                  : null;
+            : this.hoveredAny?.opts.key === 'neighbor'
+              ? [
+                  'nb' + this.hoveredAny.opts.nb,
+                  `<small>${L('Komşu galaksi')}</small><span>${this.hoveredAny.opts.name}</span><span>${L('Dokun, kapısını çal')}</span>`,
+                ]
+              : this.hoverUfo
+                ? ['ufo', '<small>Kimliği belirsiz uçan cisim</small><span>👽 Yakalamak için tıkla!</span>']
+                : this.hoverCat
+                  ? ['cat', '<small>Ay kedi ☾</small><span>Uyuyor... 🐾</span><span>Dokun, güneş doğsun</span>']
+                  : this.hoverSun
+                    ? [
+                        'sun',
+                        this.theme === 'day'
+                          ? '<small>Güneş</small><span>☀ Dokun, aya dönüşsün</span>'
+                          : '<small>Ay</small><span>☾ Dokun, güneş doğsun</span>',
+                      ]
+                    : null;
       this.tip.classList.toggle('on', !!msg);
       if (msg) {
         this.tip.style.left = `${this.pointer.px + 22}px`;
@@ -1318,25 +1421,60 @@ export class Galaxy {
       const r = el.getBoundingClientRect();
       if (r.width) shown.push({ x0: r.left - 8, x1: r.right + 8, y0: r.top - 30, y1: r.bottom + 6 });
     }
+    let labelCount = 0;
+    const few = this.mobile() && !this.explore;
     for (const it of items) {
       const b = it.b;
       let vis = it.z < 1 && Math.abs(it.nx) < 1.05 && Math.abs(it.ny) < 1.05 && b.hover < 0.5 && !this.flight;
-      if (b.opts.key === 'topic' && sec !== 3 && sec !== 0 && !this.explore) vis = false;
+      if ((b.opts.key === 'topic' || b.opts.key === 'neighbor') && sec !== 3 && sec !== 0 && !this.explore) vis = false;
       if (this.scopeOn || this.insp || (b.opts.key === 'about' && sec === 1 && !this.explore)) vis = false;
+      if (vis && few && labelCount >= 6) vis = false;
       if (vis) {
-        const w = (b.label.offsetWidth || 80) / 2 + 4;
+        const w = (b.label.offsetWidth || 80) / 2 + (few ? 10 : 4);
         const box = { x0: it.x - w, x1: it.x + w, y0: it.y - 2, y1: it.y + 26 };
         const a = this.explore ? undefined : this.avoid[sec];
         if (a && box.x0 < a.right + 12 && box.x1 > a.left - 12 && box.y0 < a.bottom + 34 && box.y1 > a.top - 30)
           vis = false;
         else if (shown.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) vis = false;
-        else shown.push(box);
+        else {
+          shown.push(box);
+          labelCount++;
+        }
       }
       b.label.style.opacity = vis ? '1' : '0';
       b.label.classList.toggle('on', vis);
       if (vis) {
         b.label.style.left = `${it.x}px`;
         b.label.style.top = `${it.y}px`;
+      }
+    }
+    // "Komşu galaksi" başlığı: ikili sistemin üstünde, gezegen etiketleriyle aynı kurallarla
+    if (this.hoodLabel) {
+      this.hood.getWorldPosition(this.tmp);
+      this.tmp.y += 5;
+      this.tmp.project(this.camera);
+      const x = (this.tmp.x * 0.5 + 0.5) * innerWidth,
+        y = (-this.tmp.y * 0.5 + 0.5) * innerHeight;
+      let vis =
+        this.tmp.z < 1 &&
+        (sec === 0 || sec === 3 || !!this.explore) &&
+        Math.abs(this.tmp.x) < 1 &&
+        Math.abs(this.tmp.y) < 1 &&
+        !this.scopeOn &&
+        !this.insp &&
+        !this.flight;
+      if (vis) {
+        const w = (this.hoodLabel.offsetWidth || 90) / 2 + 4;
+        const box = { x0: x - w, x1: x + w, y0: y - 2, y1: y + 22 };
+        const a = this.explore ? undefined : this.avoid[sec];
+        if (a && box.x0 < a.right + 12 && box.x1 > a.left - 12 && box.y0 < a.bottom + 34 && box.y1 > a.top - 30)
+          vis = false;
+        else if (shown.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) vis = false;
+      }
+      this.hoodLabel.classList.toggle('on', vis);
+      if (vis) {
+        this.hoodLabel.style.left = `${x}px`;
+        this.hoodLabel.style.top = `${y}px`;
       }
     }
   }
@@ -1357,4 +1495,37 @@ function safeChar(key: string): Character {
     console.error(`karakter kurulamadı: ${key}`, e);
     return { group: new THREE.Group(), update: () => {}, poke: () => {} };
   }
+}
+
+/** Komşu galaksinin silik yıldız diski: iki kollu küçük bir sarmal (amber ve mor, iki kuzenin renkleri). */
+function createHoodDisc(k = 1) {
+  const N = 360;
+  const pos = new Float32Array(N * 3);
+  const col = new Float32Array(N * 3);
+  const a = new THREE.Color('#F5A524'),
+    b = new THREE.Color('#8B7CF6'),
+    w = new THREE.Color('#FFFFFF'),
+    c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    const arm = i % 2;
+    const t = Math.random();
+    const r = (0.8 + t * 2.4) * k;
+    const ang = arm * Math.PI + t * 4.2 + (Math.random() - 0.5) * 0.7;
+    pos.set([Math.cos(ang) * r, (Math.random() - 0.5) * 0.25 * k * (1 - t * 0.5), Math.sin(ang) * r], i * 3);
+    c.copy(arm ? b : a).lerp(w, Math.random() * 0.5);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({
+    map: DOT,
+    size: 0.16 * k,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  return new THREE.Points(g, m);
 }

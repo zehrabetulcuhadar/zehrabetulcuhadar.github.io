@@ -1,0 +1,214 @@
+/* ---------- komşu galaksi: kuzenlerimin gezegenleri (galaksi başlığı, kart ve Bana ulaşın'daki Komşularım) ---------- */
+
+/* galakside ikili sistemin üstündeki "Komşu galaksi" başlığı */
+.hood-label {
+  position: absolute;
+  transform: translate(-50%, 0);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: 500 10.5px var(--label, var(--mono));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--chip) 70%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.hood-label.on {
+  opacity: 0.9;
+}
+
+/* gezegene tıklayınca açılan kart */
+.drawer .nb-role {
+  margin: -2px 0 8px;
+  font: 500 12px var(--label, var(--mono));
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--tone) 70%, var(--fg));
+}
+.drawer a.nb-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 42px;
+  text-decoration: none;
+}
+.drawer a.nb-visit span {
+  transition: translate 0.3s var(--spring);
+}
+.drawer a.nb-visit:hover span {
+  translate: 2px -2px;
+}
+.drawer .nb-host {
+  margin: 10px 0 0;
+  font: 500 11.5px var(--label, var(--mono));
+  color: var(--muted);
+}
+
+/* Bana ulaşın: Komşularım */
+.neighbors {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.neighbors .nb-title {
+  margin: 0;
+  font: 600 11px var(--label, var(--mono));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.nb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.nb-row a {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px 9px 11px;
+  border-radius: 18px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--hi);
+  text-decoration: none;
+  transition:
+    translate 0.3s var(--spring),
+    border-color 0.3s;
+}
+.nb-row a b {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nb-row a span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font: 500 11.5px var(--label, var(--mono));
+  color: var(--muted);
+}
+.nb-row a em {
+  font-style: normal;
+  color: var(--muted);
+  transition:
+    translate 0.3s var(--spring),
+    color 0.3s;
+}
+.nb-row a:hover,
+.nb-row a:focus-visible {
+  translate: 4px 0;
+  border-color: color-mix(in srgb, var(--c) 70%, transparent);
+}
+.nb-row a:hover em {
+  translate: 3px -3px;
+  color: var(--c);
+}
+
+/* küçük simgeler: Emre için sarmal garaj kapısı, Muzaffer için enlem-boylamlı dünya */
+.nb-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: block;
+}
+.nb-garage {
+  background:
+    linear-gradient(180deg, #ffb547 0 4px, transparent 4px),
+    repeating-linear-gradient(180deg, #9aa1ab 0 3px, #6f767f 3px 5px) 6px 9px / 20px 17px no-repeat,
+    #2f343b;
+  border: 1.5px solid #f5a524;
+}
+.nb-globe {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 38%, #7fa65a 0 5px, transparent 5.5px),
+    radial-gradient(circle at 34% 64%, #3e8e5e 0 4px, transparent 4.5px),
+    repeating-linear-gradient(0deg, transparent 0 7px, rgba(201, 191, 255, 0.75) 7px 8px),
+    repeating-linear-gradient(90deg, transparent 0 7px, rgba(201, 191, 255, 0.55) 7px 8px),
+    radial-gradient(circle at 35% 30%, #3e86c9, #0e2a55);
+  border: 1.5px solid #8b7cf6;
+}
+
+/* gezegeni galakside göster: hedef simgeli küçük yuvarlak düğme */
+.nb-show {
+  width: 46px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle, var(--c) 0 4px, transparent 4.5px),
+    radial-gradient(
+      circle,
+      transparent 0 8px,
+      color-mix(in srgb, var(--c) 80%, transparent) 8.5px 10px,
+      transparent 10.5px
+    ),
+    var(--inset);
+  box-shadow: inset 0 1px 0 var(--hi);
+  cursor: pointer;
+  transition:
+    translate 0.3s var(--spring),
+    border-color 0.3s;
+}
+.nb-show:hover,
+.nb-show:focus-visible {
+  translate: 0 -2px;
+  border-color: color-mix(in srgb, var(--c) 70%, transparent);
+}
+
+/* gözlemevi: komşu galaksiye dönen küçük düğme (komşulardan birine bakarken vurgulu) */
+.scope-nb {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  color: var(--fg);
+  font: 600 12.5px var(--label, var(--mono));
+  cursor: pointer;
+  transition:
+    translate 0.25s var(--spring),
+    border-color 0.25s;
+}
+.scope-nb::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 50%, #f5a524 0 3px, transparent 3.5px),
+    radial-gradient(circle at 72% 50%, #8b7cf6 0 3px, transparent 3.5px),
+    radial-gradient(
+      ellipse,
+      transparent 0 5px,
+      color-mix(in srgb, var(--muted) 60%, transparent) 5.5px 6.5px,
+      transparent 7px
+    );
+  animation: nb-spin 6s linear infinite;
+}
+.scope-nb:hover,
+.scope-nb:focus-visible {
+  translate: 0 -2px;
+  border-color: var(--accent);
+}
+@keyframes nb-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scope-nb::before {
+    animation: none;
+  }
+}

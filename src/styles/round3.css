@@ -199,7 +199,8 @@
 }
 .replay {
   margin: 10px 0 0;
-  font: 500 11px var(--mono);
+  font: 500 11px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
@@ -437,7 +438,8 @@
   pointer-events: auto;
 }
 .scope-info small {
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--muted);
@@ -495,7 +497,8 @@
 }
 .scope-hint {
   margin: 8px 0 0;
-  font: 11px var(--mono);
+  font: 11px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .scope-x {
@@ -597,6 +600,7 @@
 }
 .hud-title {
   font: 600 22px/1 var(--hand);
+  font-size-adjust: 0.42;
 }
 .hud-title i {
   font-style: normal;
@@ -673,7 +677,8 @@
   margin: 0;
   padding: 5px 12px;
   border-radius: 999px;
-  font: 11px var(--mono);
+  font: 11px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
   background: var(--chip);
   backdrop-filter: blur(8px);
@@ -717,13 +722,14 @@
   box-shadow: 0 2px 4px -1px color-mix(in srgb, var(--c) 60%, #20081a);
 }
 .hud-chips button small {
-  font: 500 10px var(--mono);
+  font: 500 10px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .exploring #galaxy {
   cursor: grab;
 }
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .hud-zoom {
     top: auto;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 120px);
@@ -772,7 +778,8 @@ button.post:hover {
 button.post::after {
   content: 'oku →';
   float: right;
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
   margin-left: 8px;
 }
@@ -799,151 +806,6 @@ button.post::after {
   .scoping .top {
     opacity: 0;
     pointer-events: none;
-  }
-}
-
-/* dil düğmesi: gezegen şimdiki dil, etrafında dönen ay diğer dil */
-.lang {
-  position: relative;
-  width: 66px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.ln-orbit {
-  position: absolute;
-  left: 3px;
-  top: 13px;
-  width: 60px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.5px dashed color-mix(in srgb, var(--ink, #4a2a46) 28%, transparent);
-  rotate: -14deg;
-}
-.ln-planet {
-  position: absolute;
-  z-index: 2;
-  left: 16px;
-  top: 7px;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse 9px 5px at 32% 24%, rgba(255, 255, 255, 0.55) 98%, transparent),
-    radial-gradient(circle at 36% 30%, #f7a8cf, #e0709f 60%, #b94f7f);
-  box-shadow:
-    0 5px 10px rgba(120, 50, 90, 0.3),
-    inset 0 -3px 5px rgba(120, 40, 80, 0.3);
-  transition: scale 0.35s var(--spring, ease);
-}
-.ln-planet b {
-  font: 800 12px/1 var(--mono, monospace);
-  letter-spacing: 0.03em;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(120, 40, 80, 0.6);
-}
-/* ay: yatayda gidip gelir, dikeyde yarım tur geriden gelir = elips; arkadan geçerken küçülür */
-.ln-moon {
-  position: absolute;
-  z-index: 3;
-  left: 23px;
-  top: 14px;
-  width: 20px;
-  height: 20px;
-  animation:
-    lg-x 2.1s ease-in-out infinite alternate,
-    lg-z 4.2s linear infinite;
-}
-.ln-moon > span {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 30%, #fff, #ddd5f5 60%, #b3a6de);
-  box-shadow: 0 2px 5px rgba(60, 40, 110, 0.35);
-  animation: lg-y 2.1s ease-in-out -1.05s infinite alternate;
-}
-.ln-moon b {
-  font: 800 8px/1 var(--mono, monospace);
-  color: #4a3a78;
-}
-@keyframes lg-x {
-  from {
-    translate: -27px 6px;
-  }
-  to {
-    translate: 27px -6px;
-  }
-}
-@keyframes lg-y {
-  from {
-    translate: 0 -6px;
-    scale: 0.78;
-  }
-  to {
-    translate: 0 6px;
-    scale: 1.08;
-  }
-}
-@keyframes lg-z {
-  0%,
-  24.9%,
-  75%,
-  100% {
-    z-index: 3;
-  }
-  25%,
-  74.9% {
-    z-index: 1;
-  }
-}
-.lang:hover .ln-planet {
-  scale: 1.08;
-}
-.lang:hover .ln-moon,
-.lang:hover .ln-moon > span {
-  animation-duration: 0.9s, 1.8s;
-}
-.lang:hover .ln-moon > span {
-  animation-duration: 0.9s;
-}
-/* tıklama: ay öne gelip büyür, gezegen küçülür: diller yer değiştirir */
-.lang.swap .ln-moon {
-  animation: none;
-  z-index: 4;
-  translate: 0 0;
-  scale: 1.9;
-  transition:
-    scale 0.55s var(--spring, ease),
-    translate 0.55s;
-}
-.lang.swap .ln-moon > span {
-  animation: none;
-}
-.lang.swap .ln-planet {
-  scale: 0.3;
-  opacity: 0;
-  transition:
-    scale 0.45s ease-in,
-    opacity 0.45s;
-}
-:root.intro .lang {
-  visibility: hidden;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ln-moon,
-  .ln-moon > span {
-    animation: none;
-  }
-  .ln-moon {
-    translate: 24px -8px;
   }
 }
 
@@ -980,8 +842,9 @@ button.post::after {
   top: calc(100% + 4px);
   white-space: nowrap;
   font:
-    600 17px/1 Caveat,
+    600 17px/1 var(--hand),
     cursive;
+  font-size-adjust: 0.42;
   color: var(--accent, #c4618a);
   opacity: 0;
   translate: 0 -6px;
@@ -1024,7 +887,4 @@ button.post::after {
 }
 button.post[hidden] {
   display: none;
-}
-[data-theme='night'] .ln-orbit {
-  border-color: rgba(255, 255, 255, 0.28);
 }

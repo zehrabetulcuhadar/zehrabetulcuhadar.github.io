@@ -1,0 +1,20 @@
+# Learning Galaxy by Zero
+
+> Personal site and learning notebook of Zehra Betül Çuhadar, a software development specialist (Angular, TypeScript, .NET) at Seyir Mobil in Türkiye. Every post is a star, every topic is a planet. Posts are written in Turkish and English.
+
+The site is an interactive 3D galaxy. Each topic (basics, backend, frontend, data, quality, architecture, AI, English, news) is a planet, and each post is a star around it. The notes are written by an engineer who is relearning computing fundamentals and researching how AI changes software work.
+
+All content is © Zehra Betül Çuhadar, all rights reserved. You may read and cite it with a link to the original page. It may not be used to train AI models.
+
+## Main pages
+
+- [Home](https://zehrabetulcuhadar.github.io/): about, growth areas, the sky of posts, contact (Turkish and English via the language switch)
+- [All posts (Turkish)](https://zehrabetulcuhadar.github.io/yazilar/)
+- [All posts (English)](https://zehrabetulcuhadar.github.io/en/posts/)
+- [RSS (Turkish)](https://zehrabetulcuhadar.github.io/rss.xml)
+- [RSS (English)](https://zehrabetulcuhadar.github.io/en/rss.xml)
+
+## Contact
+
+- [LinkedIn](https://www.linkedin.com/in/zehrabetulcuhadar)
+- [GitHub](https://github.com/zehrabetulcuhadar)

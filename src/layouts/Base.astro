@@ -1,4 +1,5 @@
 ---
+import '../styles/fonts.css';
 import '../styles/global.css';
 
 interface Props {
@@ -70,12 +71,8 @@ const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
     {ld && <script is:inline type="application/ld+json" set:html={ld} />}
     <meta name="theme-color" content="#f6ece8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14112a" media="(prefers-color-scheme: dark)" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Caveat:wght@600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
-    />
+    <!-- Fontlar sitenin kendi içinde (public/fonts). Tek font: Winky Sans, önceden istenir. -->
+    <link rel="preload" href="/fonts/winky-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Tema, sayfa çizilmeden seçilir ki ekran bir an yanlış renkte yanıp sönmesin -->
     <script is:inline>
       (function () {

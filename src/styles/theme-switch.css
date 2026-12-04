@@ -86,3 +86,211 @@
     animation: none;
   }
 }
+
+/* ---------- dil düğmesi: tema düğmesiyle aynı kil pencere; içinde o dilin şehri ----------
+   Sahne src/scripts/lang-switch.ts içinde çizilir. TR = İstanbul, EN = Londra. */
+.lang {
+  position: relative;
+  width: 76px;
+  padding: 4px;
+  border: 0;
+  border-radius: 17px;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, #fffaf4, #efd9cf);
+  box-shadow:
+    0 8px 18px rgba(74, 42, 70, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -3px 4px rgba(150, 100, 110, 0.25);
+  transition: translate 0.3s var(--spring, ease);
+}
+[data-theme='night'] .lang {
+  background: linear-gradient(180deg, #453a6b, #251e3d);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.35);
+}
+.lang:hover {
+  translate: 0 -2px;
+}
+.lang:active {
+  translate: 0 1px;
+}
+:root.intro .lang {
+  visibility: hidden;
+}
+.lg-scene,
+.lg-scene svg {
+  display: block;
+  width: 100%;
+}
+.lg-scene svg {
+  height: auto;
+  aspect-ratio: 150 / 88;
+  border-radius: 13px;
+  overflow: hidden;
+}
+/* gece: gökyüzü kararır, pencereler yanar; gündüz: güneş ve martı */
+.lg-scene .lg-n {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.lg-scene .lg-d {
+  transition: opacity 0.6s;
+}
+[data-theme='night'] .lg-scene .lg-n {
+  opacity: 1;
+}
+[data-theme='night'] .lg-scene .lg-d {
+  opacity: 0;
+}
+[data-theme='night'] .lg-scene .lg-tw {
+  animation: lg-tw 2.4s ease-in-out infinite alternate;
+}
+.lg-scene .lg-tw:nth-child(odd) {
+  animation-delay: -1.2s;
+}
+@keyframes lg-tw {
+  to {
+    opacity: 0.25;
+  }
+}
+/* dil etiketi: şimdiki dil dolu, diğeri soluk */
+.lg-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  translate: -50% 0;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--card-solid, #fdf9f7);
+  box-shadow: 0 3px 8px -2px rgba(74, 42, 70, 0.3);
+}
+.lg-tag b {
+  padding: 2px 5px 1px;
+  border-radius: 999px;
+  font: 700 9.5px/1 var(--label);
+  font-size-adjust: 0.54;
+  letter-spacing: 0.04em;
+  color: var(--muted, #7a6a80);
+  transition:
+    background-color 0.35s,
+    color 0.35s;
+}
+.lg-tag b:first-child {
+  background: var(--accent, #c4618a);
+  color: var(--accent-fg, #fff);
+}
+/* manzara şeridi ve kâğıt uçak */
+.lg-scene .lg-strip {
+  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.lg-scene .lg-plane {
+  transform: translate(-20px, 40px) rotate(-8deg);
+  opacity: 0;
+}
+.lang:hover .lg-plane {
+  opacity: 1;
+  transform: translate(6px, 36px) rotate(-8deg);
+  transition:
+    transform 0.5s var(--spring, ease),
+    opacity 0.2s;
+}
+.lang.swap .lg-strip {
+  transform: translateX(-150px);
+}
+.lang.swap .lg-plane {
+  opacity: 1;
+  transform: translate(160px, 14px) rotate(-14deg);
+  transition: transform 0.6s cubic-bezier(0.5, 0, 0.6, 1);
+}
+.lang.swap .lg-tag b:first-child {
+  background: none;
+  color: var(--muted, #7a6a80);
+}
+.lang.swap .lg-tag b:last-child {
+  background: var(--accent, #c4618a);
+  color: var(--accent-fg, #fff);
+}
+/* el yazısı ipucu: tema düğmesindeki gibi */
+.lang::after {
+  content: 'English?';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 12px);
+  translate: -50% -6px;
+  white-space: nowrap;
+  font:
+    600 17px/1 var(--hand),
+    cursive;
+  font-size-adjust: 0.42;
+  color: var(--accent, #c4618a);
+  opacity: 0;
+  rotate: -3deg;
+  pointer-events: none;
+  transition:
+    opacity 0.25s,
+    translate 0.35s var(--spring, ease);
+}
+:root[lang='en'] .lang::after {
+  content: 'Türkçe?';
+}
+@media (hover: hover) {
+  .lang:hover::after {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-scene .lg-strip,
+  .lang.swap .lg-plane {
+    transition: none;
+  }
+  [data-theme='night'] .lg-scene .lg-tw {
+    animation: none;
+  }
+}
+/* dar telefonda logo + iki düğme tek satıra sığsın: düğmeler biraz küçülür, sağ kenardan taşmaz */
+@media (max-width: 480px) {
+  .top-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  :root:root .theme {
+    width: 78px;
+    padding: 3px;
+    border-radius: 14px;
+  }
+  .lang {
+    width: 60px;
+    padding: 3px;
+    border-radius: 14px;
+  }
+  .lg-scene svg,
+  .ts-scene svg {
+    border-radius: 11px;
+  }
+  .lg-tag b {
+    padding: 2px 4px 1px;
+    font-size: 8.5px;
+  }
+}
+@media (max-width: 374px) {
+  :root:root .theme {
+    width: 68px;
+  }
+  .lang {
+    width: 52px;
+  }
+  :root:root .brand {
+    font-size: 13.5px;
+    padding: 7px 10px 7px 9px;
+  }
+  :root:root .nick {
+    font-size: 14px;
+  }
+}

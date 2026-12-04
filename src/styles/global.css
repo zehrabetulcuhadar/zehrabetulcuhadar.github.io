@@ -42,10 +42,13 @@
   --shadow: var(--clay);
   --badge-border: #ffffff;
 
-  --display: 'Bricolage Grotesque', 'Arial Black', system-ui, sans-serif;
-  --body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --body: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* küçük etiketler (gezegen adları, rozetler, düğme yazıları): yumuşak, yuvarlak */
+  --label: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* --mono yalnızca gerçek kod için (kod blokları, terminal girişi) */
   --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  --hand: 'Caveat', 'Segoe Print', 'Comic Sans MS', system-ui, sans-serif;
+  --hand: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* hareket: hafif yaylanan ve yumuşak duran iki eğri, her yerde aynısı */
   --spring: cubic-bezier(0.34, 1.56, 0.5, 1);
@@ -186,7 +189,8 @@ a {
   gap: 6px;
   padding: 3px 10px 3px 7px;
   border-radius: 999px;
-  font-family: var(--mono);
+  font-family: var(--label);
+  font-size-adjust: 0.54;
   font-size: 11px;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -241,7 +245,8 @@ a {
   scale: 1;
 }
 .planet-tip small {
-  font-family: var(--mono);
+  font-family: var(--label);
+  font-size-adjust: 0.54;
   font-size: 10.5px;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -282,8 +287,8 @@ a {
   line-height: 1;
   margin: 12px 0 14px;
   font-variation-settings:
-    'wdth' 82,
-    'wght' 720;
+    'wdth' 96,
+    'wght' 580;
 }
 .drawer .eyebrow {
   display: inline-block;
@@ -291,7 +296,8 @@ a {
   padding: 4px 10px 3px;
   border-radius: 8px;
   rotate: -2deg;
-  font-family: var(--mono);
+  font-family: var(--label);
+  font-size-adjust: 0.54;
   font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -354,7 +360,8 @@ a {
 }
 .drawer .post small {
   display: block;
-  font-family: var(--mono);
+  font-family: var(--label);
+  font-size-adjust: 0.54;
   font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -372,6 +379,7 @@ a {
   position: absolute;
   transform: translate(-50%, 0);
   font: 600 20px var(--hand);
+  font-size-adjust: 0.42;
   color: var(--star);
   text-shadow: 0 0 12px color-mix(in srgb, var(--star) 45%, transparent);
   transition: opacity 0.4s;
