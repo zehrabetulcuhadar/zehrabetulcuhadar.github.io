@@ -754,6 +754,25 @@ function neighborCard(b: PlanetBody) {
   );
 }
 
+// her gezegenin içine girilebilen bir odası var (/odalar/, ayrı derlenmiş tek dosya)
+const ROOMS = new Set([
+  'basics',
+  'frontend',
+  'backend',
+  'data',
+  'quality',
+  'architecture',
+  'ai',
+  'english',
+  'news',
+  'music',
+  'art',
+  'magazine',
+  'about',
+  'growth',
+  'contact',
+]);
+
 function showInspect(b: PlanetBody | null, i: number, n: number) {
   inspBody = b;
   if (!b) {
@@ -769,6 +788,9 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
   drawer.style.setProperty('--tone', b.opts.color);
   $('drawer-body').innerHTML =
     `<p class="eyebrow">${L(KIND[b.opts.key] ?? 'Gezegen')}</p><h3>${b.opts.name}</h3>` +
+    (b.opts.char && ROOMS.has(b.opts.char)
+      ? `<a class="go room-go" href="/odalar/?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room ✦' : 'İn ve odasına gir ✦'}</a>`
+      : '') +
     (list.length
       ? `<p class="lead">${lang === 'en' ? `${list.length} ${list.length === 1 ? 'star' : 'stars'}. Touch one to read it.` : `${list.length} yıldız. Okumak için birine dokun.`}</p>` +
         (list.length > 10
