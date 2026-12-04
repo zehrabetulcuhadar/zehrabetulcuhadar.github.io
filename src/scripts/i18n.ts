@@ -91,8 +91,8 @@ const EN: Record<string, string> = {
   // gökyüzüm
   Gökyüzüm: 'My sky',
   'Galaksimi büyütmeye devam ediyorum.': 'I keep growing my galaxy.',
-  'Her yıldız bir yazı. Bir gezegene dokun, yakından bak; bir yıldıza dokun, yazıyı oku.':
-    'Every star is a post. Touch a planet to see it up close; touch a star to read the post.',
+  'Bir gezegene dokun, yakından bak; bir yıldıza dokun, yazıyı oku.':
+    'Touch a planet to see it up close; touch a star to read the post.',
   'Galakside serbest gez': 'Roam the galaxy freely',
   'gezegen = konu': 'planet = topic',
   'yıldız = yazı': 'star = post',

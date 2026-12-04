@@ -57,9 +57,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       >Learning <span>Galaxy</span> <em class="nick" title="Lakabım">by Zero</em></a
     >
     <div class="top-actions">
-      <button class="lang" id="lang" type="button" aria-label="Dil / Language">
+      <button class="lang" id="lang" type="button" aria-label="TR EN: dili değiştir / switch language">
         <span class="lg-scene" id="lang-scene" aria-hidden="true"></span>
-        <span class="lg-tag" aria-hidden="true"><b id="lg-cur">TR</b><b id="lg-other">EN</b></span>
+        <span class="lg-tag" aria-hidden="true"><b id="lg-cur">TR</b> <b id="lg-other">EN</b></span>
       </button>
       <button class="theme" id="theme" type="button" aria-label="Gece ve gündüz arasında geç">
         <span class="ts-scene" id="theme-scene" aria-hidden="true"></span>
@@ -162,7 +162,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="hakkimda" style={`--tone:${tones[1]}`} data-sec="1" aria-labelledby="h-about">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
+          ><i aria-hidden="true"></i><span>Devamı</span></button
+        >
         <div class="panel-in">
           <p class="eyebrow">Hakkımda</p>
           <h2 id="h-about">Yazılım geliştirme uzmanıyım.</h2>
@@ -222,7 +224,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="gelisim" style={`--tone:${tones[2]}`} data-sec="2" aria-labelledby="h-growth">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
+          ><i aria-hidden="true"></i><span>Devamı</span></button
+        >
         <div class="panel-in">
           <p class="eyebrow">Gelişim alanım</p>
           <h2 id="h-growth">Altında ne var?</h2>
@@ -248,7 +252,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       <div class="skyhead">
         <p class="eyebrow">Gökyüzüm</p>
         <h2 id="h-sky">Galaksimi büyütmeye devam ediyorum.</h2>
-        <p>Her yıldız bir yazı. Bir gezegene dokun, yakından bak; bir yıldıza dokun, yazıyı oku.</p>
+        <p>Bir gezegene dokun, yakından bak; bir yıldıza dokun, yazıyı oku.</p>
         <button class="cta ghost small" type="button" data-explore
           ><svg viewBox="0 0 24 24" aria-hidden="true"
             ><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg
@@ -271,7 +275,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="iletisim" style={`--tone:${tones[4]}`} data-sec="4" aria-labelledby="h-contact">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
+          ><i aria-hidden="true"></i><span>Devamı</span></button
+        >
         <div class="panel-in">
           <p class="eyebrow">Bana ulaşın</p>
           <h2 id="h-contact">Merhaba demek ister misin?</h2>
@@ -1703,10 +1709,25 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       translate: 0 0;
     }
     .skyhead {
-      top: calc(env(safe-area-inset-top, 0px) + 62px);
+      top: calc(env(safe-area-inset-top, 0px) + 76px);
     }
     .skyhead h2 {
       font-size: 22px;
+    }
+    /* basık ekranda teleskop küçülür ve sağdaki bölüm çubuğunun üstüne binmez */
+    .telescope {
+      right: max(34px, calc(env(safe-area-inset-right, 0px) + 22px));
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    }
+    .telescope,
+    .telescope svg {
+      width: 78px;
+    }
+    .telescope svg {
+      height: 78px;
+    }
+    .telescope span {
+      display: none;
     }
     .legend {
       display: none;

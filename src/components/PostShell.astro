@@ -155,7 +155,8 @@ const en = lang === 'en';
   }
   .rd-foot em {
     font-style: normal;
-    color: var(--star);
+    /* küçük yazıda altın rengi açık zeminde okunmuyordu: yazı rengiyle koyulaştırılır */
+    color: color-mix(in srgb, var(--star) 45%, var(--fg));
   }
   /* tüm yazılar listesi */
   .rd-list h2 {

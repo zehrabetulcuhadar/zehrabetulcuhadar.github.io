@@ -838,7 +838,7 @@ export class Galaxy {
     const shift = R * I.zoom;
     if (m) look.y -= shift * 1.5;
     else {
-      const sh = 1.25 * Math.pow(kw, 0.9) / Math.pow(kw, 0.7);
+      const sh = (1.25 * Math.pow(kw, 0.9)) / Math.pow(kw, 0.7);
       look.x += Math.cos(I.az) * shift * sh;
       look.z -= Math.sin(I.az) * shift * sh;
       look.y += shift * 0.1;
