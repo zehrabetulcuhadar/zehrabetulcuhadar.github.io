@@ -1,900 +1,826 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  clay,
-  glow,
-  canvasTexture,
-  PAL,
-  damp,
-  smooth,
-  ease,
-  OneShot,
-  clamp01,
-  type Character,
-  type CharacterState,
-} from './kit';
+import { canvasTexture, clay, OneShot, rbox, smooth, tube, type Character } from './kit';
+import { qualityShow } from './shows';
+import { Baker, bodyMotion, frame, halo, liveCanvas, place, rng, shell, texMat, V } from './forge';
 
 /**
- * Kalite (test, kod incelemesi): uğur böceği gezegen.
- * Kırmızı kanat kabukları, sevimli yüz, halkada filizlenen yeşil "tik" çiçekleri.
- * Bir büyüteç yörüngede dönüp gövdeyi tarar; gövdede koşturan küçük "bug"ı yakalayınca onu bir tike çevirir.
- * Tıklanınca: kabuklar açılır, zar kanatlar çırpar, tikler dalga halinde zıplar, "PASS" rozeti parlar.
+ * Quality: bir test laboratuvarı gezegeni.
+ * Gövde: açık seramik altıgen paneller; bazı panellerde yeşil durum ışıkları, havalandırma ızgaraları.
+ * Ön yüz: grafit bir panel, "QA LAB" plakası, kapsama (coverage) göstergesi.
+ * İçeride: arka duvarda canlı test sonuçları panosu, zeminde kod bloklarını taşıyan bant ve
+ * blokları tarayan bir tarayıcı kapı (geçen blok yeşil ya da kırmızı yanar), sağda mikroskop,
+ * solda renkli sıvılı deney tüpleri.
+ * Dışarıda: tepede endüstriyel durum lambası (kırmızı/sarı/yeşil), gövdede gezinen küçük bir böcek (bug),
+ * yörüngede bir büyüteç ve yeşil tik kutucuklarından bir halka.
+ * Tıklayınca: tüm testler sırayla koşar, lamba sarıdan yeşile döner, büyüteç böceği yakalar, "ALL PASSED".
  */
 
-const TAU = Math.PI * 2;
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const Q = (x = 0, y = 0, z = 0, order: THREE.EulerOrder = 'XYZ') =>
-  new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, order));
-const wrap = (a: number) => {
-  let r = (a + Math.PI) % TAU;
-  if (r < 0) r += TAU;
-  return r - Math.PI;
-};
-/** 0 → 1 → 0 tepe. */
-const hill = (p: number, a: number, b: number) => {
-  const m = (a + b) / 2;
-  return smooth(a, m, p) * (1 - smooth(m, b, p));
-};
+const GREEN = '#3DDC84';
+const RED = '#F0605A';
+const AMBER = '#F5B841';
+const CYAN = '#5CC8F0';
 
-const C = {
-  red: '#EF5D55',
-  redIn: '#B9403F',
-  lip: '#D9474A',
-  dark: '#4A2D47',
-  face: '#F9CDB0',
-  blush: '#F59AB5',
-  check: '#4FC96A',
-  stem: '#3E9E5A',
-  leaf: '#86D58D',
-  moss: '#6CC27A',
-  ring: '#A096CF',
-  gold: '#EDBE4E',
-  wood: '#A0664B',
-  bug: '#E5463F',
-};
+function hullTexture(bump: boolean) {
+  return canvasTexture(1024, 512, (x, w, h) => {
+    const rnd = rng(77);
+    x.fillStyle = bump ? '#FFFFFF' : '#D9E1DF';
+    x.fillRect(0, 0, w, h);
+    const s = 22;
+    const hx = s * Math.sqrt(3);
+    for (let row = -1; row < h / (s * 1.5) + 1; row++) {
+      for (let col = -1; col < w / hx + 1; col++) {
+        const cx = col * hx + (row % 2 ? hx / 2 : 0);
+        const cy = row * s * 1.5;
+        x.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI / 6 + (k * Math.PI) / 3;
+          const px = cx + Math.cos(a) * (s - 2);
+          const py = cy + Math.sin(a) * (s - 2);
+          if (k) x.lineTo(px, py);
+          else x.moveTo(px, py);
+        }
+        x.closePath();
+        const r = rnd();
+        if (bump) {
+          x.fillStyle = '#C8C8C8';
+          x.fill();
+          x.strokeStyle = '#303030';
+          x.lineWidth = 3;
+          x.stroke();
+          continue;
+        }
+        x.fillStyle = r < 0.15 ? '#C9D3D1' : r < 0.25 ? '#E6ECEA' : '#D9E1DF';
+        x.fill();
+        x.strokeStyle = '#9AA7A5';
+        x.lineWidth = 2.5;
+        x.stroke();
+        if (r > 0.93) {
+          // havalandırma ızgarası
+          x.fillStyle = '#5B6866';
+          for (let i = -2; i <= 2; i++) x.fillRect(cx - 9, cy + i * 4 - 1, 18, 2);
+        } else if (r > 0.86) {
+          x.fillStyle = GREEN;
+          x.beginPath();
+          x.arc(cx + 12, cy - 10, 3.5, 0, Math.PI * 2);
+          x.fill();
+          x.fillStyle = '#6F7E7C';
+          x.fillRect(cx - 14, cy + 4, 20, 3);
+          x.fillRect(cx - 14, cy + 10, 12, 3);
+        } else if (r > 0.82) {
+          x.strokeStyle = GREEN;
+          x.lineWidth = 4;
+          x.beginPath();
+          x.moveTo(cx - 9, cy);
+          x.lineTo(cx - 2, cy + 8);
+          x.lineTo(cx + 11, cy - 9);
+          x.stroke();
+        } else if (r > 0.8) {
+          x.fillStyle = '#7A8886';
+          x.font = 'bold 8px monospace';
+          x.textAlign = 'center';
+          x.fillText(`T-${Math.floor(rnd() * 900 + 100)}`, cx, cy + 4);
+          x.textAlign = 'left';
+        }
+      }
+    }
+    if (!bump) {
+      // uyarı şeridi (ekvator altında ince bant)
+      const y0 = h * 0.62;
+      for (let i = 0; i < w; i += 24) {
+        x.fillStyle = (i / 24) % 2 ? '#2E3436' : AMBER;
+        x.beginPath();
+        x.moveTo(i, y0);
+        x.lineTo(i + 12, y0);
+        x.lineTo(i + 24, y0 + 12);
+        x.lineTo(i + 12, y0 + 12);
+        x.fill();
+      }
+    }
+  });
+}
 
-/* ---------- geometri yardımcıları (yalnızca kurulumda) ---------- */
+const TESTS = [
+  'renders home page',
+  'login with valid user',
+  'rejects empty form',
+  'adds item to cart',
+  'handles 0.1 + 0.2',
+  'API returns 200',
+  'dark mode toggle',
+];
 
-function paint(g: THREE.BufferGeometry, color: THREE.ColorRepresentation, k = 1.05) {
-  const geo = g.index ? g.toNonIndexed() : g;
-  if (geo !== g) g.dispose();
-  for (const name of Object.keys(geo.attributes)) {
-    if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
+function drawBoard(x: CanvasRenderingContext2D, w: number, h: number, t: number, states: number[], allPass: number) {
+  x.fillStyle = '#10171C';
+  x.fillRect(0, 0, w, h);
+  x.fillStyle = '#1B262D';
+  x.fillRect(0, 0, w, 40);
+  x.font = 'bold 20px monospace';
+  x.fillStyle = '#CFE8E0';
+  x.fillText('npm test', 14, 27);
+  const done = states.filter((s) => s >= 1).length;
+  x.fillStyle = '#7B8C92';
+  x.font = '16px monospace';
+  x.textAlign = 'right';
+  x.fillText(`${done}/${states.length}`, w - 14, 27);
+  x.textAlign = 'left';
+  states.forEach((s, i) => {
+    const y = 64 + i * 32;
+    x.font = '18px monospace';
+    if (s < 0) {
+      x.fillStyle = '#4A5960';
+      x.fillText('○', 16, y);
+    } else if (s < 1) {
+      x.fillStyle = AMBER;
+      x.fillText('◐◓◑◒'[Math.floor(t * 10) % 4], 16, y);
+    } else if (s < 2) {
+      x.fillStyle = GREEN;
+      x.fillText('✓', 16, y);
+    } else {
+      x.fillStyle = RED;
+      x.fillText('✗', 16, y);
+    }
+    x.fillStyle = s < 0 ? '#56666D' : '#C8D6D2';
+    x.fillText(TESTS[i], 44, y);
+    if (s >= 1) {
+      x.fillStyle = '#56666D';
+      x.font = '14px monospace';
+      x.textAlign = 'right';
+      x.fillText(`${3 + ((i * 37) % 40)}ms`, w - 14, y);
+      x.textAlign = 'left';
+    }
+  });
+  // ilerleme çubuğu
+  x.fillStyle = '#22303A';
+  x.fillRect(14, h - 26, w - 28, 10);
+  x.fillStyle = states.some((s) => s >= 2) ? RED : GREEN;
+  x.fillRect(14, h - 26, ((w - 28) * done) / states.length, 10);
+  if (allPass > 0) {
+    x.fillStyle = `rgba(61,220,132,${0.9 * allPass})`;
+    x.fillRect(w * 0.12, h * 0.36, w * 0.76, h * 0.26);
+    x.fillStyle = `rgba(10,22,16,${allPass})`;
+    x.font = '800 38px monospace';
+    x.textAlign = 'center';
+    x.fillText('ALL PASSED ✓', w / 2, h / 2 + 10);
+    x.textAlign = 'left';
   }
-  const c = new THREE.Color(color).multiplyScalar(k);
-  const n = geo.attributes.position.count;
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    arr[i * 3] = c.r;
-    arr[i * 3 + 1] = c.g;
-    arr[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
-function merge(parts: THREE.BufferGeometry[]) {
-  const g = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  return g;
-}
-function place(
-  g: THREE.BufferGeometry,
-  p: THREE.Vector3,
-  q: THREE.Quaternion = new THREE.Quaternion(),
-  s: THREE.Vector3 | number = 1,
-) {
-  const sc = typeof s === 'number' ? V(s, s, s) : s;
-  return g.applyMatrix4(new THREE.Matrix4().compose(p, q, sc));
-}
-/** a → b arası kapsül. */
-function seg(a: THREE.Vector3, b: THREE.Vector3, r: number, rs = 8) {
-  const d = b.clone().sub(a);
-  const g = new THREE.CapsuleGeometry(r, d.length(), 3, rs);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
-  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-  return g;
-}
-/** Tepe noktası boyunca vertex rengi kullanan kil malzeme. */
-function vclay(emissive = 0.05) {
-  const m = (clay(PAL.white) as THREE.MeshStandardMaterial).clone();
-  m.vertexColors = true;
-  m.emissive.set('#ffffff');
-  m.emissiveIntensity = emissive;
-  return m;
-}
-
-const _x = V();
-const _y = V();
-const _z = V();
-const _m = new THREE.Matrix4();
-/** up (y) ve ileri (z) ipucundan yönelim. */
-function basisQ(up: THREE.Vector3, fwd: THREE.Vector3, out: THREE.Quaternion) {
-  _y.copy(up).normalize();
-  _z.copy(fwd).addScaledVector(_y, -fwd.dot(_y));
-  if (_z.lengthSq() < 1e-6) _z.set(1, 0, 0).addScaledVector(_y, -_y.x);
-  _z.normalize();
-  _x.crossVectors(_y, _z);
-  _m.makeBasis(_x, _y, _z);
-  return out.setFromRotationMatrix(_m);
-}
-
-/** Kabuk yüzeyi parametreleri: kutup önde (+Z). */
-const SP = (th: number, ph: number, r: number) =>
-  V(-r * Math.cos(ph) * Math.sin(th), -r * Math.sin(ph) * Math.sin(th), r * Math.cos(th));
-
-/** Saplı yeşil tik filizi: tabanı orijinde, yukarı +Y, yüzü +Z. */
-function sproutGeo() {
-  const parts: THREE.BufferGeometry[] = [];
-  parts.push(paint(new THREE.CylinderGeometry(0.013, 0.02, 0.14, 6).translate(-0.03, 0.07, 0), C.stem));
-  parts.push(
-    paint(place(new THREE.SphereGeometry(1, 6, 4), V(0.02, 0.05, 0), Q(0, 0, -0.8), V(0.05, 0.02, 0.028)), C.leaf),
-  );
-  parts.push(
-    paint(place(new THREE.SphereGeometry(1, 6, 4), V(-0.075, 0.04, 0), Q(0, 0, 0.8), V(0.04, 0.017, 0.024)), C.leaf),
-  );
-  const A = V(-0.11, 0.22, 0.0);
-  const B = V(-0.035, 0.14, 0.0);
-  const D = V(0.125, 0.33, 0.0);
-  parts.push(paint(seg(A, B, 0.034, 6), C.check));
-  parts.push(paint(seg(B, D, 0.034, 6), C.check));
-  return merge(parts);
-}
-
-function starShape(ro: number, ri: number, n = 5) {
-  const s = new THREE.Shape();
-  for (let i = 0; i <= n * 2; i++) {
-    const a = (i / (n * 2)) * TAU + Math.PI / 2;
-    const r = i % 2 ? ri : ro;
-    if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return s;
 }
 
 export default function create(): Character {
   const group = new THREE.Group();
-  const vm = vclay();
+  const root = new THREE.Group();
+  group.add(root);
+  const bake = new Baker();
 
-  /* ================= GÖVDE ================= */
-  const bodyRoot = new THREE.Group();
-  group.add(bodyRoot);
+  const mGraph = clay('#2D3338', { rough: 0.5 });
+  const mSteel = clay('#9AA6AE', { rough: 0.4 });
+  const mWhite = clay('#E9EEF0', { rough: 0.6 });
+  const mDark = clay('#161B1F');
+  const mBench = clay('#C9D2D6', { rough: 0.55 });
+  const mBelt = clay('#262B2F', { rough: 0.9 });
+  const mGreen = clay(GREEN, { emissive: 0.5 });
 
-  // koyu gövde + ön göğüs (pronotum) üzerindeki iki krem leke + karın çizgileri
-  {
-    const parts: THREE.BufferGeometry[] = [paint(new THREE.SphereGeometry(1, 40, 26), C.dark)];
-    for (let i = 0; i < 3; i++) {
-      const y = -0.62 - i * 0.12;
-      const r = Math.sqrt(1 - y * y);
-      parts.push(paint(new THREE.TorusGeometry(r, 0.018, 6, 48).rotateX(Math.PI / 2).translate(0, y, 0), '#634060'));
-    }
-    bodyRoot.add(new THREE.Mesh(merge(parts), vm));
-  }
-
-  // ---- bacaklar: 6 adet, üçlü yürüyüş ----
-  const legGeo = (() => {
-    const a = V(0, 0, 0);
-    const b = V(0.34, -0.04, 0.03);
-    const c = V(0.46, -0.36, 0.07);
-    return merge([
-      paint(seg(a, b, 0.04), C.dark),
-      paint(seg(b, c, 0.034), C.dark),
-      paint(place(new THREE.SphereGeometry(0.05, 8, 6), c, undefined, V(1, 0.6, 1.3)), '#5E3B5A'),
-    ]);
-  })();
-  const legs = new THREE.InstancedMesh(legGeo, vm, 6);
-  const legAttach = [V(0.5, -0.62, 0.38), V(0.6, -0.6, 0), V(0.5, -0.62, -0.38)];
-  const legDefs: { p: THREE.Vector3; yaw: number; ph: number }[] = [];
-  legAttach.forEach((p, i) => {
-    legDefs.push({ p, yaw: [0.35, 0, -0.35][i], ph: i % 2 ? Math.PI : 0 });
-    legDefs.push({ p: V(-p.x, p.y, -p.z), yaw: Math.PI + [0.35, 0, -0.35][i], ph: i % 2 ? 0 : Math.PI });
+  const R = 0.95;
+  const HW = 0.46;
+  const F = -0.34;
+  const TOP = 0.3;
+  const ZB = 0.06;
+  const hullMap = hullTexture(false);
+  const hullBump = hullTexture(true);
+  const hullMat = new THREE.MeshStandardMaterial({
+    map: hullMap,
+    bumpMap: hullBump,
+    bumpScale: 1.2,
+    roughness: 0.35,
+    metalness: 0.05,
   });
-  bodyRoot.add(legs);
-
-  // ---- baş ----
-  const head = new THREE.Group();
-  head.position.set(0, -0.1, 0.88);
-  bodyRoot.add(head);
-  {
-    const parts: THREE.BufferGeometry[] = [paint(new THREE.SphereGeometry(0.46, 32, 22), C.dark)];
-    parts.push(
-      paint(place(new THREE.SphereGeometry(1, 32, 20), V(0, -0.04, 0.34), undefined, V(0.36, 0.33, 0.13)), C.face),
-    );
-    for (const sx of [-1, 1]) {
-      parts.push(
-        paint(
-          place(
-            new THREE.SphereGeometry(1, 12, 8),
-            V(sx * 0.22, -0.08, 0.44),
-            Q(0, sx * 0.4, 0),
-            V(0.055, 0.035, 0.018),
-          ),
-          C.blush,
-        ),
-      );
-    }
-    parts.push(
-      paint(
-        place(new THREE.TorusGeometry(0.055, 0.013, 6, 16, Math.PI), V(0, -0.08, 0.465), Q(-0.2, 0, Math.PI)),
-        PAL.ink,
-      ),
-    );
-    head.add(new THREE.Mesh(merge(parts), vm));
-  }
-  const eyes = new THREE.Group();
-  eyes.position.set(0, 0.03, 0.46);
-  head.add(eyes);
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    for (const sx of [-1, 1]) {
-      parts.push(
-        paint(
-          place(new THREE.SphereGeometry(1, 16, 12), V(sx * 0.125, 0, 0), undefined, V(0.056, 0.066, 0.03)),
-          PAL.ink,
-        ),
-      );
-      parts.push(
-        paint(new THREE.SphereGeometry(0.016, 8, 6).translate(sx * 0.125 + 0.018, 0.024, 0.026), PAL.white, 1.3),
-      );
-    }
-    eyes.add(new THREE.Mesh(merge(parts), vm));
-  }
-  const antennae: THREE.Group[] = [];
-  for (const sx of [-1, 1]) {
-    const g = new THREE.Group();
-    g.position.set(sx * 0.14, 0.38, 0.14);
-    const pts = [V(0, 0, 0), V(sx * 0.07, 0.15, 0.05), V(sx * 0.2, 0.28, 0.1)];
-    const tip = V(sx * 0.22, 0.3, 0.11);
-    const geo = merge([
-      paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.018, 6), C.dark),
-      paint(new THREE.SphereGeometry(0.052, 12, 8).translate(tip.x, tip.y, tip.z), C.dark),
-      paint(
-        new THREE.SphereGeometry(0.016, 6, 4).translate(tip.x - 0.015, tip.y + 0.025, tip.z + 0.03),
-        PAL.white,
-        1.2,
-      ),
-    ]);
-    g.add(new THREE.Mesh(geo, vm));
-    head.add(g);
-    antennae.push(g);
-  }
-
-  // ---- kanat kabukları (elytra) ----
-  const checkGeo = sproutGeo();
-  type ShellCheck = { p: THREE.Vector3; q: THREE.Quaternion; s: number; d: number };
-  const shells: { pivot: THREE.Group; side: number; checks: THREE.InstancedMesh; defs: ShellCheck[] }[] = [];
-  const GAP = 0.018;
-  const LEN = Math.PI / 2 + 0.68;
-  const TH0 = 0.52;
-  const phiOf = (side: number, u: number) => (side > 0 ? Math.PI * 1.5 - GAP - u : Math.PI * 1.5 + GAP + u);
-  for (const side of [1, -1]) {
-    const pivot = new THREE.Group();
-    const H = V(side * 0.05, 0.52, 0.9);
-    pivot.position.copy(H);
-    pivot.rotation.order = 'ZYX';
-    bodyRoot.add(pivot);
-    const off = new THREE.Group();
-    off.position.copy(H).multiplyScalar(-1);
-    pivot.add(off);
-
-    const phiStart = side > 0 ? phiOf(side, LEN) : phiOf(side, 0);
-    const outer = new THREE.SphereGeometry(1.06, 36, 26, phiStart, LEN, TH0, Math.PI - TH0).rotateX(Math.PI / 2);
-    const inner = new THREE.SphereGeometry(1.02, 22, 14, phiStart, LEN, TH0, Math.PI - TH0).rotateX(Math.PI / 2);
-    {
-      const idx = inner.index!;
-      for (let i = 0; i < idx.count; i += 3) {
-        const t = idx.getX(i);
-        idx.setX(i, idx.getX(i + 2));
-        idx.setX(i + 2, t);
+  const mWall = texMat(
+    canvasTexture(256, 256, (x, w, h) => {
+      x.fillStyle = '#E4EAEA';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#C3CDCC';
+      x.lineWidth = 2;
+      for (let i = 0; i <= w; i += 32) {
+        x.beginPath();
+        x.moveTo(i, 0);
+        x.lineTo(i, h);
+        x.stroke();
+        x.beginPath();
+        x.moveTo(0, i);
+        x.lineTo(w, i);
+        x.stroke();
       }
-      const n = inner.attributes.normal;
-      for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-    }
-    const parts: THREE.BufferGeometry[] = [paint(outer, C.red), paint(inner, C.redIn)];
-    const loop: THREE.Vector3[] = [];
-    const N = 14;
-    for (let i = 0; i <= N; i++) loop.push(SP(TH0, phiOf(side, (i / N) * LEN), 1.04));
-    for (let i = 1; i <= N; i++) loop.push(SP(TH0 + (i / N) * (Math.PI - TH0 - 0.06), phiOf(side, LEN), 1.04));
-    for (let i = N; i >= 1; i--) loop.push(SP(TH0 + (i / N) * (Math.PI - TH0 - 0.06), phiOf(side, 0), 1.04));
-    parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 130, 0.026, 5, true), C.lip));
-    const spots: [number, number, number][] = [
-      [0.86, 0.02, 0.13],
-      [1.08, 0.66, 0.18],
-      [1.68, 1.15, 0.2],
-      [2.25, 0.5, 0.17],
-      [1.3, 1.85, 0.14],
-      [0.72, 1.45, 0.11],
-    ];
-    for (const [th, u, s] of spots) {
-      const d = SP(th, phiOf(side, u), 1);
-      const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), d);
-      parts.push(
-        paint(place(new THREE.SphereGeometry(1, 16, 8), d.multiplyScalar(1.058), q, V(s, s, 0.22 * s)), C.dark),
-      );
-    }
-    off.add(new THREE.Mesh(merge(parts), vm));
-
-    const defs: ShellCheck[] = [];
-    const spotsC: [number, number][] = [
-      [1.45, 0.3],
-      [1.0, 1.1],
-      [1.95, 0.95],
-      [1.6, 1.75],
-    ];
-    spotsC.forEach(([th, u], i) => {
-      const d = SP(th, phiOf(side, u), 1);
-      const q = basisQ(d, V(0, 0.3, 1), new THREE.Quaternion());
-      defs.push({
-        p: d.clone().multiplyScalar(1.05),
-        q,
-        s: 0.62 + (i % 2) * 0.12,
-        d: 0.12 + i * 0.07 + (side > 0 ? 0.03 : 0),
-      });
-    });
-    const checks = new THREE.InstancedMesh(checkGeo, vm, defs.length);
-    off.add(checks);
-    shells.push({ pivot, side, checks, defs });
-  }
-
-  // ---- zar kanatlar (normalde kabuk altında katlı) ----
-  const wingTex = canvasTexture(128, 256, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, 'rgba(255,240,250,0.95)');
-    g.addColorStop(1, 'rgba(214,200,255,0.85)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, w, h);
-    x.strokeStyle = 'rgba(120,90,150,0.55)';
-    x.lineWidth = 3;
-    for (let i = 0; i < 5; i++) {
-      x.beginPath();
-      x.moveTo(w * 0.5, 0);
-      x.quadraticCurveTo(w * (0.2 + i * 0.15), h * 0.5, w * (0.1 + i * 0.2), h);
-      x.stroke();
-    }
-    x.lineWidth = 2;
-    for (let j = 1; j < 6; j++) {
-      x.beginPath();
-      x.moveTo(0, (h * j) / 6);
-      x.quadraticCurveTo(w * 0.5, (h * j) / 6 - 14, w, (h * j) / 6);
-      x.stroke();
-    }
-  });
-  const wingMat = new THREE.MeshStandardMaterial({
-    map: wingTex,
-    transparent: true,
-    opacity: 0.85,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    roughness: 0.5,
-    emissive: '#ffffff',
-    emissiveIntensity: 0.3,
-  });
-  const wingGeo = (() => {
-    const s = new THREE.Shape();
-    s.moveTo(0, 0);
-    s.bezierCurveTo(0.28, 0.12, 0.36, 0.75, 0.14, 1.25);
-    s.bezierCurveTo(0.04, 1.4, -0.14, 1.05, -0.12, 0.6);
-    s.bezierCurveTo(-0.1, 0.3, -0.05, 0.1, 0, 0);
-    const g = new THREE.ShapeGeometry(s, 20);
-    const p = g.attributes.position;
-    const uv = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + 0.14) / 0.5, p.getY(i) / 1.4);
-    g.rotateX(-Math.PI / 2);
-    return g;
-  })();
-  const wings: { g: THREE.Group; side: number }[] = [];
-  for (const side of [1, -1]) {
-    const g = new THREE.Group();
-    g.position.set(side * 0.12, 0.62, 0.6);
-    g.rotation.order = 'ZYX';
-    const m = new THREE.Mesh(wingGeo, wingMat);
-    if (side < 0) m.scale.x = -1;
-    g.add(m);
-    g.visible = false;
-    bodyRoot.add(g);
-    wings.push({ g, side });
-  }
-
-  /* ================= HALKA (test pisti) ================= */
-  const ringTilt = new THREE.Group();
-  ringTilt.rotation.set(0.3, 0, -0.1);
-  group.add(ringTilt);
-  const ringSpin = new THREE.Group();
-  ringTilt.add(ringSpin);
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    parts.push(paint(new THREE.TorusGeometry(1.5, 0.14, 10, 96).rotateX(Math.PI / 2).scale(1, 0.3, 1), C.ring));
-    for (const r of [1.385, 1.615]) {
-      parts.push(paint(new THREE.TorusGeometry(r, 0.014, 4, 96).rotateX(Math.PI / 2).translate(0, 0.03, 0), '#C8BEEF'));
-    }
-    for (let i = 0; i < 30; i++) {
-      const a = (i / 30) * TAU;
-      const g = new THREE.BoxGeometry(0.075, 0.012, 0.02);
-      parts.push(paint(place(g, V(Math.cos(a) * 1.5, 0.042, Math.sin(a) * 1.5), Q(0, -a + Math.PI / 2, 0)), PAL.cream));
-    }
-    ringSpin.add(new THREE.Mesh(merge(parts), vm));
-  }
-  const ringChecks: { p: THREE.Vector3; q: THREE.Quaternion; s: number; a: number }[] = [];
-  const mossM: THREE.Matrix4[] = [];
-  const mossC: THREE.Color[] = [];
-  const mossCols = [C.moss, PAL.leaf, PAL.mint, '#5DB46B'];
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const NCH = 11;
-  for (let i = 0; i < NCH; i++) {
-    const a = (i / NCH) * TAU + 0.2;
-    const r = 1.5 + (i % 2 ? 0.06 : -0.06);
-    ringChecks.push({
-      p: V(Math.cos(a) * r, 0.03, Math.sin(a) * r),
-      q: Q(0, Math.PI / 2 - a, (i % 3) * 0.12 - 0.12),
-      s: 0.95,
-      a,
-    });
-    for (let k = 0; k < 5; k++) {
-      const aa = a + (rnd() - 0.5) * 0.14;
-      const rr = r + (rnd() - 0.5) * 0.12;
-      const sc = 0.03 + rnd() * 0.025;
-      mossM.push(
-        new THREE.Matrix4().compose(
-          V(Math.cos(aa) * rr, 0.04, Math.sin(aa) * rr),
-          new THREE.Quaternion(),
-          V(sc, sc * 0.75, sc),
-        ),
-      );
-      mossC.push(new THREE.Color(mossCols[k % 4]));
-    }
-  }
-  for (let i = 0; i < 26; i++) {
-    const aa = rnd() * TAU;
-    const rr = 1.4 + rnd() * 0.2;
-    const sc = 0.022 + rnd() * 0.02;
-    mossM.push(
-      new THREE.Matrix4().compose(
-        V(Math.cos(aa) * rr, 0.04, Math.sin(aa) * rr),
-        new THREE.Quaternion(),
-        V(sc, sc * 0.8, sc),
-      ),
-    );
-    mossC.push(new THREE.Color(mossCols[i % 4]));
-  }
-  const moss = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), clay(PAL.white), mossM.length);
-  mossM.forEach((m, i) => {
-    moss.setMatrixAt(i, m);
-    moss.setColorAt(i, mossC[i]);
-  });
-  ringSpin.add(moss);
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU + 0.55;
-      const r = 1.5 + (i % 2 ? -0.08 : 0.08);
-      const g = new THREE.ExtrudeGeometry(starShape(0.055, 0.025), {
-        depth: 0.015,
-        bevelEnabled: true,
-        bevelSize: 0.008,
-        bevelThickness: 0.008,
-        bevelSegments: 1,
-      });
-      g.rotateX(-Math.PI / 2);
-      parts.push(paint(place(g, V(Math.cos(a) * r, 0.045, Math.sin(a) * r), Q(0, a * 2, 0)), PAL.butter));
-    }
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.95;
-      const r = 1.5 + (i % 2 ? 0.07 : -0.07);
-      const gp: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.04, 0.04, 0.022, 14)];
-      for (let k = 0; k < 8; k++) {
-        const ka = (k / 8) * TAU;
-        gp.push(
-          place(
-            new THREE.BoxGeometry(0.022, 0.022, 0.02),
-            V(Math.cos(ka) * 0.046, 0, Math.sin(ka) * 0.046),
-            Q(0, -ka, 0),
-          ),
-        );
-      }
-      gp.push(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 8));
-      const merged = merge(gp.map((g) => paint(g, i === 2 ? PAL.periwinkle : PAL.apricot)));
-      parts.push(place(merged, V(Math.cos(a) * r, 0.055, Math.sin(a) * r), Q(0.15, 0, 0.1)));
-    }
-    ringSpin.add(new THREE.Mesh(merge(parts), vm));
-  }
-  const ringCheckMesh = new THREE.InstancedMesh(checkGeo, vm, NCH);
-  ringSpin.add(ringCheckMesh);
-
-  /* ================= BÜYÜTEÇ + BUG (eğik yörünge) ================= */
-  const orbit = new THREE.Group();
-  orbit.rotation.set(-0.45, 0, 0.18);
-  group.add(orbit);
-
-  const mag = new THREE.Group();
-  orbit.add(mag);
-  const magInner = new THREE.Group();
-  mag.add(magInner);
-  const LENS_R = 0.25;
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    parts.push(paint(new THREE.TorusGeometry(LENS_R, 0.045, 10, 40), C.gold));
-    parts.push(paint(new THREE.TorusGeometry(LENS_R - 0.035, 0.012, 6, 40).translate(0, 0, 0.03), '#F7DA8A'));
-    const top = -LENS_R - 0.03;
-    parts.push(paint(new THREE.CylinderGeometry(0.035, 0.04, 0.09, 12).translate(0, top - 0.03, 0), C.gold));
-    parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 14).translate(0, top - 0.095, 0), C.gold));
-    parts.push(paint(new THREE.CapsuleGeometry(0.052, 0.3, 4, 12).translate(0, top - 0.29, 0), C.wood));
-    for (const y of [top - 0.2, top - 0.38]) {
-      parts.push(
-        paint(new THREE.TorusGeometry(0.055, 0.008, 5, 18).rotateX(Math.PI / 2).translate(0, y, 0), '#7E4C37'),
-      );
-    }
-    parts.push(paint(new THREE.SphereGeometry(0.045, 12, 8).translate(0, top - 0.47, 0), C.gold));
-    magInner.add(new THREE.Mesh(merge(parts), vm));
-  }
-  const glass = new THREE.Mesh(
-    new THREE.CircleGeometry(LENS_R - 0.01, 32),
-    new THREE.MeshStandardMaterial({
-      color: '#D8F1FF',
-      transparent: true,
-      opacity: 0.32,
-      roughness: 0.15,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      emissive: '#BFE8FF',
-      emissiveIntensity: 0.25,
     }),
+    0.5,
   );
-  magInner.add(glass);
-  const glintMat = glow('#ffffff', 0.7);
-  const glint = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.3), glintMat);
-  glint.rotation.z = -0.7;
-  magInner.add(glint);
-  const glint2 = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 0.16), glintMat);
-  glint2.rotation.z = -0.7;
-  magInner.add(glint2);
-  const flashMat = glow(PAL.coral, 0);
-  const flashRing = new THREE.Mesh(new THREE.TorusGeometry(LENS_R + 0.05, 0.03, 8, 40), flashMat);
-  magInner.add(flashRing);
-  const beamMat = glow('#A8F5D8', 0.12);
-  beamMat.side = THREE.DoubleSide;
-  const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(LENS_R - 0.02, 1, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-    beamMat,
-  );
-  magInner.add(beam);
-  const spotMat = glow('#C9FFE9', 0.35);
-  const scanSpot = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), spotMat);
-  orbit.add(scanSpot);
+  mWall.map!.wrapS = mWall.map!.wrapT = THREE.RepeatWrapping;
+  mWall.map!.repeat.set(2, 2);
+  const S = shell(root, bake, {
+    hw: HW,
+    f: F,
+    top: TOP,
+    zb: ZB,
+    hull: hullMat,
+    facade: texMat(
+      canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = '#30373C';
+        x.fillRect(0, 0, w, h);
+        const rnd = rng(9);
+        for (let i = 0; i < 300; i++) {
+          x.fillStyle = `rgba(${rnd() > 0.5 ? '150,165,170' : '10,12,14'},${rnd() * 0.12})`;
+          x.fillRect(0, rnd() * h, w, 1);
+        }
+      }),
+      0.45,
+    ),
+    facadeUV: 1.4,
+    rim: mGreen,
+    collar: mDark,
+    floor: texMat(
+      canvasTexture(128, 128, (x, w, h) => {
+        x.fillStyle = '#B9C3C4';
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#A7B2B3';
+        x.fillRect(0, 0, w / 2, h / 2);
+        x.fillRect(w / 2, h / 2, w / 2, h / 2);
+      }),
+      0.6,
+    ),
+    back: mWall,
+    left: mWall,
+    ceil: mWhite,
+    corner: 0.05,
+  });
+  const { PZ, zc: ZC } = S;
 
-  // küçük "bug"
+  /* ---------- ön yüz: pencere çerçevesi, plaka, kapsama göstergesi ---------- */
+  bake.put(mSteel, rbox(HW * 2 + 0.05, 0.022, 0.03, 0.008), 0, TOP + 0.012, PZ + 0.03);
+  bake.put(mSteel, rbox(HW * 2 + 0.05, 0.022, 0.03, 0.008), 0, F - 0.012, PZ + 0.03);
+  bake.put(mSteel, rbox(0.022, TOP - F + 0.04, 0.03, 0.008), -HW - 0.012, (TOP + F) / 2, PZ + 0.03);
+  bake.put(mSteel, rbox(0.022, TOP - F + 0.04, 0.03, 0.008), HW + 0.012, (TOP + F) / 2, PZ + 0.03);
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.34, 0.07),
+    texMat(
+      canvasTexture(340, 70, (x, w, h) => {
+        x.fillStyle = '#E9EEF0';
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#1D2427';
+        x.font = '800 34px system-ui, sans-serif';
+        x.textAlign = 'center';
+        x.fillText('QA · LAB', w / 2 - 22, 46);
+        x.fillStyle = GREEN;
+        x.beginPath();
+        x.arc(w - 40, h / 2, 16, 0, Math.PI * 2);
+        x.fill();
+        x.strokeStyle = '#fff';
+        x.lineWidth = 5;
+        x.beginPath();
+        x.moveTo(w - 48, h / 2);
+        x.lineTo(w - 42, h / 2 + 7);
+        x.lineTo(w - 31, h / 2 - 7);
+        x.stroke();
+      }),
+      0.5,
+    ),
+  );
+  plate.position.set(0, TOP + 0.11, PZ + 0.033);
+  root.add(plate);
+  bake.put(mDark, rbox(0.36, 0.088, 0.01, 0.006), 0, TOP + 0.11, PZ + 0.027);
+  // kapsama göstergesi (alt)
+  const covC = liveCanvas(256, 48);
+  const cov = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.065), covC.mat);
+  cov.position.set(0, F - 0.1, PZ + 0.033);
+  root.add(cov);
+  bake.put(mDark, rbox(0.38, 0.082, 0.01, 0.006), 0, F - 0.1, PZ + 0.027);
+  // vida başları
+  for (const [vx, vy] of [
+    [-0.55, 0.3],
+    [0.55, 0.3],
+    [-0.55, -0.3],
+    [0.55, -0.3],
+  ])
+    bake.put(mSteel, new THREE.CylinderGeometry(0.014, 0.014, 0.012, 8), vx, vy, PZ + 0.03, Math.PI / 2);
+
+  /* ---------- arka duvar: test panosu ---------- */
+  const boardC = liveCanvas(512, 320);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.275), boardC.mat);
+  board.position.set(-0.04, 0.09, ZB + 0.012);
+  root.add(board);
+  bake.put(mDark, rbox(0.46, 0.295, 0.012, 0.006), -0.04, 0.09, ZB + 0.004);
+  const boardH = halo(GREEN, 0.6, 0.1);
+  boardH.position.set(-0.04, 0.09, ZB + 0.08);
+  root.add(boardH);
+
+  /* ---------- tavan lambaları ---------- */
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#EAF8FF' });
+  for (const lx of [-0.2, 0.2]) {
+    const l = new THREE.Mesh(rbox(0.22, 0.008, 0.05, 0.004), lampMat);
+    l.position.set(lx, TOP - 0.006, ZC);
+    root.add(l);
+  }
+
+  /* ---------- tezgahlar ---------- */
+  // sol: deney tüpleri
+  const LBX = -0.33;
+  const LBY = F + 0.16;
+  const LBZ = ZB + 0.09;
+  bake.put(mBench, rbox(0.2, 0.014, 0.12, 0.004), LBX, LBY, LBZ);
+  bake.put(mWhite, rbox(0.18, LBY - F, 0.1, 0.008), LBX, (LBY + F) / 2, LBZ - 0.005);
+  bake.put(mSteel, rbox(0.15, 0.012, 0.04, 0.004), LBX, LBY + 0.04, LBZ + 0.02);
+  const tubeCols = [GREEN, CYAN, AMBER, '#B48CFF', RED];
+  const liquids: THREE.MeshBasicMaterial[] = [];
+  const glass = new THREE.MeshStandardMaterial({
+    color: '#DDF3F7',
+    transparent: true,
+    opacity: 0.35,
+    roughness: 0.1,
+    depthWrite: false,
+  });
+  tubeCols.forEach((col, k) => {
+    const tx = LBX - 0.06 + k * 0.03;
+    const g = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.1, 12, 1, true), glass);
+    g.position.set(tx, LBY + 0.057, LBZ + 0.02);
+    g.renderOrder = 2;
+    root.add(g);
+    const m = new THREE.MeshBasicMaterial({ color: col });
+    const lq = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.045 + k * 0.006, 10), m);
+    lq.position.set(tx, LBY + 0.03 + (k * 0.006) / 2, LBZ + 0.02);
+    root.add(lq);
+    liquids.push(m);
+  });
+  // sağ: mikroskop
+  const RBX = 0.3;
+  const RBY = F + 0.16;
+  const RBZ = ZB + 0.09;
+  bake.put(mBench, rbox(0.24, 0.014, 0.12, 0.004), RBX, RBY, RBZ);
+  bake.put(mWhite, rbox(0.22, RBY - F, 0.1, 0.008), RBX, (RBY + F) / 2, RBZ - 0.005);
+  bake.put(mWhite, rbox(0.07, 0.012, 0.06, 0.006), RBX - 0.03, RBY + 0.013, RBZ);
+  bake.put(
+    mWhite,
+    tube(
+      [
+        new THREE.Vector3(RBX - 0.05, RBY + 0.015, RBZ - 0.02),
+        new THREE.Vector3(RBX - 0.06, RBY + 0.08, RBZ - 0.02),
+        new THREE.Vector3(RBX - 0.035, RBY + 0.13, RBZ - 0.01),
+      ],
+      0.01,
+      16,
+      8,
+    ),
+  );
+  bake.put(mDark, new THREE.CylinderGeometry(0.014, 0.012, 0.08, 12), RBX - 0.02, RBY + 0.11, RBZ + 0.005, 0.5);
+  bake.put(mDark, new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), RBX - 0.04, RBY + 0.155, RBZ - 0.016, 0.5);
+  bake.put(mSteel, rbox(0.05, 0.006, 0.04, 0.003), RBX - 0.015, RBY + 0.05, RBZ + 0.01);
+  // monitör + klavye
+  const scopeC = liveCanvas(96, 64);
+  bake.put(mDark, rbox(0.08, 0.055, 0.008, 0.003), RBX + 0.07, RBY + 0.06, RBZ - 0.03);
+  bake.put(mSteel, rbox(0.006, 0.03, 0.006, 0.002), RBX + 0.07, RBY + 0.02, RBZ - 0.03);
+  const scope = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.047), scopeC.mat);
+  scope.position.set(RBX + 0.07, RBY + 0.06, RBZ - 0.0255);
+  root.add(scope);
+  bake.put(mWhite, rbox(0.06, 0.005, 0.02, 0.002), RBX + 0.07, RBY + 0.01, RBZ + 0.03);
+
+  /* ---------- konveyör bant + tarayıcı kapı ---------- */
+  const BY = F + 0.07;
+  const BZ = ZC + 0.1;
+  const BL = HW * 2;
+  const beltTex = canvasTexture(256, 32, (x, w, h) => {
+    x.fillStyle = '#262B2F';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#353B40';
+    for (let i = 0; i < w; i += 16) x.fillRect(i, 0, 3, h);
+  });
+  beltTex.wrapS = THREE.RepeatWrapping;
+  beltTex.repeat.set(3, 1);
+  const beltTop = new THREE.Mesh(
+    new THREE.PlaneGeometry(BL, 0.1),
+    new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }),
+  );
+  beltTop.rotation.x = -Math.PI / 2;
+  beltTop.position.set(0, BY + 0.001, BZ);
+  root.add(beltTop);
+  bake.put(mBelt, new THREE.BoxGeometry(BL, 0.02, 0.1), 0, BY - 0.01, BZ);
+  bake.put(mSteel, rbox(BL, 0.026, 0.008, 0.003), 0, BY - 0.004, BZ + 0.054);
+  bake.put(mSteel, rbox(BL, 0.026, 0.008, 0.003), 0, BY - 0.004, BZ - 0.054);
+  for (let i = -3; i <= 3; i++)
+    bake.put(mSteel, new THREE.CylinderGeometry(0.006, 0.006, BY - F, 6), i * 0.13, (BY + F) / 2 - 0.01, BZ + 0.05);
+  // tarayıcı kapı
+  const SX = 0.06;
+  bake.put(mGraph, rbox(0.025, 0.17, 0.13, 0.006), SX - 0.05, BY + 0.085, BZ);
+  bake.put(mGraph, rbox(0.025, 0.17, 0.13, 0.006), SX + 0.05, BY + 0.085, BZ);
+  bake.put(mGraph, rbox(0.125, 0.03, 0.13, 0.008), SX, BY + 0.17, BZ);
+  const scanMat = new THREE.MeshBasicMaterial({
+    color: GREEN,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const scanPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.15), scanMat);
+  scanPlane.rotation.y = Math.PI / 2;
+  scanPlane.position.set(SX, BY + 0.08, BZ);
+  root.add(scanPlane);
+  const scanLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.012, 10, 8),
+    new THREE.MeshBasicMaterial({ color: GREEN }),
+  );
+  scanLamp.position.set(SX, BY + 0.192, BZ);
+  root.add(scanLamp);
+  const scanH = halo(GREEN, 0.12, 0.3);
+  scanH.position.copy(scanLamp.position);
+  root.add(scanH);
+  // kod blokları
+  const NB = 6;
+  const blockTex = canvasTexture(64, 64, (x, w, h) => {
+    x.fillStyle = '#FFFFFF';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2D3338';
+    x.font = 'bold 30px monospace';
+    x.textAlign = 'center';
+    x.fillText('{ }', w / 2, h / 2 + 10);
+  });
+  const blocks = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.055, 0.045, 0.055),
+    new THREE.MeshStandardMaterial({ map: blockTex, roughness: 0.6 }),
+    NB,
+  );
+  root.add(blocks);
+  const isBug = [false, false, true, false, false, false];
+
+  /* ---------- tepe: endüstriyel durum lambası ---------- */
+  const AF = frame(V(0.1, 1, 0.04), 0.93);
+  bake.frame.copy(AF);
+  bake.put(mGraph, new THREE.CylinderGeometry(0.07, 0.085, 0.04, 20), 0, 0, 0.02, Math.PI / 2);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.014, 0.014, 0.12, 10), 0, 0, 0.1, Math.PI / 2);
+  bake.put(mGraph, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20), 0, 0, 0.165, Math.PI / 2);
+  bake.put(mGraph, new THREE.CylinderGeometry(0.04, 0.045, 0.02, 20), 0, 0, 0.34, Math.PI / 2);
+  bake.frame.identity();
+  const andon = new THREE.Group();
+  place(andon, AF);
+  root.add(andon);
+  const segCols = [GREEN, AMBER, RED];
+  const segs = segCols.map((col, k) => {
+    const m = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 0.1,
+      roughness: 0.3,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 20), m);
+    seg.rotation.x = Math.PI / 2;
+    seg.position.z = 0.197 + k * 0.053;
+    andon.add(seg);
+    const hl = halo(col, 0.3, 0);
+    hl.position.z = seg.position.z;
+    andon.add(hl);
+    return { m, hl };
+  });
+
+  /* ---------- gövdede gezinen böcek ---------- */
   const bug = new THREE.Group();
-  orbit.add(bug);
+  root.add(bug);
+  bug.scale.setScalar(1.4);
   const bugBody = new THREE.Group();
   bug.add(bugBody);
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    parts.push(
-      paint(place(new THREE.SphereGeometry(1, 14, 10), V(0, 0.045, -0.01), undefined, V(0.06, 0.045, 0.075)), C.bug),
-    );
-    parts.push(paint(new THREE.BoxGeometry(0.006, 0.02, 0.13).translate(0, 0.085, -0.01), PAL.ink));
-    parts.push(paint(new THREE.SphereGeometry(0.036, 10, 8).translate(0, 0.04, 0.072), PAL.ink));
-    for (const sx of [-1, 1]) {
-      parts.push(paint(new THREE.SphereGeometry(0.012, 6, 4).translate(sx * 0.016, 0.055, 0.1), PAL.white, 1.3));
-      parts.push(paint(seg(V(sx * 0.012, 0.065, 0.09), V(sx * 0.045, 0.1, 0.14), 0.005, 4), PAL.ink));
-      for (let k = 0; k < 3; k++) {
-        const z = 0.04 - k * 0.045;
-        parts.push(paint(seg(V(sx * 0.04, 0.03, z), V(sx * 0.085, 0.0, z + 0.01 * (1 - k)), 0.007, 4), PAL.ink));
-      }
-    }
-    bugBody.add(new THREE.Mesh(merge(parts), vm));
+  const bugShell = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    clay('#C53A33', { rough: 0.35 }),
+  );
+  bugShell.rotation.x = Math.PI / 2;
+  bugShell.scale.set(0.85, 1.25, 0.8);
+  bugBody.add(bugShell);
+  const bugHead = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), mDark);
+  bugHead.position.set(0, 0.05, 0.008);
+  bugBody.add(bugHead);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.09, 0.004), mDark);
+  seam.position.set(0, 0, 0.033);
+  bugBody.add(seam);
+  for (const [sx, sy] of [
+    [-0.012, 0.012],
+    [0.014, -0.014],
+    [-0.01, -0.024],
+  ]) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), mDark);
+    d.position.set(sx, sy, 0.031);
+    bugBody.add(d);
   }
-  const popCheck = new THREE.Mesh(checkGeo, vm);
-  popCheck.scale.setScalar(0.001);
-  orbit.add(popCheck);
-
-  /* ================= PASS rozeti + kıvılcımlar ================= */
-  const badgeTex = canvasTexture(512, 200, (x, w, h) => {
-    x.fillStyle = '#4FC96A';
+  const legs: THREE.Mesh[] = [];
+  for (let k = 0; k < 6; k++) {
+    const side = k < 3 ? -1 : 1;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.04, 4), mDark);
+    leg.position.set(side * 0.04, -0.025 + (k % 3) * 0.025, 0.005);
+    leg.rotation.z = side * 1.2;
+    bugBody.add(leg);
+    legs.push(leg);
+  }
+  for (const s of [-1, 1]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.035, 4), mDark);
+    ant.position.set(s * 0.012, 0.075, 0.01);
+    ant.rotation.z = -s * 0.5;
+    bugBody.add(ant);
+  }
+  const checkTex = canvasTexture(128, 128, (x, w, h) => {
+    x.fillStyle = GREEN;
     x.beginPath();
-    x.roundRect(14, 14, w - 28, h - 28, 70);
+    x.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
     x.fill();
-    x.lineWidth = 12;
-    x.strokeStyle = '#EFFFF1';
-    x.stroke();
-    x.fillStyle = '#ffffff';
-    x.font = 'bold 112px system-ui, sans-serif';
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.fillText('PASS', w * 0.42, h / 2 + 6);
-    x.strokeStyle = '#ffffff';
-    x.lineWidth = 22;
+    x.strokeStyle = '#FFFFFF';
+    x.lineWidth = 14;
     x.lineCap = 'round';
     x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(w * 0.74, h * 0.52);
-    x.lineTo(w * 0.8, h * 0.66);
-    x.lineTo(w * 0.9, h * 0.34);
+    x.moveTo(w * 0.28, h * 0.52);
+    x.lineTo(w * 0.44, h * 0.68);
+    x.lineTo(w * 0.72, h * 0.36);
     x.stroke();
   });
-  const badgeMat = new THREE.MeshBasicMaterial({
-    map: badgeTex,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.33), badgeMat);
-  badge.position.set(0, 1.6, 0.45);
-  badge.renderOrder = 3;
-  group.add(badge);
-  const sparkTex = canvasTexture(64, 64, (x, w, h) => {
-    const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.25, 'rgba(255,240,170,0.8)');
-    g.addColorStop(1, 'rgba(255,220,120,0)');
-    x.fillStyle = g;
+  const checkSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: checkTex, transparent: true, depthWrite: false }));
+  checkSpr.scale.setScalar(0.001);
+  root.add(checkSpr);
+
+  /* ---------- yörüngede büyüteç ---------- */
+  const mag = new THREE.Group();
+  root.add(mag);
+  const magInner = new THREE.Group();
+  mag.add(magInner);
+  magInner.add(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 12, 48), clay('#B8892E', { rough: 0.35 })));
+  const lens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.125, 40),
+    new THREE.MeshStandardMaterial({
+      color: '#D8F4FF',
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.05,
+      metalness: 0.1,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  lens.renderOrder = 2;
+  magInner.add(lens);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.16, 12), clay('#3A2A22', { rough: 0.6 }));
+  handle.position.set(0.15, -0.15, 0);
+  handle.rotation.z = Math.PI / 4;
+  magInner.add(handle);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 12), clay('#B8892E', { rough: 0.35 }));
+  collar.position.set(0.1, -0.1, 0);
+  collar.rotation.z = Math.PI / 4;
+  magInner.add(collar);
+  const glint = halo('#FFFFFF', 0.12, 0.25);
+  glint.position.set(-0.05, 0.05, 0.01);
+  magInner.add(glint);
+
+  /* ---------- tik kutucukları halkası ---------- */
+  const NT = 30;
+  const ringG = new THREE.Group();
+  ringG.rotation.set(0.32, 0, 0.2);
+  root.add(ringG);
+  const tiles = new THREE.InstancedMesh(
+    rbox(0.07, 0.07, 0.014, 0.012),
+    new THREE.MeshStandardMaterial({ roughness: 0.4 }),
+    NT,
+  );
+  const tickTex = canvasTexture(64, 64, (x, w, h) => {
+    x.strokeStyle = '#FFFFFF';
+    x.lineWidth = 9;
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
     x.beginPath();
-    x.moveTo(w / 2, 0);
-    x.quadraticCurveTo(w / 2, h / 2, w, h / 2);
-    x.quadraticCurveTo(w / 2, h / 2, w / 2, h);
-    x.quadraticCurveTo(w / 2, h / 2, 0, h / 2);
-    x.quadraticCurveTo(w / 2, h / 2, w / 2, 0);
-    x.fill();
+    x.moveTo(w * 0.24, h * 0.52);
+    x.lineTo(w * 0.42, h * 0.7);
+    x.lineTo(w * 0.76, h * 0.32);
+    x.stroke();
   });
-  const sparkMat = new THREE.MeshBasicMaterial({
-    map: sparkTex,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    depthTest: false,
-  });
-  const NSP = 12;
-  const sparks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.16), sparkMat, NSP);
-  sparks.renderOrder = 4;
-  sparks.frustumCulled = false;
-  group.add(sparks);
-  const sparkDir = Array.from({ length: NSP }, (_, i) => {
-    const a = (i / NSP) * TAU;
-    return V(Math.cos(a) * (0.55 + (i % 3) * 0.12), Math.sin(a) * (0.32 + (i % 2) * 0.1), 0);
-  });
+  const ticks = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(0.06, 0.06),
+    new THREE.MeshBasicMaterial({ map: tickTex, transparent: true, depthWrite: false }),
+    NT,
+  );
+  ringG.add(tiles, ticks);
+  {
+    const d = new THREE.Object3D();
+    for (let i = 0; i < NT; i++) {
+      const a = (i / NT) * Math.PI * 2;
+      d.position.set(Math.cos(a) * 1.32, 0, Math.sin(a) * 1.32);
+      d.lookAt(Math.cos(a) * 3, 0, Math.sin(a) * 3);
+      d.updateMatrix();
+      tiles.setMatrixAt(i, d.matrix);
+      d.translateZ(0.008);
+      d.updateMatrix();
+      ticks.setMatrixAt(i, d.matrix);
+    }
+  }
+  const ringTrack = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.005, 4, 128), mSteel);
+  ringTrack.rotation.x = Math.PI / 2;
+  ringG.add(ringTrack);
+
+  bake.build(root);
 
   /* ================= durum ================= */
-  const pk = new OneShot(2.8);
-  let open = 0;
-  let wingOpen = 0;
-  let aM = -0.5;
-  let aB = 0.4;
-  let prevDiff = wrap(aM - aB);
-  let catchT = -1;
-  let bugScale = 1;
-  let popLife = 0;
-  let hoverS = 0;
-  let blinkT = 2.2;
-  let bugR = 1.1;
-  const popPos = V();
-  const popQ = new THREE.Quaternion();
+  const DUR = 4.2;
+  const shot = new OneShot(DUR);
+  const states = TESTS.map(() => 1);
+  let boardAcc = 1;
+  let scopeAcc = 1;
+  let beltX = 0;
+  let bugA = 0;
+  let magA = 0;
+  let caught = 0;
+  let scanFlash = 0;
+  let scanRed = 0;
+  const dd = new THREE.Object3D();
+  const c = new THREE.Color();
+  const cGreen = new THREE.Color(GREEN);
+  const cRed = new THREE.Color(RED);
+  const cWhite = new THREE.Color('#EEF2F2');
+  const cGrey = new THREE.Color('#9AA6AE');
+  const cTileOff = new THREE.Color('#5A666C');
+  const bugPos = new THREE.Vector3();
+  const bugNext = new THREE.Vector3();
+  const tmpM = new THREE.Matrix4();
+  const magHome = new THREE.Vector3();
+  const BUG_LAT = 0.82;
+  const bugDir = (a: number, out: THREE.Vector3) =>
+    out
+      .set(
+        Math.sin(a) * Math.cos(BUG_LAT),
+        Math.sin(BUG_LAT) * 0.92 + Math.sin(a * 2) * 0.05,
+        Math.cos(a) * Math.cos(BUG_LAT),
+      )
+      .normalize();
 
-  const mq = new THREE.Quaternion();
-  const mp = V();
-  const ms = V(1, 1, 1);
-  const mm = new THREE.Matrix4();
-  const tmpQ = new THREE.Quaternion();
-  const tmpQ2 = new THREE.Quaternion();
-  const dir = V();
-  const tan = V();
-  const wdir = V();
-  const camQ = new THREE.Quaternion();
-  const Y = V(0, 1, 0);
-  const Zv = V(0, 0, 1);
-  const eul = new THREE.Euler();
+  const show = qualityShow(root);
+  return {
+    group,
+    poke() {
+      shot.start();
+    },
+    update(s) {
+      const { dt, t, night, reduce } = s;
+      const hv = s.hover;
+      const rm = reduce ? 0.2 : 1;
+      const p = shot.tick(dt);
+      const poking = p >= 0;
+      const tau = poking ? p * DUR : -1;
+      const speed = 1 + hv * 0.8;
 
-  function setChecks(t: number, p: number, hv: number) {
-    for (let i = 0; i < NCH; i++) {
-      const c = ringChecks[i];
-      const delay = 0.12 + (((c.a + Math.PI * 0.5) % TAU) / TAU) * 0.35;
-      const wave = p >= 0 ? hill(p, delay, delay + 0.2) : 0;
-      const sw = Math.sin(t * (1.6 + hv) + i * 1.7) * (0.08 + hv * 0.1);
-      eul.set(sw * 0.6, 0, sw);
-      tmpQ.setFromEuler(eul);
-      mq.copy(c.q).multiply(tmpQ);
-      mp.copy(c.p);
-      mp.y += wave * 0.12;
-      ms.setScalar(c.s * (1 + wave * 0.7 + Math.sin(t * 2.3 + i) * 0.03));
-      mm.compose(mp, mq, ms);
-      ringCheckMesh.setMatrixAt(i, mm);
-    }
-    ringCheckMesh.instanceMatrix.needsUpdate = true;
-    for (const sh of shells) {
-      sh.defs.forEach((d, i) => {
-        const wave = p >= 0 ? hill(p, d.d, d.d + 0.22) : 0;
-        const sw = Math.sin(t * 1.9 + i * 2.1 + sh.side) * (0.07 + hv * 0.08);
-        eul.set(0, 0, sw);
-        tmpQ.setFromEuler(eul);
-        mq.copy(d.q).multiply(tmpQ);
-        ms.setScalar(d.s * (1 + wave * 0.8));
-        mm.compose(d.p, mq, ms);
-        sh.checks.setMatrixAt(i, mm);
+      // testler sırayla koşar
+      if (poking) {
+        TESTS.forEach((_, i) => {
+          const st = 0.2 + i * 0.32;
+          states[i] = tau < st ? -1 : tau < st + 0.3 ? 0.5 : 1;
+        });
+      } else states.fill(1);
+      const allPass = poking ? smooth(2.7, 2.9, tau) * (1 - smooth(3.8, 4.2, tau)) : 0;
+      boardAcc += dt;
+      if (boardAcc > 0.1) {
+        boardAcc = 0;
+        drawBoard(boardC.x, boardC.w, boardC.h, t, states, allPass);
+        boardC.tex.needsUpdate = true;
+        const x = covC.x;
+        x.fillStyle = '#12181B';
+        x.fillRect(0, 0, 256, 48);
+        x.fillStyle = '#9FB1AE';
+        x.font = 'bold 16px monospace';
+        x.fillText('COVERAGE', 10, 30);
+        const pct = poking ? Math.min(98, 70 + Math.floor(smooth(0.2, 2.6, tau) * 28)) : 98;
+        x.fillStyle = '#26323A';
+        x.fillRect(104, 18, 96, 12);
+        x.fillStyle = GREEN;
+        x.fillRect(104, 18, 96 * (pct / 100), 12);
+        x.fillStyle = '#E6F2EE';
+        x.fillText(`${pct}%`, 208, 30);
+        covC.tex.needsUpdate = true;
+      }
+      boardC.mat.color.setScalar(0.85 + night * 0.15);
+      covC.mat.color.setScalar(0.85 + night * 0.15);
+      (boardH.material as THREE.SpriteMaterial).opacity = 0.03 + night * 0.12 + allPass * 0.25;
+      lampMat.color.set('#EAF8FF').multiplyScalar(0.7 + night * 0.3);
+
+      scopeAcc += dt;
+      if (scopeAcc > 0.12) {
+        scopeAcc = 0;
+        const x = scopeC.x;
+        x.fillStyle = '#0D1A18';
+        x.fillRect(0, 0, 96, 64);
+        const rnd = rng(Math.floor(t * 4));
+        for (let i = 0; i < 14; i++) {
+          x.fillStyle = i === 3 ? RED : 'rgba(61,220,132,0.7)';
+          x.beginPath();
+          x.arc(10 + rnd() * 76, 8 + rnd() * 48, 2 + rnd() * 5, 0, Math.PI * 2);
+          x.fill();
+        }
+        x.strokeStyle = '#E6F2EE';
+        x.beginPath();
+        x.arc(48, 32, 14, 0, Math.PI * 2);
+        x.stroke();
+        scopeC.tex.needsUpdate = true;
+      }
+      scopeC.mat.color.setScalar(0.85 + night * 0.15);
+
+      // deney tüpleri: hafif nabız
+      liquids.forEach((m, k) => m.color.set(tubeCols[k]).multiplyScalar(0.75 + 0.25 * Math.sin(t * 2 + k)));
+
+      // bant
+      const bv = dt * 0.08 * speed * (poking ? 1.8 : 1) * rm;
+      beltX += bv;
+      beltTex.offset.x = (-beltX * 3) / BL;
+      let anyIn = false;
+      let bugIn = false;
+      for (let i = 0; i < NB; i++) {
+        const u = (((beltX / BL + i / NB) % 1) + 1) % 1;
+        const x = -BL / 2 + 0.03 + u * (BL - 0.06);
+        const edge = Math.min(1, u / 0.05, (1 - u) / 0.05);
+        dd.position.set(x, BY + 0.023 * edge, BZ);
+        dd.rotation.set(0, 0, 0);
+        dd.scale.setScalar(Math.max(0.001, edge));
+        dd.updateMatrix();
+        blocks.setMatrixAt(i, dd.matrix);
+        const scanned = x > SX;
+        if (Math.abs(x - SX) < 0.03) {
+          anyIn = true;
+          if (isBug[i] && !poking) bugIn = true;
+        }
+        if (scanned && isBug[i] && !poking) c.copy(cRed).lerp(cWhite, 0.25);
+        else if (scanned) c.copy(cGreen).lerp(cWhite, 0.55);
+        else c.copy(cWhite);
+        blocks.setColorAt(i, c);
+      }
+      blocks.instanceMatrix.needsUpdate = true;
+      blocks.instanceColor!.needsUpdate = true;
+      scanFlash += ((anyIn ? 1 : 0) - scanFlash) * Math.min(1, dt * 10);
+      scanRed += ((bugIn ? 1 : 0) - scanRed) * Math.min(1, dt * 10);
+      c.copy(cGreen).lerp(cRed, scanRed);
+      scanMat.color.copy(c);
+      scanMat.opacity = 0.12 + scanFlash * 0.35 + hv * 0.08;
+      (scanLamp.material as THREE.MeshBasicMaterial).color.copy(c);
+      (scanH.material as THREE.SpriteMaterial).color.copy(c);
+      (scanH.material as THREE.SpriteMaterial).opacity = (0.08 + night * 0.4) * (0.5 + scanFlash * 0.5);
+      scanPlane.position.y = BY + 0.08 + Math.sin(t * 5) * 0.03;
+
+      // durum lambası: boşta yeşil; tıklamada önce sarı (testler koşuyor), sonra yeşil yanıp söner
+      const running = poking && tau < 2.6;
+      const lv = [
+        running ? 0.1 : poking ? 0.6 + 0.4 * Math.sin(tau * 12) : 0.85,
+        running ? 0.6 + 0.4 * Math.sin(t * 10) : 0.08,
+        0.06,
+      ];
+      segs.forEach((sg, k) => {
+        sg.m.emissiveIntensity = 0.1 + lv[k] * (0.6 + night * 0.6);
+        (sg.hl.material as THREE.SpriteMaterial).opacity = lv[k] * (0.05 + night * 0.45);
       });
-      sh.checks.instanceMatrix.needsUpdate = true;
-    }
-  }
 
-  function update(s: CharacterState) {
-    const dt = s.dt;
-    const t = s.t;
-    hoverS = damp(hoverS, s.hover, 6, dt);
-    const hv = hoverS;
-    const red = s.reduce;
-    const sp = red ? 0.25 : 1;
-    const p = pk.tick(dt);
-    const pp = p >= 0 ? p : 2;
+      // böcek
+      if (caught <= 0) bugA += dt * 0.35 * speed * rm;
+      bugDir(bugA, bugPos);
+      bugDir(bugA + 0.05, bugNext);
+      const up = bugNext.clone().sub(bugPos).normalize();
+      place(bug, frame(bugPos, R + 0.005, up));
+      legs.forEach((l, k) => (l.rotation.x = Math.sin(t * 18 + k * 2) * 0.4 * rm * (caught > 0 ? 0 : 1)));
 
-    /* ---- gövde ---- */
-    const hop = p >= 0 ? hill(p, 0.06, 0.42) * 0.16 : 0;
-    const squash = p >= 0 ? -hill(p, 0, 0.12) * 0.07 + hill(p, 0.12, 0.3) * 0.04 : 0;
-    bodyRoot.position.y = Math.sin(t * 1.3 * sp) * 0.035 + hop;
-    bodyRoot.rotation.y = Math.sin(t * 0.45 * sp) * (red ? 0.05 : 0.16);
-    bodyRoot.rotation.z = Math.sin(t * 0.9 * sp + 1) * 0.03;
-    bodyRoot.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
-
-    /* ---- kabuklar ve zar kanatlar ---- */
-    const openTarget = p >= 0 ? smooth(0.04, 0.2, p) * (1 - smooth(0.7, 0.9, p)) : 0;
-    open = damp(open, openTarget, 14, dt);
-    for (const sh of shells) {
-      sh.pivot.rotation.set(0.35 * open, sh.side * 0.45 * open, sh.side * 1.05 * open);
-    }
-    const wingTarget = p >= 0 ? smooth(0.12, 0.3, p) * (1 - smooth(0.62, 0.8, p)) : 0;
-    wingOpen = damp(wingOpen, wingTarget, 12, dt);
-    for (const w of wings) {
-      w.g.visible = wingOpen > 0.02;
-      if (!w.g.visible) continue;
-      const flap = Math.sin(t * 26) * 0.32 * wingOpen;
-      w.g.scale.setScalar(0.3 + 1.0 * wingOpen);
-      w.g.rotation.set(0.1 + 0.2 * wingOpen, -w.side * (0.2 + 0.9 * wingOpen), w.side * (0.15 * wingOpen + flap));
-    }
-
-    /* ---- bacaklar ---- */
-    const gait = t * (red ? 1 : 5 + hv * 4);
-    legDefs.forEach((d, i) => {
-      const ph = gait + d.ph;
-      eul.set(
-        0,
-        d.yaw + Math.sin(ph) * (red ? 0.05 : 0.22),
-        -0.05 - Math.max(0, Math.cos(ph)) * 0.25 - hill(pp, 0.05, 0.5) * 0.5,
-      );
-      mq.setFromEuler(eul);
-      ms.set(1, 1, 1);
-      mm.compose(d.p, mq, ms);
-      legs.setMatrixAt(i, mm);
-    });
-    legs.instanceMatrix.needsUpdate = true;
-
-    /* ---- baş ---- */
-    blinkT -= dt;
-    if (blinkT < -0.16) blinkT = 2 + ((t * 7.31) % 2.5);
-    const blink = blinkT < 0 ? Math.sin((-blinkT / 0.16) * Math.PI) : 0;
-    const wide = 1 + hv * 0.15 + (p >= 0 ? hill(p, 0.1, 0.5) * 0.2 : 0);
-    eyes.scale.set(wide, wide * (1 - blink * 0.9), 1);
-    mag.getWorldPosition(wdir);
-    head.worldToLocal(wdir);
-    wdir.normalize();
-    eyes.position.x = damp(eyes.position.x, THREE.MathUtils.clamp(wdir.x, -1, 1) * 0.03, 5, dt);
-    eyes.position.y = damp(eyes.position.y, 0.03 + THREE.MathUtils.clamp(wdir.y, -1, 1) * 0.022, 5, dt);
-    head.rotation.x = Math.sin(t * 0.8 * sp) * 0.05 - (p >= 0 ? hill(p, 0.05, 0.35) * 0.15 : 0);
-    head.rotation.z = Math.sin(t * 0.6 * sp + 2) * 0.05;
-    antennae.forEach((a, i) => {
-      const k = i ? 1 : -1;
-      const amp = (red ? 0.04 : 0.14) * (1 + hv * 1.4) + (p >= 0 ? hill(p, 0.1, 0.6) * 0.3 : 0);
-      a.rotation.z = Math.sin(t * (3.2 + hv * 3) + i * 1.3) * amp * k;
-      a.rotation.x = Math.sin(t * (2.1 + hv * 2) + i * 2.1) * amp * 0.7;
-    });
-
-    setChecks(t * sp, p, hv);
-    ringSpin.rotation.y += dt * (0.08 + hv * 0.12) * sp;
-
-    /* ---- büyüteç + bug avı ---- */
-    const catching = catchT >= 0 ? hill(catchT, 0, 0.7) : 0;
-    const magSpeed = (0.5 + hv * 0.6) * sp * (1 - 0.9 * Math.min(1, catching * 2));
-    aM += dt * magSpeed;
-    if (bugScale > 0.5 && catchT < 0) aB += dt * (0.2 + hv * 0.1) * sp;
-
-    const diff = wrap(aM - aB);
-    if (catchT < 0 && bugScale > 0.9 && prevDiff < 0 && diff >= 0 && diff < 0.5) catchT = 0;
-    prevDiff = diff;
-
-    dir.set(Math.sin(aM), 0, Math.cos(aM));
-    tan.set(Math.cos(aM), 0, -Math.sin(aM));
-    const dip = catching * 0.22;
-    const magR = 1.62 - dip + Math.sin(t * 1.7) * 0.03;
-    mag.position.copy(dir).multiplyScalar(magR);
-    mag.position.addScaledVector(Y, Math.sin(t * 1.1) * 0.04);
-    _z.copy(dir).negate();
-    _y.copy(tan);
-    _x.crossVectors(_y, _z);
-    _m.makeBasis(_x, _y, _z);
-    mag.quaternion.setFromRotationMatrix(_m);
-    magInner.rotation.z = Math.sin(t * 0.9) * 0.12 + (p >= 0 ? ease.inOut(clamp01((p - 0.1) / 0.6)) * TAU : 0);
-    magInner.rotation.x = Math.sin(t * 1.3) * 0.06 - catching * 0.25;
-    const surf = 1.1;
-    beam.scale.set(1, 1, Math.max(0.05, magR - surf - 0.02));
-    const glow01 = 0.08 + s.night * 0.1 + hv * 0.06 + catching * 0.15;
-    beamMat.opacity = glow01 * (0.85 + 0.15 * Math.sin(t * 9));
-    scanSpot.position.copy(dir).multiplyScalar(surf + 0.012);
-    scanSpot.quaternion.setFromUnitVectors(Zv, dir);
-    scanSpot.scale.setScalar((1 + Math.sin(t * 6) * 0.15) * (1 + catching));
-    spotMat.opacity = 0.25 + s.night * 0.25 + catching * 0.4;
-    const gph = (t * 0.45) % 1;
-    const gx = -0.22 + gph * 0.44;
-    glint.position.set(gx, gx * 0.6, -0.012);
-    glint2.position.set(gx + 0.07, gx * 0.6 - 0.04, -0.012);
-    glintMat.opacity = Math.sin(gph * Math.PI) * (0.55 + s.night * 0.35);
-    flashMat.opacity = catchT >= 0 ? hill(catchT, 0, 0.45) * 0.9 : 0;
-
-    if (catchT >= 0) {
-      catchT += dt / 1.6;
-      if (catchT >= 0.32 && popLife <= 0) {
-        popPos.copy(bug.position);
-        popQ.copy(bug.quaternion);
-        popLife = 3.2;
+      // büyüteç: yörünge, tıklamada böceğe dalar
+      magA += dt * 0.32 * rm;
+      magHome.set(Math.cos(magA) * 1.45, 0.25 + Math.sin(magA * 0.7) * 0.25, Math.sin(magA) * 1.45);
+      const dive = poking ? smooth(0.3, 1.3, tau) * (1 - smooth(3.0, 3.9, tau)) : 0;
+      tmpM.identity();
+      const target = bugPos.clone().multiplyScalar(R + 0.2);
+      mag.position.copy(magHome).lerp(target, dive);
+      if (s.camera) {
+        const camLocal = root.worldToLocal(s.camera.position.clone());
+        mag.lookAt(root.localToWorld(camLocal.clone().lerp(bugPos.clone().multiplyScalar(4), dive * 0.6)));
       }
-      if (catchT >= 1) {
-        catchT = -1;
-        aB = aM + Math.PI * 0.95;
-        bugScale = 0;
-        prevDiff = wrap(aM - aB);
+      magInner.rotation.z = Math.sin(t * 0.8) * 0.15;
+      (glint.material as THREE.SpriteMaterial).opacity = 0.12 + night * 0.25;
+
+      // yakalandı: böcek küçülür, yerinde yeşil tik belirir
+      if (poking && tau > 1.4 && tau < 1.5 && caught <= 0) caught = 2.6;
+      if (caught > 0) caught -= dt;
+      const kk = caught > 0 ? 2.6 - caught : 99;
+      const bugScale = caught > 0 ? 1 - smooth(0, 0.3, kk) : 1;
+      bugBody.scale.setScalar(Math.max(0.001, caught > 0 && kk > 2.2 ? smooth(2.2, 2.6, kk) : bugScale));
+      const cs = caught > 0 ? smooth(0.1, 0.4, kk) * (1 - smooth(2.0, 2.4, kk)) : 0;
+      checkSpr.scale.setScalar(Math.max(0.001, cs * 0.18));
+      checkSpr.position.copy(bugPos).multiplyScalar(R + 0.12 + cs * 0.05);
+
+      // tik halkası: dalga
+      ringG.rotation.y = t * 0.05 * rm;
+      const wave = poking ? smooth(0.2, 2.6, tau) : -1;
+      for (let i = 0; i < NT; i++) {
+        let on: number;
+        if (poking) on = i / NT < wave ? 1 : 0.05;
+        else on = 0.55 + 0.45 * Math.sin(t * 1.2 - i * 0.5);
+        c.copy(cTileOff).lerp(cGreen, on);
+        tiles.setColorAt(i, c);
+        c.copy(cGrey).multiplyScalar(0.3).lerp(cWhite, on);
+        ticks.setColorAt(i, c);
       }
-    } else if (bugScale < 1) {
-      bugScale = Math.min(1, bugScale + dt * 1.2);
-    }
-    dir.set(Math.sin(aB), 0, Math.cos(aB));
-    tan.set(Math.cos(aB), 0, -Math.sin(aB));
-    wdir.copy(dir).applyQuaternion(orbit.quaternion);
-    const onShell = Math.acos(THREE.MathUtils.clamp(wdir.z, -1, 1)) > 0.85 && wdir.y > -0.3;
-    bugR = damp(bugR, onShell ? 1.1 : 1.0, 8, dt);
-    const lift = catchT >= 0 ? smooth(0.15, 0.4, catchT) * 0.18 : 0;
-    bug.position.copy(dir).multiplyScalar(bugR + lift);
-    basisQ(dir, tan, bug.quaternion);
-    const jitter = catchT >= 0 ? (1 - smooth(0.1, 0.3, catchT)) * Math.sin(t * 60) * 0.25 : 0;
-    const bs = catchT >= 0 ? 1 - smooth(0.25, 0.55, catchT) : ease.outBack(bugScale);
-    bugBody.scale.setScalar(Math.max(0.001, bs * 1.25));
-    bugBody.rotation.set(
-      0,
-      (catchT >= 0 ? smooth(0.2, 0.55, catchT) * 9 : 0) + jitter,
-      catchT < 0 ? Math.sin(t * 22) * 0.06 : 0,
-    );
-    bugBody.position.y = catchT < 0 ? Math.abs(Math.sin(t * 22)) * 0.012 : 0;
-    if (popLife > 0) {
-      popLife -= dt;
-      const age = 3.2 - popLife;
-      const sc = ease.outBack(clamp01(age / 0.45)) * (1 - smooth(2.6, 3.2, age)) * 1.1;
-      popCheck.position.copy(popPos);
-      popCheck.quaternion.copy(popQ);
-      popCheck.scale.setScalar(Math.max(0.001, sc));
-    } else popCheck.scale.setScalar(0.001);
+      tiles.instanceColor!.needsUpdate = true;
+      ticks.instanceColor!.needsUpdate = true;
 
-    /* ---- PASS rozeti ve kıvılcımlar ---- */
-    group.getWorldQuaternion(camQ).invert().multiply(s.camera.quaternion);
-    const bIn = p >= 0 ? clamp01((p - 0.3) / 0.25) : 0;
-    const bOut = p >= 0 ? 1 - smooth(0.82, 0.97, p) : 0;
-    badgeMat.opacity = Math.min(1, bIn * 3) * bOut;
-    badge.visible = badgeMat.opacity > 0.01;
-    badge.quaternion.copy(camQ);
-    badge.scale.setScalar(Math.max(0.001, ease.outBack(bIn)) * (1 + Math.sin(t * 5) * 0.02));
-    badge.position.y = 1.6 + (p >= 0 ? hill(p, 0.3, 1) * 0.06 : 0);
-    const spP = p >= 0 ? clamp01((p - 0.32) / 0.45) : -1;
-    sparks.visible = spP >= 0 && spP < 1;
-    if (sparks.visible) {
-      for (let i = 0; i < NSP; i++) {
-        mp.copy(sparkDir[i])
-          .multiplyScalar(0.4 + ease.out(spP) * 0.75)
-          .applyQuaternion(camQ);
-        mp.add(badge.position);
-        tmpQ2.setFromAxisAngle(Zv, t * 3 + i);
-        mq.copy(camQ).multiply(tmpQ2);
-        ms.setScalar(Math.max(0.001, Math.sin(spP * Math.PI) * (0.7 + (i % 3) * 0.3)));
-        mm.compose(mp, mq, ms);
-        sparks.setMatrixAt(i, mm);
-      }
-      sparks.instanceMatrix.needsUpdate = true;
-    }
-  }
-
-  update({ dt: 0.016, t: 0, hover: 0, night: 0, reduce: false, camera: new THREE.PerspectiveCamera() });
-
-  return { group, update, poke: () => pk.start() };
+      show(tau, s);
+      bodyMotion(root, t, tau, rm, reduce, -0.25, 2.7);
+    },
+  };
 }

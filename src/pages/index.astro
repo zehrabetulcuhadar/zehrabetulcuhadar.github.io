@@ -45,6 +45,10 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   <script type="application/json" id="sky-data" set:html={skyJson} />
   <script type="application/json" id="nb-data" set:html={nbJson} />
   <Intro />
+  <!-- sayfa betiği ilk kareden sonra yüklenir: kartların yerleşimi ilk karede de doğru olsun diye sınıf hemen eklenir -->
+  <script is:inline>
+    document.documentElement.classList.add('anim');
+  </script>
   <canvas id="galaxy" aria-hidden="true"></canvas>
   <div id="labels" class="labels" aria-hidden="true"></div>
 
@@ -407,7 +411,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
 </Base>
 
 <script>
-  import '../scripts/main';
+  // sayfa betiği ilk kare çizildikten sonra yüklenir: yazılar ve açılış ekranı ağır 3B kodu beklemeden görünür
+  requestAnimationFrame(() => setTimeout(() => import('../scripts/main'), 0));
 </script>
 
 <style>
@@ -893,8 +898,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     -webkit-mask: linear-gradient(#000 calc(100% - 26px), transparent);
     mask: linear-gradient(#000 calc(100% - 26px), transparent);
     border-radius: inherit;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--tone) 60%, transparent) transparent;
+    scrollbar-width: none;
   }
   /* ---------- telefonda kart: aşağıdan çekmece ----------
      Kapalıyken yalnızca başlık görünür, gezegen ekranda büyük kalır. Karta dokununca ya da tutamaca basınca açılır. */
@@ -1437,8 +1441,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     flex: 1;
     min-height: 0;
     overflow: auto;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--tone) 60%, transparent) transparent;
+    scrollbar-width: none;
     padding-right: 2px;
   }
   .insp-nav,
