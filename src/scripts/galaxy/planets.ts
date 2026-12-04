@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CHARACTERS } from './characters';
 import type { Character } from './characters/kit';
 import { planetVertex, planetFragment, atmosphereFragment, ringVertex, ringFragment } from './shaders';
+import { DOT } from './sky';
 
 const SURFACES = { bands: 0, rocky: 1, swirl: 2, ice: 3, lava: 4 } as const;
 export type Surface = keyof typeof SURFACES;
@@ -38,17 +39,56 @@ export interface PlanetBody {
   starMesh?: THREE.InstancedMesh;
   spokes?: THREE.LineSegments;
   chain?: THREE.LineSegments;
+  /** Yıldız haleleri (tek çizim) ve üzerine gelince gezegenden yıldızlara akan ışık kıvılcımları. */
+  glow?: THREE.Points;
+  sparks?: THREE.Points;
+  sparkT: number;
   hover: number;
   label: HTMLElement;
   character?: Character;
   charWrap?: THREE.Object3D;
   charHover: number;
+  /** Karakter sonradan kurulacaksa: kurar ve gezegeni görünür yapar (açılışta sayfa donmasın diye). */
+  attach?: () => void;
+  /** Karakterin belirme ilerlemesi (0 → 1): kurulunca küçükten büyüyerek gelir. */
+  appear: number;
 }
 
 const LIGHT = new THREE.Vector3(-0.6, 0.8, 0.5);
-const starGeo = new THREE.OctahedronGeometry(0.14, 0);
+/** Yazı yıldızı: içbükey kenarlı, dört kollu, kenarları pahlı ince bir ışıltı (✦). */
+const starGeo = (() => {
+  const s = new THREE.Shape();
+  const R = 0.17;
+  const r = 0.045;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
+    const rr = i % 2 ? r : i % 4 === 0 ? R : R * 0.78;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.02,
+    bevelEnabled: true,
+    bevelSize: 0.018,
+    bevelThickness: 0.022,
+    bevelSegments: 1,
+  });
+  g.translate(0, 0, -0.01);
+  g.computeVertexNormals();
+  return g;
+})();
+const tmpM = new THREE.Matrix4();
+const tmpS = new THREE.Vector3();
 
-export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLayer: HTMLElement): PlanetBody {
+export function createPlanet(
+  parent: THREE.Object3D,
+  o: PlanetOptions,
+  labelLayer: HTMLElement,
+  defer = false,
+): PlanetBody {
   const pivot = new THREE.Object3D();
   pivot.rotation.y = o.phase;
   parent.add(pivot);
@@ -76,12 +116,14 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
       uSeed: { value: Math.random() * 10 },
     },
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(o.size, 64, 64), material);
+  // karakterli gezegende küre görünmez (yalnızca fareyle seçmek için durur): az parçalı olması yeter
+  const plain = !(o.char && CHARACTERS[o.char]);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(o.size, plain ? 64 : 16, plain ? 64 : 12), material);
   mesh.rotation.z = 0.25;
   holder.add(mesh);
 
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(o.size * 1.18, 48, 48),
+    new THREE.SphereGeometry(o.size * 1.18, plain ? 48 : 12, plain ? 48 : 8),
     new THREE.ShaderMaterial({
       vertexShader: planetVertex,
       fragmentShader: atmosphereFragment,
@@ -137,6 +179,8 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
   let starMesh: THREE.InstancedMesh | undefined;
   let spokes: THREE.LineSegments | undefined;
   let chain: THREE.LineSegments | undefined;
+  let glow: THREE.Points | undefined;
+  let sparks: THREE.Points | undefined;
   if (o.posts?.length) {
     const n = o.posts.length;
     // Yazı sayısı arttıkça yıldızlar tek sıra halinde dışarı taşmaz: gezegenin etrafında
@@ -146,7 +190,15 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
     const k = n <= 8 ? 1 : Math.max(0.5, 1 - (n - 8) * 0.0075);
     starMesh = new THREE.InstancedMesh(
       starGeo,
-      new THREE.MeshBasicMaterial({ color: '#E3A93B', transparent: true }),
+      new THREE.MeshStandardMaterial({
+        color: '#E3A93B',
+        emissive: '#B8791C',
+        emissiveIntensity: 0.45,
+        metalness: 0.55,
+        roughness: 0.28,
+        flatShading: true,
+        transparent: true,
+      }),
       n,
     );
     starMesh.frustumCulled = false;
@@ -172,6 +224,27 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
     };
     spokes = mk(o.color);
     chain = mk('#E3A93B');
+    const pts = (count: number, size: number, color: string) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      const p = new THREE.Points(
+        g,
+        new THREE.PointsMaterial({
+          map: DOT,
+          color,
+          size,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      p.frustumCulled = false;
+      holder.add(p);
+      return p;
+    };
+    glow = pts(n, 0.9, '#FFC65C');
+    sparks = pts(n, 0.35, '#FFF1C8');
   }
 
   const label = document.createElement('div');
@@ -179,28 +252,6 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
   label.textContent = o.name;
   label.style.setProperty('--c', o.color);
   labelLayer.appendChild(label);
-
-  // karakter: küre görünmez olur ama fareyle seçmek için yerinde (biraz büyütülmüş) kalır
-  let character: Character | undefined;
-  let charWrap: THREE.Object3D | undefined;
-  const make = o.char ? CHARACTERS[o.char] : undefined;
-  try {
-    character = make?.();
-  } catch (e) {
-    console.error(`karakter kurulamadı: ${o.char}`, e); // bozuk bir karakter tüm galaksiyi düşürmesin
-  }
-  if (character) {
-    // karakter kendi grubunu serbestçe oynatabilsin diye ölçek ayrı bir kapta
-    const wrap = new THREE.Group();
-    wrap.scale.setScalar(o.size);
-    wrap.add(character.group);
-    holder.add(wrap);
-    charWrap = wrap;
-    material.visible = false;
-    mesh.scale.setScalar(1.35);
-    atmosphere.visible = false;
-    if (ring) ring.visible = false;
-  }
 
   const body: PlanetBody = {
     opts: o,
@@ -215,13 +266,48 @@ export function createPlanet(parent: THREE.Object3D, o: PlanetOptions, labelLaye
     starMesh,
     spokes,
     chain,
+    glow,
+    sparks,
+    sparkT: 0,
     hover: 0,
     label,
-    character,
-    charWrap,
     charHover: 0,
+    appear: 1,
   };
   mesh.userData.body = body;
+
+  // karakter: küre görünmez olur ama fareyle seçmek için yerinde (biraz büyütülmüş) kalır
+  const attach = () => {
+    body.attach = undefined;
+    holder.visible = true;
+    label.classList.remove('pending');
+    const make = o.char ? CHARACTERS[o.char] : undefined;
+    let character: Character | undefined;
+    try {
+      character = make?.();
+    } catch (e) {
+      console.error(`karakter kurulamadı: ${o.char}`, e); // bozuk bir karakter tüm galaksiyi düşürmesin
+    }
+    if (!character) return;
+    // karakter kendi grubunu serbestçe oynatabilsin diye ölçek ayrı bir kapta
+    const wrap = new THREE.Group();
+    wrap.scale.setScalar(o.size);
+    wrap.add(character.group);
+    holder.add(wrap);
+    body.character = character;
+    body.charWrap = wrap;
+    material.visible = false;
+    mesh.scale.setScalar(1.35);
+    atmosphere.visible = false;
+    if (ring) ring.visible = false;
+  };
+  if (defer && o.char && CHARACTERS[o.char]) {
+    // sonra kurulacak: o zamana kadar gezegen ve etiketi gizli kalır, kurulunca küçükten büyüyerek belirir
+    holder.visible = false;
+    label.classList.add('pending');
+    body.appear = 0;
+    body.attach = attach;
+  } else attach();
   return body;
 }
 
@@ -232,6 +318,7 @@ export function animateConnections(b: PlanetBody, target: number, dt: number, re
   if (reduce) b.hover = target;
   const h = b.hover,
     n = b.stars.length;
+  b.sparkT += dt * (reduce ? 0 : 0.55);
   const sp = b.spokes.geometry.attributes.position as THREE.BufferAttribute;
   const ch = b.chain.geometry.attributes.position as THREE.BufferAttribute;
   for (let j = 0; j < n; j++) {
@@ -252,12 +339,46 @@ export function animateConnections(b: PlanetBody, target: number, dt: number, re
   b.material.uniforms.uGlow.value = h;
 }
 
-/** Yıldızların konum/ölçek/dönüşünü tek çizim çağrılı kümeye aktarır (her karede). */
+/**
+ * Yıldızların konum/ölçek/dönüşünü tek çizim çağrılı kümeye aktarır (her karede).
+ * Ayrıca: hafif bir pırıltı (ölçek nabzı), geceye göre güçlenen haleler ve üzerine gelince
+ * gezegenden her yıldıza doğru akan küçük ışık kıvılcımları.
+ */
 export function syncStars(b: PlanetBody) {
   if (!b.starMesh) return;
-  for (let j = 0; j < b.stars.length; j++) {
-    b.stars[j].updateMatrix();
-    b.starMesh.setMatrixAt(j, b.stars[j].matrix);
+  const t = performance.now() / 1000;
+  const n = b.stars.length;
+  const night = b.material.uniforms.uNight.value as number;
+  let minK = Infinity;
+  for (let j = 0; j < n; j++) {
+    const st = b.stars[j];
+    minK = Math.min(minK, st.scale.x / (st.userData.k as number));
+    const tw = 1 + 0.07 * Math.sin(t * 2.1 + j * 1.7);
+    st.updateMatrix();
+    tmpS.copy(st.scale).multiplyScalar(tw);
+    tmpM.compose(st.position, st.quaternion, tmpS);
+    b.starMesh.setMatrixAt(j, tmpM);
   }
   b.starMesh.instanceMatrix.needsUpdate = true;
+  const inspecting = minK < 0.75;
+  if (b.glow) {
+    const gp = b.glow.geometry.attributes.position as THREE.BufferAttribute;
+    for (let j = 0; j < n; j++) gp.setXYZ(j, b.stars[j].position.x, b.stars[j].position.y, b.stars[j].position.z);
+    gp.needsUpdate = true;
+    const gm = b.glow.material as THREE.PointsMaterial;
+    gm.opacity = (0.06 + night * 0.4) * (inspecting ? 0.5 : 1) * (0.85 + b.hover * 0.3);
+    gm.size = (n > 8 ? 0.6 : 0.9) * (inspecting ? 0.6 : 1 + b.hover * 0.4);
+  }
+  if (b.sparks) {
+    const sp = b.sparks.geometry.attributes.position as THREE.BufferAttribute;
+    for (let j = 0; j < n; j++) {
+      const s = b.stars[j].position;
+      const u = (b.sparkT + j * 0.137) % 1;
+      const e = u * u * (3 - 2 * u);
+      sp.setXYZ(j, s.x * e, s.y * e, s.z * e);
+    }
+    sp.needsUpdate = true;
+    const sm = b.sparks.material as THREE.PointsMaterial;
+    sm.opacity = inspecting ? 0 : Math.max(0, b.hover * 1.4 - 0.4) * (0.35 + night * 0.55) * (n > 8 ? 0.6 : 1);
+  }
 }

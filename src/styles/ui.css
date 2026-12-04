@@ -237,14 +237,16 @@
   text-align: right;
 }
 
-/* çekmece kaydırılınca içerik üst kenarda yumuşakça kaybolur */
-.drawer.scrolled #drawer-body {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 34px);
-  mask-image: linear-gradient(180deg, transparent 0, #000 34px);
-}
+/* çubuk gizli olduğu için devamı alt kenardaki yumuşak kaybolmadan anlaşılır; kaydırılınca üst kenar da kaybolur */
 #drawer-body {
-  scrollbar-gutter: stable;
   overflow-x: hidden;
+  padding-bottom: 26px;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+}
+.drawer.scrolled #drawer-body {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 34px, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(180deg, transparent 0, #000 34px, #000 calc(100% - 30px), transparent);
 }
 
 /* ---------- müzik gezegeni: pikap + plak rafı + Spotify oynatıcısı ---------- */
@@ -1103,4 +1105,8 @@ html.rk-on,
 html.rk-on body,
 html.rk-on canvas {
   cursor: none !important;
+}
+/* karakteri henüz kurulmamış gezegenin etiketi de görünmez; kurulunca gezegenle birlikte belirir */
+.planet-label.pending {
+  visibility: hidden !important;
 }

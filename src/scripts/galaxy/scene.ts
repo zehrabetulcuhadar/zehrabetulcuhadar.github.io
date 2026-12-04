@@ -162,11 +162,20 @@ export class Galaxy {
   constructor(private o: GalaxyOptions) {
     this.renderer = new THREE.WebGLRenderer({
       canvas: o.canvas,
-      antialias: true,
+      // yüksek yoğunluklu ekranda (telefon, retina) kenar yumuşatma gözle fark edilmez ama her karede pahalıdır
+      antialias: (devicePixelRatio || 1) < 2,
       alpha: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    // ekran kartı olmayan (yazılımla çizen) cihazda çözünürlük ve kare hızı düşer: sayfa donmaz, akıcı kalır
+    {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+      if (this.software) this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1));
+    }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.autoClear = false;
     this.scene.add(this.world);
@@ -341,7 +350,8 @@ export class Galaxy {
     this.sunWrap.add(this.sunChar.group);
     this.world.add(this.sunWrap);
     this.sunMat.visible = false; // eski küre yalnızca fareyle seçmek için kalır
-    this.cat = safeChar('moon');
+    // kedi-ay yalnızca gece gerekir: gündüz açılışta kurulmaz, ilk gece olunca ya da boş bir anda kurulur
+    this.cat = { group: new THREE.Group(), update: () => {}, poke: () => {} };
     this.catWrap.add(this.cat.group);
     this.world.add(this.catWrap);
 
@@ -376,13 +386,131 @@ export class Galaxy {
     this.camera.position.copy(this.cam.pos);
     this.camera.lookAt(this.cam.look);
     this.camera.updateMatrixWorld();
-    this.renderer.setAnimationLoop(this.frame);
+    this.buildCharacters();
+    // gölgelendiriciler (shader) arka planda derlenir; ilk karede sayfa saniyelerce donmaz
+    const start = () => this.renderer.setAnimationLoop(this.frame);
+    this.renderer.compileAsync(this.scene, this.camera).then(start, start);
   }
 
   private add(opts: Parameters<typeof createPlanet>[1], parent: THREE.Object3D = this.world) {
-    const b = createPlanet(parent, opts, this.o.labels);
+    const b = createPlanet(parent, opts, this.o.labels, true);
     this.bodies.push(b);
     return b;
+  }
+
+  /** Karakterler açılışta tek seferde değil, boş anlarda sırayla kurulur: sayfa donmaz, gezegenler birer birer belirir.
+      Önce bölüm gezegenleri, sonra konular, hobiler, en son uzaktaki komşu galaksi. */
+  private buildCharacters() {
+    const rank = (b: PlanetBody) =>
+      b.opts.key === 'neighbor' ? 3 : b.opts.key === 'hobby' ? 2 : b.opts.key === 'topic' ? 1 : 0;
+    const todo = this.bodies.filter((b) => b.attach).sort((a, b) => rank(a) - rank(b));
+    const idle = (cb: () => void) =>
+      'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 300 }) : setTimeout(cb, 16);
+    // her karakter iki ayrı boş anda hazırlanır: önce kurulur, sonra gölgelendiricileri ve dokuları GPU'ya
+    // gönderilir. Böylece tek bir uzun donma yerine kısa parçalar olur ve sayfa yanıt vermeye devam eder.
+    let ready: PlanetBody | undefined;
+    const step = () => {
+      if (ready) {
+        if (!ready.holder.visible) this.warm(ready);
+        ready = undefined;
+        return idle(step);
+      }
+      const b = todo.shift();
+      if (!b) return this.ensureCat();
+      if (b.attach) {
+        b.attach();
+        b.holder.visible = false;
+        b.label.classList.add('pending');
+        ready = b;
+      }
+      idle(step);
+    };
+    idle(step);
+  }
+  private catReal = false;
+  private ensureCat() {
+    if (this.catReal) return;
+    this.catReal = true;
+    this.catWrap.remove(this.cat.group);
+    this.cat = safeChar('moon');
+    this.catWrap.add(this.cat.group);
+  }
+  /** Bekleyen karakteri hemen kurar (incelenecek ya da teleskopla bakılacaksa) ve gölgelendiricilerini derler. */
+  private attachNow(b: PlanetBody | undefined | null) {
+    if (!b) return;
+    if (b.attach) {
+      b.attach();
+      this.warm(b);
+    } else if (!b.holder.visible) this.warm(b); // kuyrukta yarıda kalmışsa hemen tamamla
+  }
+  /** Kurulan karakterin gölgelendiricilerini derler, dokularını yükler ve onu görünür yapar. */
+  private warm(b: PlanetBody) {
+    if (b.charWrap) {
+      try {
+        this.renderer.compile(b.charWrap, this.camera, this.scene);
+        const seen = new Set<THREE.Texture>();
+        b.charWrap.traverse((o) => {
+          const mm = (o as THREE.Mesh).material;
+          if (!mm) return;
+          for (const m of Array.isArray(mm) ? mm : [mm])
+            for (const v of Object.values(m))
+              if (v instanceof THREE.Texture && !seen.has(v)) {
+                seen.add(v);
+                this.renderer.initTexture(v);
+              }
+        });
+      } catch {
+        /* derlenemezse ilk çizimde derlenir */
+      }
+      this.collectDetail(b);
+    }
+    b.holder.visible = true;
+    b.label.classList.remove('pending');
+    b.appear = this.o.reduce ? 1 : 0;
+  }
+
+  /**
+   * Uzaktaki karakterin ekranda bir pikselden küçük kalan parçaları (pencere, vida, yaprak...) çizilmez.
+   * Görüntüde fark edilmez ama çizim çağrısını yarıya indirir. Parçanın kendi görünürlüğüne dokunmamak için
+   * görünmezlik `visible` ile değil katmanla yapılır (katman 2'deki nesneyi ana kamera çizmez).
+   */
+  private detail = new Map<PlanetBody, { o: THREE.Object3D; r: number; on: boolean }[]>();
+  private detailTick = 0;
+  private collectDetail(b: PlanetBody) {
+    const w = b.charWrap;
+    if (!w) return;
+    w.updateWorldMatrix(true, true);
+    const base = w.getWorldScale(this.tmp).x || 1;
+    const list: { o: THREE.Object3D; r: number; on: boolean }[] = [];
+    w.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!(m.isMesh || (o as THREE.Line).isLine) || !m.geometry) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const sc = o.getWorldScale(this.tmp2);
+      const r = (m.geometry.boundingSphere!.radius * Math.max(sc.x, sc.y, sc.z)) / base;
+      if (Number.isFinite(r)) list.push({ o, r, on: true });
+    });
+    this.detail.set(b, list);
+  }
+  private updateDetail() {
+    if (++this.detailTick % 4) return;
+    const cam = this.camera;
+    const f = ((this.renderer.domElement.clientHeight / 2) * cam.zoom) / Math.tan((cam.fov * Math.PI) / 360);
+    this.detail.forEach((list, b) => {
+      const w = b.charWrap;
+      if (!w) return;
+      w.getWorldPosition(this.tmp);
+      const d = Math.max(0.01, this.tmp.distanceTo(cam.position));
+      // incelenen ya da teleskopla bakılan gezegen her zaman tam ayrıntılı
+      const full = b === this.insp?.b || this.scopeOn;
+      const ppu = (w.getWorldScale(this.tmp2).x * f) / d;
+      for (const it of list) {
+        const on = full || it.r * ppu >= 1;
+        if (on === it.on) continue;
+        it.on = on;
+        it.o.layers.mask = on ? 1 : 4;
+      }
+    });
   }
 
   /** Temayı anında uygular (sayfa ilk açıldığında). */
@@ -406,6 +534,7 @@ export class Galaxy {
 
   /** Görünüm geçişi (view transition) sırasında yeni hâlin hemen çizilmesi için. */
   renderNow() {
+    this.lastFrame = 0;
     this.frame();
   }
 
@@ -455,6 +584,7 @@ export class Galaxy {
   openScope(index: number, lens: { x: number; y: number; r: number }) {
     this.scopeOn = true;
     this.scopeIdx = index;
+    this.attachNow(this.bodies[index]);
     this.pinned = null;
     this.setScopeLens(lens);
   }
@@ -478,6 +608,7 @@ export class Galaxy {
   setScopeTarget(i: number) {
     const n = this.bodies.length;
     this.scopeIdx = ((i % n) + n) % n;
+    this.attachNow(this.bodies[this.scopeIdx]);
   }
   get planets() {
     return this.bodies;
@@ -664,6 +795,7 @@ export class Galaxy {
 
   /** Bir gezegeni yakından incele (null: çık). Kamera yumuşakça yanına gider; sürükleyince çevresinde döner. */
   inspect(b: PlanetBody | null) {
+    this.attachNow(b);
     if (!b) {
       if (!this.insp) return;
       this.insp = null;
@@ -784,7 +916,7 @@ export class Galaxy {
   private pick(): PlanetBody | null {
     this.ray.setFromCamera(new THREE.Vector2(this.pointer.x, this.pointer.y), this.camera);
     const hit = this.ray.intersectObjects(
-      this.bodies.map((b) => b.mesh),
+      this.bodies.filter((b) => !b.attach).map((b) => b.mesh),
       false,
     )[0];
     return (hit?.object.userData.body as PlanetBody) ?? null;
@@ -813,6 +945,7 @@ export class Galaxy {
     let best: PlanetBody | null = null,
       bd = tol;
     for (const b of this.bodies) {
+      if (b.attach) continue; // henüz kurulmadı, görünmüyor
       b.holder.getWorldPosition(this.tmp).project(this.camera);
       if (this.tmp.z > 1) continue;
       const d = Math.hypot((this.tmp.x * 0.5 + 0.5) * innerWidth - x, (-this.tmp.y * 0.5 + 0.5) * innerHeight - y);
@@ -948,8 +1081,11 @@ export class Galaxy {
   private B = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
   private goal = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
 
+  private software = false;
   private frame = () => {
     const now = performance.now();
+    // yazılımla çizen cihazda en fazla ~30 kare/sn
+    if (this.software && now - this.lastFrame < 31) return;
     const raw = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     const dt = Math.min(raw, 0.05);
@@ -1116,6 +1252,7 @@ export class Galaxy {
     });
     this.meteors.update(dt, this.camera, this.night, reduce || this.introHold || this.intro >= 0);
     this.updateCharacters(dt, reduce);
+    this.updateDetail();
     this.updateLabels(sec);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear();
@@ -1197,6 +1334,12 @@ export class Galaxy {
     };
     this.bodies.forEach((b) => {
       if (!b.character) return;
+      // yeni kurulan karakter küçükten hafifçe taşarak büyür
+      if (b.appear < 1) {
+        b.appear = Math.min(1, b.appear + dt * 1.8);
+        const u = b.appear - 1;
+        b.charWrap!.scale.setScalar(b.opts.size * (1 + 2.70158 * u * u * u + 1.70158 * u * u));
+      }
       // ekranda olmayan karakter canlandırılmaz (teleskop açıkken hepsi canlı kalır)
       if (!this.scopeOn) {
         b.holder.getWorldPosition(this.tmp).project(this.camera);
@@ -1231,6 +1374,7 @@ export class Galaxy {
       this.sunChar.update(cs);
     }
     const cg = this.catWrap;
+    if (this.moonness > 0.001 || this.catVis > 0.001) this.ensureCat();
     cg.visible = this.catVis > 0.01;
     if (cg.visible) {
       face(cg);

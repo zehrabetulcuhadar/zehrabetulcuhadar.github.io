@@ -17,44 +17,35 @@
   initial-value: 0px;
 }
 
-/* ---------- temaya uygun kaydırma çubukları (kartlar, çekmece, okuma sayfası) ---------- */
+/* ---------- kaydırma çubukları gizli: kartlar, çekmece ve okuma alanı yine kayar (tekerlek, dokunma, klavye)
+   ama çubuk görünmez. Devamı olduğunu alttaki yumuşak kaybolma ve ↓ oku gösterir. ---------- */
 .panel-in,
 #drawer-body,
 .reader-scroll,
-.hud-chips,
-.rd-code pre {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tone, var(--accent)) 60%, transparent) transparent;
+.hud-chips {
+  scrollbar-width: none;
 }
 .panel-in::-webkit-scrollbar,
 #drawer-body::-webkit-scrollbar,
 .reader-scroll::-webkit-scrollbar,
-.rd-code pre::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
-}
-.panel-in::-webkit-scrollbar-track,
-#drawer-body::-webkit-scrollbar-track,
-.reader-scroll::-webkit-scrollbar-track,
-.rd-code pre::-webkit-scrollbar-track {
-  background: transparent;
-  margin-block: 14px;
-}
-.panel-in::-webkit-scrollbar-thumb,
-#drawer-body::-webkit-scrollbar-thumb,
-.reader-scroll::-webkit-scrollbar-thumb,
-.rd-code pre::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  border: 3.5px solid transparent;
-  background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--tone, var(--accent)) 55%, #fff),
-      var(--tone, var(--accent))
-    )
-    padding-box;
-}
 .hud-chips::-webkit-scrollbar {
   display: none;
+}
+/* kod blokları yana kayar: orada ince çubuk kalır, yoksa kodun devamı olduğu anlaşılmaz */
+.rd-code pre {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tone, var(--accent)) 60%, transparent) transparent;
+}
+.rd-code pre::-webkit-scrollbar {
+  height: 10px;
+}
+.rd-code pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rd-code pre::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background: var(--tone, var(--accent)) padding-box;
 }
 
 /* ---------- sayfanın kendi kaydırma çubuğu: bölümler arasında gezen küçük gezegen ---------- */

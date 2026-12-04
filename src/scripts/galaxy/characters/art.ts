@@ -1,1115 +1,746 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  canvasTexture,
-  clay,
-  clayBump,
-  damp,
-  ease,
-  glow,
-  OneShot,
-  PAL,
-  rbox,
-  smooth,
-  tube,
-  type Character,
-} from './kit';
+import { canvasTexture, clay, OneShot, rbox, smooth, type Character } from './kit';
+import { artShow } from './shows';
+import { Baker, bodyMotion, frame, halo, lightCone, liveCanvas, place, rng, shell, texMat, V } from './forge';
 
 /**
- * Resim: ressam paleti biçiminde gezegen.
- * Başparmak delikli ahşap palet, üstünde taze boya yığınları, boya tüpü ve spatula.
- * Kenarlardan boya damlaları sarkar: damla büyür, uzar, kopar ve uzaya düşer; yerine yenisi oluşur.
- * Fırça kuyruklu yıldız, yörüngesinde Van Gogh "Yıldızlı Gece" girdaplı bir halka boyar.
- * Tıklanınca fırça bir boya yığınına daldırılır, renkli bir sıçrama olur ve halka yeni renklerle yeniden boyanır.
+ * Art: bir ressam atölyesi gezegeni.
+ * Gövde: ham keten tuval; üzerinde dengeli bir paletle sıçramış boya lekeleri ve damlalar.
+ * Ön yüz: badanalı tuğla duvar, çelik kayıtlı büyük atölye penceresi, "ATELIER" yazısı ve pencere
+ * pervazından aşağı süzülen renkli boya damlaları.
+ * İçeride: ortada şövalede kendi kendine boyanan bir tuval (tıklayınca tamamlanır), kaidede alçı büst,
+ * fırça kavanozları ve boya tüpleriyle dolu masa, duvarda çerçeveli tablolar (biri ayçiçekleri),
+ * tavandaki çatı penceresinden süzülen ışık.
+ * Dışarıda: tepede fırçalarla dolu dev bir boya kavanozu, yörüngede bir ahşap palet ve gezegenin
+ * çevresine renkli bir fırça darbesi çizen dev bir fırça.
+ * Tıklayınca: kavanozdan boya sıçrar, fırça hızlanır, tuvaldeki resim tamamlanır, damlalar uzar.
  */
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _s = new THREE.Vector3();
-const _p = new THREE.Vector3();
-const _v = new THREE.Vector3();
-const _c = new THREE.Color();
-type V3 = [number, number, number];
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const PAL = ['#2F5DA8', '#D8A23A', '#C7433A', '#2E8C83', '#E7C9A0', '#6B4FA0'];
+const LIGHT = '#FFF1D6';
 
-/** Aynı malzemeli statik parçaları tek çizim çağrısında birleştirir. */
-class Merger {
-  private parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  add(geo: THREE.BufferGeometry, mat: THREE.Material, pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scl: V3 = [1, 1, 1]) {
-    const g = prep(geo);
-    _m.compose(_p.set(...pos), _q.setFromEuler(_e.set(...rot)), _s.set(...scl));
-    g.applyMatrix4(_m);
-    const list = this.parts.get(mat) ?? [];
-    list.push(g);
-    this.parts.set(mat, list);
-  }
-  build(parent: THREE.Object3D) {
-    for (const [mat, list] of this.parts) {
-      const merged = mergeGeometries(list, false);
-      if (merged) parent.add(new THREE.Mesh(merged, mat));
-      list.forEach((g) => g.dispose());
+function linenTexture() {
+  return canvasTexture(1024, 512, (x, w, h) => {
+    const rnd = rng(1853);
+    x.fillStyle = '#E9E0CC';
+    x.fillRect(0, 0, w, h);
+    // keten dokusu
+    for (let i = 0; i < w; i += 3) {
+      x.fillStyle = `rgba(150,130,100,${0.05 + rnd() * 0.06})`;
+      x.fillRect(i, 0, 1, h);
     }
-    this.parts.clear();
-  }
-}
-/** Birleştirmeye hazırla: indekssiz, sadece position/normal/uv. */
-function prep(geo: THREE.BufferGeometry) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  geo.dispose();
-  for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
-  if (!g.attributes.uv)
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-  g.clearGroups();
-  return g;
-}
-function mergeAll(list: THREE.BufferGeometry[]) {
-  return mergeGeometries(list.map(prep), false)!;
-}
-
-function smoothPts(pts: [number, number][], n: number) {
-  const c = new THREE.CatmullRomCurve3(
-    pts.map(([x, y]) => new THREE.Vector3(x, y, 0)),
-    true,
-    'centripetal',
-  );
-  return c.getPoints(n).map((p) => new THREE.Vector2(p.x, p.y));
-}
-
-/** Damla: üstü sivri, altı yuvarlak (yarıçap 1, y -1..1). */
-function teardrop(seg = 14) {
-  const pts: THREE.Vector2[] = [];
-  const n = 14;
-  for (let i = 0; i <= n; i++) {
-    const u = i / n; // 0 alt, 1 üst
-    const r = Math.sin(Math.PI * u) * (0.35 + 0.65 * Math.cos((Math.PI * u) / 2)) * 1.25;
-    pts.push(new THREE.Vector2(Math.max(0.0001, Math.min(1, r)), -Math.cos(Math.PI * u)));
-  }
-  return new THREE.LatheGeometry(pts, seg);
-}
-
-/** Van Gogh tarzı girdaplı halka dokusu (düzlemsel UV, halka 205..256 px arası). */
-function swirlTexture(cols: string[]) {
-  return canvasTexture(512, 512, (x, w) => {
-    const c = w / 2;
-    const r0 = 196;
-    const r1 = 256;
-    x.fillStyle = cols[0];
-    x.fillRect(0, 0, w, w);
-    x.lineCap = 'round';
-    // akan, teğet fırça darbeleri
-    for (let i = 0; i < 1500; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = r0 + Math.random() * (r1 - r0);
-      const len = 0.05 + Math.random() * 0.08;
-      const wav = Math.sin(a * 9 + r * 0.15) * 6;
-      x.strokeStyle = cols[1 + Math.floor(Math.random() * 3)];
-      x.globalAlpha = 0.55 + Math.random() * 0.45;
-      x.lineWidth = 2 + Math.random() * 3;
+    for (let j = 0; j < h; j += 3) {
+      x.fillStyle = `rgba(150,130,100,${0.05 + rnd() * 0.06})`;
+      x.fillRect(0, j, w, 1);
+    }
+    // sıçramalar
+    for (let k = 0; k < 46; k++) {
+      const col = PAL[Math.floor(rnd() * PAL.length)];
+      const cx = rnd() * w;
+      const cy = rnd() * h;
+      const r = 6 + rnd() * 22;
+      x.fillStyle = col;
       x.beginPath();
-      x.arc(c, c, r + wav, a, a + len);
-      x.stroke();
-    }
-    x.globalAlpha = 1;
-    // girdaplar
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * Math.PI * 2 + Math.random() * 0.3;
-      const r = (r0 + r1) / 2;
-      const sx = c + Math.cos(a) * r;
-      const sy = c + Math.sin(a) * r;
-      for (let j = 0; j < 3; j++) {
-        x.strokeStyle = j === 0 ? cols[3] : j === 1 ? cols[4] : cols[2];
-        x.lineWidth = 3;
+      for (let a = 0; a <= 24; a++) {
+        const ang = (a / 24) * Math.PI * 2;
+        const rr = r * (0.7 + rnd() * 0.5);
+        const px = cx + Math.cos(ang) * rr;
+        const py = cy + Math.sin(ang) * rr;
+        if (a) x.lineTo(px, py);
+        else x.moveTo(px, py);
+      }
+      x.fill();
+      for (let d = 0; d < 8; d++) {
+        const ang = rnd() * Math.PI * 2;
+        const dd = r * (1.3 + rnd() * 1.6);
         x.beginPath();
-        for (let q = 0; q <= 40; q++) {
-          const tt = q / 40;
-          const rr = 3 + tt * (16 - j * 3);
-          const aa = tt * Math.PI * 4 + j * 2;
-          const px = sx + Math.cos(aa) * rr;
-          const py = sy + Math.sin(aa) * rr;
-          if (q) x.lineTo(px, py);
-          else x.moveTo(px, py);
-        }
-        x.stroke();
+        x.arc(cx + Math.cos(ang) * dd, cy + Math.sin(ang) * dd, 1 + rnd() * 3.5, 0, Math.PI * 2);
+        x.fill();
+      }
+      if (rnd() > 0.55) {
+        x.fillRect(cx - 2, cy, 4, r + rnd() * 50);
+        x.beginPath();
+        x.arc(cx, cy + r + 50 * rnd(), 3.5, 0, Math.PI * 2);
+        x.fill();
       }
     }
-    // yıldızlar
-    for (let k = 0; k < 26; k++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = r0 + 8 + Math.random() * (r1 - r0 - 16);
-      const sx = c + Math.cos(a) * r;
-      const sy = c + Math.sin(a) * r;
-      x.fillStyle = cols[4];
-      x.globalAlpha = 0.5;
+    // birkaç geniş fırça darbesi
+    for (let k = 0; k < 10; k++) {
+      x.strokeStyle = PAL[Math.floor(rnd() * PAL.length)];
+      x.globalAlpha = 0.75;
+      x.lineWidth = 8 + rnd() * 10;
+      x.lineCap = 'round';
       x.beginPath();
-      x.arc(sx, sy, 6, 0, Math.PI * 2);
+      const sx = rnd() * w;
+      const sy = rnd() * h;
+      x.moveTo(sx, sy);
+      x.bezierCurveTo(sx + 40, sy - 30, sx + 90, sy + 30, sx + 140 + rnd() * 60, sy + (rnd() - 0.5) * 40);
+      x.stroke();
+      x.globalAlpha = 1;
+    }
+  });
+}
+
+function brickTexture(red = false) {
+  return canvasTexture(256, 256, (x, w, h) => {
+    const rnd = rng(4);
+    x.fillStyle = red ? '#8A7468' : '#D9D4CB';
+    x.fillRect(0, 0, w, h);
+    const bh = 16;
+    const bw = 40;
+    for (let r = 0; r < h / bh; r++)
+      for (let c = -1; c < w / bw + 1; c++) {
+        const ox = (r % 2) * (bw / 2);
+        const v = 225 + Math.floor(rnd() * 22);
+        if (red) {
+          const k = Math.floor(rnd() * 40);
+          x.fillStyle = `rgb(${160 + k},${82 + k / 2},${60 + k / 3})`;
+        } else x.fillStyle = `rgb(${v},${v - 4},${v - 10})`;
+        x.fillRect(c * bw + ox + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    for (let i = 0; i < 200; i++) {
+      x.fillStyle = `rgba(150,130,110,${rnd() * 0.12})`;
+      x.fillRect(rnd() * w, rnd() * h, 3, 3);
+    }
+  });
+}
+
+/** Şövaledeki tuval: adım adım bir manzara (gökyüzü, tepeler, güneş, ağaç, tarla). */
+function paintScene(x: CanvasRenderingContext2D, w: number, h: number, prog: number) {
+  x.fillStyle = '#F5F0E4';
+  x.fillRect(0, 0, w, h);
+  const rnd = rng(77);
+  const layers: [string, number, (i: number) => [number, number, number, number]][] = [
+    ['#7FA7D9', 70, () => [rnd() * w, rnd() * h * 0.5, 30 + rnd() * 30, 10]],
+    ['#F2C14E', 12, () => [w * 0.72 + (rnd() - 0.5) * 20, h * 0.22 + (rnd() - 0.5) * 20, 10, 10]],
+    ['#4F7F4A', 50, () => [rnd() * w, h * 0.5 + rnd() * h * 0.15, 40 + rnd() * 30, 12]],
+    ['#C9A24A', 60, () => [rnd() * w, h * 0.68 + rnd() * h * 0.32, 40 + rnd() * 30, 10]],
+    ['#2F4A2E', 20, () => [w * 0.28 + (rnd() - 0.5) * 30, h * 0.42 + (rnd() - 0.5) * 30, 18, 14]],
+    ['#5A3A22', 4, () => [w * 0.28, h * 0.5 + rnd() * 20, 6, 30]],
+    ['#C7433A', 14, () => [rnd() * w, h * 0.75 + rnd() * h * 0.2, 6, 6]],
+  ];
+  const total = layers.reduce((a, l) => a + l[1], 0);
+  let n = Math.floor(prog * total);
+  for (const [col, cnt, gen] of layers) {
+    for (let i = 0; i < cnt; i++) {
+      const [px, py, sw, sh] = gen(i);
+      if (n-- <= 0) return;
+      x.fillStyle = col;
+      x.globalAlpha = 0.85;
+      x.beginPath();
+      x.ellipse(px, py, sw / 2, sh / 2, (rnd() - 0.5) * 0.6, 0, Math.PI * 2);
       x.fill();
       x.globalAlpha = 1;
-      x.fillStyle = cols[3];
+    }
+  }
+}
+
+function sunflowerTexture() {
+  return canvasTexture(128, 160, (x, w, h) => {
+    x.fillStyle = '#D9C38A';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#C49A45';
+    x.fillRect(0, h * 0.7, w, h * 0.3);
+    x.fillStyle = '#3E6A8C';
+    x.beginPath();
+    x.moveTo(w * 0.32, h * 0.95);
+    x.lineTo(w * 0.36, h * 0.62);
+    x.lineTo(w * 0.64, h * 0.62);
+    x.lineTo(w * 0.68, h * 0.95);
+    x.fill();
+    const flowers: [number, number, number][] = [
+      [0.5, 0.32, 18],
+      [0.3, 0.42, 14],
+      [0.7, 0.44, 15],
+      [0.42, 0.18, 12],
+      [0.62, 0.2, 11],
+    ];
+    for (const [fx, fy, r] of flowers) {
+      x.strokeStyle = '#5E7A2E';
+      x.lineWidth = 3;
       x.beginPath();
-      x.arc(sx, sy, 3, 0, Math.PI * 2);
+      x.moveTo(fx * w, fy * h);
+      x.lineTo(w * 0.5, h * 0.62);
+      x.stroke();
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        x.fillStyle = k % 2 ? '#F0B429' : '#E89A1C';
+        x.beginPath();
+        x.ellipse(
+          fx * w + Math.cos(a) * r * 0.8,
+          fy * h + Math.sin(a) * r * 0.8,
+          r * 0.45,
+          r * 0.18,
+          a,
+          0,
+          Math.PI * 2,
+        );
+        x.fill();
+      }
+      x.fillStyle = '#6B4320';
+      x.beginPath();
+      x.arc(fx * w, fy * h, r * 0.42, 0, Math.PI * 2);
       x.fill();
     }
-    // iç/dış kenar vurgusu
-    x.strokeStyle = cols[4];
-    x.lineWidth = 3;
-    x.globalAlpha = 0.8;
-    [r0 + 2, r1 - 3].forEach((r) => {
-      x.beginPath();
-      x.arc(c, c, r, 0, Math.PI * 2);
-      x.stroke();
-    });
-    x.globalAlpha = 1;
+  });
+}
+
+function abstractTexture(seed: number) {
+  return canvasTexture(128, 128, (x, w, h) => {
+    const rnd = rng(seed);
+    x.fillStyle = '#EFE8DA';
+    x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) {
+      x.fillStyle = PAL[Math.floor(rnd() * PAL.length)];
+      if (rnd() > 0.5) x.fillRect(rnd() * w * 0.6, rnd() * h * 0.6, 20 + rnd() * 50, 20 + rnd() * 50);
+      else {
+        x.beginPath();
+        x.arc(rnd() * w, rnd() * h, 10 + rnd() * 30, 0, Math.PI * 2);
+        x.fill();
+      }
+    }
   });
 }
 
 export default function create(): Character {
   const group = new THREE.Group();
+  const root = new THREE.Group();
+  group.add(root);
+  const bake = new Baker();
 
-  // ---------- palet ----------
-  const pal = new THREE.Group();
-  pal.rotation.set(-0.38, 0.1, 0.12);
-  pal.position.y = -0.2;
-  group.add(pal);
-  const outline: [number, number][] = [
-    [-1.0, 0.08],
-    [-0.92, 0.5],
-    [-0.6, 0.78],
-    [-0.1, 0.86],
-    [0.42, 0.78],
-    [0.84, 0.52],
-    [1.02, 0.16],
-    [0.98, -0.14],
-    [0.82, -0.26],
-    [0.66, -0.3],
-    [0.58, -0.46],
-    [0.6, -0.62],
-    [0.4, -0.78],
-    [-0.05, -0.86],
-    [-0.5, -0.8],
-    [-0.84, -0.52],
-  ];
-  const opts = smoothPts(outline, 120);
-  const shape = new THREE.Shape(opts);
-  const hole = new THREE.Path();
-  hole.absellipse(0.66, 0.06, 0.16, 0.13, 0, Math.PI * 2, true, 0);
-  shape.holes.push(hole);
-  const T = 0.16;
-  const BV = 0.06;
-  const palGeo = new THREE.ExtrudeGeometry(shape, {
-    depth: T,
-    bevelEnabled: true,
-    bevelThickness: BV,
-    bevelSize: 0.06,
-    bevelSegments: 4,
-    curveSegments: 40,
+  const mSteel = clay('#2C2F33', { rough: 0.45 });
+  const mWood = clay('#A47A50', { rough: 0.6 });
+  const mWoodDk = clay('#5E4330', { rough: 0.6 });
+  const mPlaster = clay('#F1ECE2', { rough: 0.85 });
+  const mWhite = clay('#F6F2EA', { rough: 0.7 });
+  const mGlass = new THREE.MeshStandardMaterial({
+    color: '#DDEFF2',
+    transparent: true,
+    opacity: 0.3,
+    roughness: 0.05,
+    depthWrite: false,
   });
-  palGeo.translate(0, 0, -T / 2);
-  {
-    // kapaklar tek grupta: ilk yarı arka (z-), ikinci yarı ön yüz. Arka yüz düz ahşap olsun.
-    const [caps, sides] = palGeo.groups;
-    const half = caps.count / 2;
-    palGeo.clearGroups();
-    palGeo.addGroup(caps.start, half, 2);
-    palGeo.addGroup(caps.start + half, half, 0);
-    palGeo.addGroup(sides.start, sides.count, 1);
-  }
-  const faceZ = T / 2 + BV;
-  const woodTex = canvasTexture(512, 512, (x, w) => {
-    const P = (u: number, v: number): [number, number] => [(u / 2.2 + 0.5) * w, (1 - (v / 2.2 + 0.5)) * w];
-    x.fillStyle = '#F6DDB0';
-    x.fillRect(0, 0, w, w);
-    // ahşap damarları
-    for (let i = 0; i < 26; i++) {
-      x.strokeStyle = `rgba(190,130,80,${0.08 + Math.random() * 0.1})`;
-      x.lineWidth = 2 + Math.random() * 4;
-      x.beginPath();
-      const y0 = Math.random() * w;
-      for (let k = 0; k <= 20; k++) {
-        const px = (k / 20) * w;
-        const py = y0 + Math.sin(k * 0.6 + i) * 10 + Math.sin(k * 0.17 + i * 2) * 18;
-        if (k) x.lineTo(px, py);
-        else x.moveTo(px, py);
-      }
-      x.stroke();
-    }
-    // kurumuş boya lekeleri ve karışım izleri
-    const smear = (u: number, v: number, col: string, r: number, ang: number) => {
-      const [px, py] = P(u, v);
-      x.save();
-      x.translate(px, py);
-      x.rotate(ang);
-      // kuru fırça darbesi: üst üste binen ince kıl izleri, uçları incelir
-      x.strokeStyle = col;
-      x.lineCap = 'round';
-      for (let k = 0; k < 9; k++) {
-        const off = (k - 4) * r * 0.12;
-        x.globalAlpha = 0.25 + Math.random() * 0.35;
-        x.lineWidth = r * (0.12 + Math.random() * 0.16);
-        x.beginPath();
-        x.moveTo(-r * (1.2 + Math.random() * 0.6), off);
-        x.bezierCurveTo(
-          -r * 0.4,
-          off - r * 0.5,
-          r * 0.5,
-          off + r * 0.5,
-          r * (1.3 + Math.random() * 0.7),
-          off - r * 0.2,
-        );
-        x.stroke();
-      }
-      x.globalAlpha = 0.6;
-      x.fillStyle = col;
-      x.beginPath();
-      x.arc(-r * 1.3, 0, r * 0.45, 0, Math.PI * 2);
-      x.fill();
-      x.restore();
-    };
-    smear(0.1, 0.12, PAL.lilac, 22, 0.4);
-    smear(0.0, -0.05, PAL.sky, 16, -0.3);
-    smear(-0.35, 0.05, PAL.pink, 18, 0.9);
-    smear(0.3, -0.3, PAL.mint, 15, -0.6);
-    smear(-0.15, -0.35, PAL.butter, 14, 0.2);
-    smear(0.28, 0.25, PAL.apricot, 12, 1.3);
-    x.globalAlpha = 1;
-  });
-  woodTex.wrapS = woodTex.wrapT = THREE.ClampToEdgeWrapping;
-  woodTex.repeat.set(1 / 2.2, 1 / 2.2);
-  woodTex.offset.set(0.5, 0.5);
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
-    roughness: 0.85,
-    bumpMap: clayBump(),
-    bumpScale: 0.6,
-    emissive: '#F6DDB0',
-    emissiveIntensity: 0.06,
-  });
-  // arka yüz: ahşap damarları + bantla yapıştırılmış küçük eskiz
-  const backTex = canvasTexture(512, 512, (x, w) => {
-    const P = (u: number, v: number): [number, number] => [(u / 2.2 + 0.5) * w, (1 - (v / 2.2 + 0.5)) * w];
-    x.fillStyle = '#EBC892';
-    x.fillRect(0, 0, w, w);
-    for (let i = 0; i < 30; i++) {
-      x.strokeStyle = `rgba(160,100,60,${0.1 + Math.random() * 0.12})`;
-      x.lineWidth = 2 + Math.random() * 4;
-      x.beginPath();
-      const y0 = Math.random() * w;
-      for (let k = 0; k <= 20; k++) {
-        const px = (k / 20) * w;
-        const py = y0 + Math.sin(k * 0.5 + i) * 9 + Math.sin(k * 0.2 + i * 3) * 16;
-        if (k) x.lineTo(px, py);
-        else x.moveTo(px, py);
-      }
-      x.stroke();
-    }
-    // budak
-    const [kx, ky] = P(0.55, -0.45);
-    x.strokeStyle = 'rgba(150,90,50,0.35)';
-    for (let r = 4; r < 22; r += 5) {
-      x.lineWidth = 2;
-      x.beginPath();
-      x.ellipse(kx, ky, r * 1.6, r, 0.2, 0, Math.PI * 2);
-      x.stroke();
-    }
-    // eskiz kağıdı (arkadan bakınca ayna olur; yazısız çizim)
-    const [sx, sy] = P(0.05, 0.38);
-    x.save();
-    x.translate(sx, sy);
-    x.rotate(0.12);
-    x.fillStyle = 'rgba(80,50,40,0.18)';
-    x.fillRect(-58, -40, 120, 86);
-    x.fillStyle = '#FFFBF2';
-    x.fillRect(-62, -44, 120, 86);
-    x.strokeStyle = '#6B5560';
-    x.lineWidth = 2.2;
-    x.lineCap = 'round';
-    // tepeler, güneş ve kuş
-    x.beginPath();
-    x.moveTo(-52, 28);
-    x.quadraticCurveTo(-25, -8, 0, 22);
-    x.quadraticCurveTo(22, -2, 48, 26);
-    x.stroke();
-    x.beginPath();
-    x.arc(28, -18, 11, 0, Math.PI * 2);
-    x.stroke();
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      x.beginPath();
-      x.moveTo(28 + Math.cos(a) * 15, -18 + Math.sin(a) * 15);
-      x.lineTo(28 + Math.cos(a) * 21, -18 + Math.sin(a) * 21);
-      x.stroke();
-    }
-    x.beginPath();
-    x.moveTo(-34, -22);
-    x.quadraticCurveTo(-28, -30, -22, -22);
-    x.quadraticCurveTo(-16, -30, -10, -22);
-    x.stroke();
-    x.fillStyle = PAL.coral;
-    x.globalAlpha = 0.5;
-    x.beginPath();
-    x.arc(28, -18, 10, 0, Math.PI * 2);
-    x.fill();
-    x.globalAlpha = 1;
-    // bant parçaları
-    x.fillStyle = 'rgba(247,197,72,0.75)';
-    for (const [tx, ty, ta] of [
-      [-62, -44, -0.6],
-      [58, -44, 0.6],
-      [-62, 42, 0.6],
-      [58, 42, -0.6],
-    ]) {
-      x.save();
-      x.translate(tx, ty);
-      x.rotate(ta);
-      x.fillRect(-16, -6, 32, 12);
-      x.restore();
-    }
-    x.restore();
-  });
-  backTex.repeat.set(1 / 2.2, 1 / 2.2);
-  backTex.offset.set(0.5, 0.5);
-  const backMat = new THREE.MeshStandardMaterial({
-    map: backTex,
-    roughness: 0.88,
-    bumpMap: clayBump(),
-    bumpScale: 0.6,
-    emissive: '#EBC892',
-    emissiveIntensity: 0.05,
-  });
-  const palMesh = new THREE.Mesh(palGeo, [faceMat, clay('#E8C38E'), backMat]);
-  pal.add(palMesh);
-  // arkada imza: "Zero" + küçük kalp
-  const sig = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.7, 0.28),
-    new THREE.MeshStandardMaterial({
-      map: canvasTexture(256, 100, (x, w, h) => {
-        x.fillStyle = PAL.cocoa;
-        x.font = `italic bold ${Math.round(h * 0.62)}px Georgia, serif`;
-        x.textAlign = 'center';
-        x.textBaseline = 'middle';
-        x.fillText('Zero ♥', w / 2, h / 2);
+
+  const R = 0.95;
+  const HW = 0.44;
+  const F = -0.3;
+  const TOP = 0.3;
+  const ZB = 0.06;
+  const hullMat = new THREE.MeshStandardMaterial({ map: linenTexture(), roughness: 0.9 });
+  const mBrick = texMat(brickTexture(), 0.9);
+  const S = shell(root, bake, {
+    hw: HW,
+    f: F,
+    top: TOP,
+    zb: ZB,
+    hull: hullMat,
+    facade: texMat(brickTexture(true), 0.9),
+    facadeUV: 1.0,
+    rim: mSteel,
+    collar: clay('#1E1C1A'),
+    floor: texMat(
+      canvasTexture(128, 128, (x, w, h) => {
+        const rnd = rng(8);
+        x.fillStyle = '#B8A58A';
+        x.fillRect(0, 0, w, h);
+        x.strokeStyle = '#9C8A70';
+        x.lineWidth = 2;
+        for (let i = 0; i <= h; i += 20) {
+          x.beginPath();
+          x.moveTo(0, i);
+          x.lineTo(w, i);
+          x.stroke();
+        }
+        for (let k = 0; k < 30; k++) {
+          x.fillStyle = PAL[Math.floor(rnd() * PAL.length)];
+          x.beginPath();
+          x.arc(rnd() * w, rnd() * h, 1 + rnd() * 3, 0, Math.PI * 2);
+          x.fill();
+        }
       }),
+      0.8,
+    ),
+    back: mBrick,
+    left: mBrick,
+    ceil: clay('#E6DFD2', { rough: 0.9 }),
+    corner: 0.01,
+  });
+  const { PZ, zc: ZC } = S;
+
+  /* ---------- ön yüz: atölye penceresi, yazı, damlalar ---------- */
+  bake.put(mSteel, new THREE.BoxGeometry(HW * 2 + 0.04, 0.025, 0.03), 0, TOP + 0.012, PZ + 0.02);
+  bake.put(mSteel, new THREE.BoxGeometry(HW * 2 + 0.04, 0.025, 0.05), 0, F - 0.012, PZ + 0.025);
+  for (const sx of [-1, 1])
+    bake.put(mSteel, new THREE.BoxGeometry(0.025, TOP - F + 0.05, 0.03), sx * (HW + 0.012), (TOP + F) / 2, PZ + 0.02);
+  for (let i = 1; i < 5; i++)
+    bake.put(mSteel, new THREE.BoxGeometry(0.008, TOP - F, 0.01), -HW + (i * HW * 2) / 5, (TOP + F) / 2, PZ + 0.003);
+  for (let j = 1; j < 3; j++)
+    bake.put(mSteel, new THREE.BoxGeometry(HW * 2, 0.008, 0.01), 0, F + (j * (TOP - F)) / 3 + 0.08, PZ + 0.003);
+  // bir cam bölme açık (eğik)
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry((HW * 2) / 5 - 0.01, (TOP - F) / 3 - 0.02), mGlass);
+  const paneHinge = new THREE.Group();
+  paneHinge.position.set(-HW + (HW * 2) / 10 + (HW * 2) / 5, TOP - 0.005, PZ + 0.01);
+  root.add(paneHinge);
+  pane.position.y = -((TOP - F) / 3 - 0.02) / 2;
+  paneHinge.add(pane);
+  const paneFrame = new THREE.Mesh(new THREE.BoxGeometry((HW * 2) / 5, 0.008, 0.008), mSteel);
+  paneFrame.position.y = -((TOP - F) / 3 - 0.02);
+  paneHinge.add(paneFrame);
+  paneHinge.rotation.x = -0.45;
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.09),
+    new THREE.MeshBasicMaterial({
       transparent: true,
-      roughness: 0.9,
-      depthWrite: false,
+      map: canvasTexture(500, 90, (x, w, h) => {
+        x.fillStyle = '#F3EDE2';
+        x.font = 'italic 600 58px Georgia, serif';
+        x.textAlign = 'center';
+        x.fillText('Atelier Zero', w / 2, 62);
+      }),
     }),
   );
-  sig.position.set(-0.2, -0.3, -faceZ - 0.004);
-  sig.rotation.set(0, Math.PI, -0.15);
-  pal.add(sig);
+  sign.position.set(0, TOP + 0.11, PZ + 0.03);
+  root.add(sign);
+  // damlalar (pervazdan aşağı, uzayabilen)
+  const drips: { m: THREE.Mesh; base: number; ph: number }[] = [];
+  [-0.3, -0.12, 0.05, 0.22, 0.36].forEach((dx, k) => {
+    const col = PAL[k % PAL.length];
+    const m = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.008, 1, 4, 8).translate(0, -0.5, 0),
+      clay(col, { rough: 0.25 }),
+    );
+    m.position.set(dx, F - 0.02, PZ + 0.045);
+    root.add(m);
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), clay(col, { rough: 0.25 }));
+    blob.scale.set(1.4, 0.6, 1);
+    blob.position.set(dx, F - 0.02, PZ + 0.045);
+    root.add(blob);
+    drips.push({ m, base: 0.04 + (k % 3) * 0.025, ph: k * 1.3 });
+  });
 
-  // palet üstündeki statik süsler
-  const M = new Merger();
-  // başparmak deliği kenarında koyu halka
-  M.add(new THREE.TorusGeometry(1, 0.025, 6, 40), clay('#D9AE78'), [0.66, 0.06, faceZ], [0, 0, 0], [0.165, 0.135, 1]);
-  // boya tüpü (yatık, sıkılmış) — ağzından mavi boya çıkıyor
-  {
-    const body = new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.001, 0.0),
-        new THREE.Vector2(0.055, 0.0),
-        new THREE.Vector2(0.075, 0.08),
-        new THREE.Vector2(0.078, 0.26),
-        new THREE.Vector2(0.06, 0.36),
-        new THREE.Vector2(0.03, 0.4),
-        new THREE.Vector2(0.001, 0.4),
-      ],
-      14,
-    );
-    body.scale(1, 1, 0.55); // sıkılmış, yassı
-    const ta = 1.35; // tüp yönü
-    const bx = 0.02;
-    const by = 0.22;
-    const dx = -Math.sin(ta);
-    const dy = Math.cos(ta);
-    const tz = faceZ + 0.045;
-    M.add(body, clay(PAL.white), [bx, by, tz], [0, 0, ta]);
-    M.add(rbox(0.17, 0.025, 0.06, 0.008, 2), clay(PAL.steel, { rough: 0.45 }), [bx, by, tz], [0, 0, ta]);
-    // etiket bandı
-    M.add(
-      new THREE.CylinderGeometry(0.079, 0.079, 0.08, 14, 1, true),
-      clay(PAL.sky),
-      [bx + dx * 0.17, by + dy * 0.17, tz],
-      [0, 0, ta],
-      [1, 1, 0.56],
-    );
-    // ağız + çıkan boya
-    M.add(
-      new THREE.CylinderGeometry(0.022, 0.026, 0.04, 10),
-      clay(PAL.steel, { rough: 0.45 }),
-      [bx + dx * 0.42, by + dy * 0.42, tz],
-      [0, 0, ta],
-    );
-    M.add(
-      tube(
-        [
-          new THREE.Vector3(bx + dx * 0.44, by + dy * 0.44, tz),
-          new THREE.Vector3(bx + dx * 0.52, by + dy * 0.5, tz - 0.01),
-          new THREE.Vector3(bx + dx * 0.58, by + dy * 0.44, faceZ + 0.02),
-          new THREE.Vector3(bx + dx * 0.52, by + dy * 0.38, faceZ + 0.02),
-          new THREE.Vector3(bx + dx * 0.6, by + dy * 0.32, faceZ + 0.02),
-        ],
-        0.026,
-        24,
-        8,
-      ),
-      clay(PAL.sky, { rough: 0.38 }),
-    );
-    // yanında duran kapak
-    M.add(
-      new THREE.CylinderGeometry(0.03, 0.034, 0.05, 12),
-      clay(PAL.sky),
-      [bx + 0.1, by - 0.08, faceZ + 0.03],
-      [Math.PI / 2, 0, 0],
-    );
-  }
-  // spatula
-  M.add(rbox(0.07, 0.26, 0.012, 0.03, 2), clay(PAL.steel, { rough: 0.45 }), [0.22, 0.34, faceZ + 0.012], [0, 0, 0.95]);
-  M.add(
-    tube(
-      [
-        new THREE.Vector3(0.33, 0.27, faceZ + 0.02),
-        new THREE.Vector3(0.38, 0.24, faceZ + 0.04),
-        new THREE.Vector3(0.43, 0.22, faceZ + 0.045),
-      ],
-      0.013,
-      8,
-      6,
-    ),
-    clay(PAL.steel, { rough: 0.45 }),
+  /* ---------- oda: şövale + tuval ---------- */
+  const EX = -0.04;
+  const EZ = ZC + 0.02;
+  const mEasel = clay('#8A6440', { rough: 0.6 });
+  bake.put(mEasel, new THREE.BoxGeometry(0.012, 0.42, 0.012), EX - 0.08, F + 0.2, EZ, 0.08, 0, -0.12);
+  bake.put(mEasel, new THREE.BoxGeometry(0.012, 0.42, 0.012), EX + 0.08, F + 0.2, EZ, 0.08, 0, 0.12);
+  bake.put(mEasel, new THREE.BoxGeometry(0.012, 0.4, 0.012), EX, F + 0.19, EZ - 0.09, -0.35, 0, 0);
+  bake.put(mEasel, new THREE.BoxGeometry(0.2, 0.014, 0.03), EX, F + 0.1, EZ + 0.012);
+  const canvasC = liveCanvas(256, 200);
+  const canv = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.19), canvasC.mat);
+  canv.position.set(EX, F + 0.215, EZ + 0.03);
+  canv.rotation.x = -0.08;
+  root.add(canv);
+  bake.put(mWhite, new THREE.BoxGeometry(0.25, 0.2, 0.012), EX, F + 0.215, EZ + 0.022, -0.08);
+  // fırça (tuvale uzanan)
+  const brushArm = new THREE.Group();
+  brushArm.position.set(EX + 0.05, F + 0.2, EZ + 0.08);
+  root.add(brushArm);
+  const bhandle = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.1, 6).translate(0, 0.05, 0), mWoodDk);
+  brushArm.add(bhandle);
+  const btip = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.016, 6), clay(PAL[0]));
+  btip.rotation.x = Math.PI;
+  btip.position.y = -0.006;
+  brushArm.add(btip);
+
+  /* ---------- alçı büst (sol) ---------- */
+  const BX = -0.3;
+  const BZ = ZC + 0.03;
+  bake.put(mPlaster, new THREE.BoxGeometry(0.1, 0.16, 0.1), BX, F + 0.08, BZ);
+  bake.put(mPlaster, new THREE.BoxGeometry(0.12, 0.014, 0.12), BX, F + 0.167, BZ);
+  bake.put(
+    mPlaster,
+    new THREE.SphereGeometry(0.055, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    BX,
+    F + 0.175,
+    BZ,
+    0,
+    0,
+    0,
+    [1.2, 0.7, 0.8],
   );
-  M.add(new THREE.CapsuleGeometry(0.028, 0.16, 4, 10), clay(PAL.coral), [0.53, 0.18, faceZ + 0.045], [0, 0, 1.25]);
-  M.build(pal);
+  bake.put(mPlaster, new THREE.CylinderGeometry(0.018, 0.022, 0.04, 12), BX, F + 0.225, BZ);
+  bake.put(mPlaster, new THREE.SphereGeometry(0.034, 18, 14), BX, F + 0.27, BZ + 0.003, 0, 0, 0, [0.9, 1.1, 1]);
+  bake.put(
+    mPlaster,
+    new THREE.SphereGeometry(0.036, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2.2),
+    BX,
+    F + 0.285,
+    BZ - 0.006,
+    -0.3,
+    0,
+    0,
+    [0.95, 0.8, 1],
+  );
+  bake.put(mPlaster, new THREE.ConeGeometry(0.006, 0.016, 6), BX, F + 0.268, BZ + 0.037, Math.PI / 2);
 
-  // ---------- boya yığınları (instanced) ----------
-  const blobParts: THREE.BufferGeometry[] = [];
-  {
-    const a = new THREE.SphereGeometry(0.1, 14, 9);
-    a.scale(1.15, 1.0, 0.45);
-    blobParts.push(a);
-    const b = new THREE.SphereGeometry(0.075, 12, 8);
-    b.scale(1.0, 0.95, 0.55);
-    b.translate(0.06, 0.04, 0.03);
-    blobParts.push(b);
-    const c = new THREE.SphereGeometry(0.06, 12, 8);
-    c.scale(1, 1, 0.6);
-    c.translate(-0.06, 0.03, 0.035);
-    blobParts.push(c);
-    // kıvrık tepe
-    const tip = tube(
-      [
-        new THREE.Vector3(0, 0, 0.05),
-        new THREE.Vector3(0.01, 0.01, 0.09),
-        new THREE.Vector3(0.03, 0.0, 0.12),
-        new THREE.Vector3(0.045, -0.025, 0.115),
-      ],
-      0.022,
-      10,
-      7,
+  /* ---------- boya masası (sağ) ---------- */
+  const TX = 0.28;
+  const TZ = ZB + 0.12;
+  const TY = F + 0.13;
+  bake.put(mWood, rbox(0.2, 0.014, 0.1, 0.004), TX, TY, TZ);
+  for (const [lx, lz] of [
+    [-0.09, -0.04],
+    [0.09, -0.04],
+    [-0.09, 0.04],
+    [0.09, 0.04],
+  ])
+    bake.put(mWoodDk, new THREE.BoxGeometry(0.01, TY - F, 0.01), TX + lx, (TY + F) / 2, TZ + lz);
+  bake.put(mWhite, new THREE.BoxGeometry(0.18, 0.004, 0.08), TX, TY + 0.009, TZ, 0, 0.05);
+  // kavanozlar + fırçalar
+  for (let k = 0; k < 3; k++) {
+    const jx = TX - 0.06 + k * 0.045;
+    bake.put(mGlass, new THREE.CylinderGeometry(0.016, 0.016, 0.04, 12, 1, true), jx, TY + 0.027, TZ - 0.025);
+    bake.put(
+      clay(['#9FB7C6', '#C7A88A', '#B9B0D0'][k], { rough: 0.3 }),
+      new THREE.CylinderGeometry(0.015, 0.015, 0.02, 12),
+      jx,
+      TY + 0.017,
+      TZ - 0.025,
     );
-    blobParts.push(tip);
-  }
-  const blobGeo = mergeAll(blobParts);
-  const blobMat = clay(PAL.white, { rough: 0.38, emissive: 0.1 });
-  type Blob = { x: number; y: number; col: string; s: number; rz: number };
-  const blobs: Blob[] = [
-    { x: -0.72, y: 0.3, col: PAL.coral, s: 1.0, rz: 0.3 },
-    { x: -0.42, y: 0.58, col: PAL.butter, s: 1.05, rz: 1.2 },
-    { x: -0.02, y: 0.66, col: PAL.leaf, s: 0.95, rz: -0.4 },
-    { x: 0.38, y: 0.58, col: PAL.sky, s: 1.0, rz: 2.0 },
-    { x: 0.82, y: 0.32, col: PAL.pink, s: 0.85, rz: 0.8 },
-    { x: -0.74, y: -0.47, col: PAL.lilac, s: 0.95, rz: -1.0 },
-    { x: -0.42, y: -0.67, col: PAL.periwinkle, s: 1.05, rz: 2.6 },
-    { x: 0.0, y: -0.7, col: PAL.mint, s: 0.9, rz: -2.2 },
-    { x: 0.38, y: -0.62, col: PAL.apricot, s: 0.85, rz: 0.4 },
-  ];
-  const NB = blobs.length;
-  const blobIM = new THREE.InstancedMesh(blobGeo, blobMat, NB);
-  blobs.forEach((b, i) => blobIM.setColorAt(i, _c.set(b.col)));
-  pal.add(blobIM);
-  const blobSquash = new Float32Array(NB);
-
-  // ---------- damlalar ----------
-  group.updateMatrixWorld(true);
-  const toGroup = (x: number, y: number, z: number) => pal.localToWorld(new THREE.Vector3(x, y, z));
-  // damla kaynakları: alt kenardaki yığınların altı
-  const dripSrc: { blob: number; ox: number }[] = [
-    { blob: 5, ox: -0.86 },
-    { blob: 6, ox: -0.42 },
-    { blob: 7, ox: 0.02 },
-    { blob: 8, ox: 0.42 },
-    { blob: 0, ox: -0.98 },
-  ];
-  // dış hattaki en yakın noktayı bul
-  const nearestOutline = (x: number, below: boolean) => {
-    let best = opts[0];
-    let bd = 1e9;
-    for (const p of opts) {
-      if (below && p.y > 0.1) continue;
-      if (!below && p.x > -0.6) continue;
-      const d = Math.abs(p.x - x) + (below ? -p.y * 0.01 : Math.abs(p.y - 0.05));
-      if (d < bd) {
-        bd = d;
-        best = p;
-      }
+    for (let b = 0; b < 3; b++) {
+      bake.put(
+        mWoodDk,
+        new THREE.CylinderGeometry(0.002, 0.0025, 0.08, 5),
+        jx + (b - 1) * 0.006,
+        TY + 0.06,
+        TZ - 0.025,
+        0,
+        0,
+        (b - 1) * 0.15,
+      );
     }
-    return best;
-  };
-  type Drip = {
-    anchor: THREE.Vector3;
-    col: THREE.Color;
-    period: number;
-    off: number;
-    fallY: number;
-    fallX: number;
-    fallZ: number;
-    detached: boolean;
-    lastU: number;
-    lastCy: number;
-  };
-  const drips: Drip[] = [];
-  const runnerGeos: THREE.BufferGeometry[] = [];
-  const runnerCols: THREE.Color[] = [];
-  dripSrc.forEach((d, i) => {
-    const b = blobs[d.blob];
-    const e = nearestOutline(d.ox, i < 4);
-    const len = Math.hypot(e.x, e.y);
-    const nx = e.x / len;
-    const ny = e.y / len;
-    const pts = [
-      toGroup(b.x, b.y, faceZ + 0.02),
-      toGroup(THREE.MathUtils.lerp(b.x, e.x, 0.6), THREE.MathUtils.lerp(b.y, e.y, 0.6), faceZ + 0.012),
-      toGroup(e.x, e.y, faceZ - 0.005),
-      toGroup(e.x + nx * 0.05, e.y + ny * 0.05, faceZ - BV),
-      toGroup(e.x + nx * 0.065, e.y + ny * 0.065, 0),
-    ];
-    const anchor = pts[4].clone();
-    anchor.y -= 0.02;
-    pts.push(anchor.clone());
-    runnerGeos.push(tube(pts, 0.032, 24, 7));
-    const bead = new THREE.SphereGeometry(0.042, 10, 8);
-    bead.translate(anchor.x, anchor.y, anchor.z);
-    runnerGeos.push(bead);
-    const col = new THREE.Color(b.col);
-    runnerCols.push(col, col);
-    drips.push({
-      anchor,
-      col,
-      period: rand(3.0, 4.4),
-      off: rand(0, 4),
-      fallY: 0,
-      fallX: 0,
-      fallZ: 0,
-      detached: false,
-      lastU: 0,
-      lastCy: 0,
-    });
-  });
-  // boya akıntıları: köşe renkleriyle tek ağ
-  {
-    const list = runnerGeos.map(prep);
-    list.forEach((g, i) => {
-      const n = g.attributes.position.count;
-      const arr = new Float32Array(n * 3);
-      for (let k = 0; k < n; k++) {
-        arr[k * 3] = runnerCols[i].r;
-        arr[k * 3 + 1] = runnerCols[i].g;
-        arr[k * 3 + 2] = runnerCols[i].b;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    });
-    const runnerMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.38,
-      bumpMap: clayBump(),
-      bumpScale: 0.3,
-    });
-    group.add(new THREE.Mesh(mergeGeometries(list, false)!, runnerMat));
-    list.forEach((g) => g.dispose());
   }
-  const ND = drips.length;
-  const DS = 1.45; // damla boyut çarpanı
-  const dropMat = clay(PAL.white, { rough: 0.35, emissive: 0.1 });
-  const drops = new THREE.InstancedMesh(teardrop(14), dropMat, ND * 2); // [0..ND) sarkan, [ND..2ND) düşen
-  const necks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), dropMat, ND);
-  drips.forEach((d, i) => {
-    drops.setColorAt(i, d.col);
-    drops.setColorAt(ND + i, d.col);
-    necks.setColorAt(i, d.col);
-  });
-  [drops, necks].forEach((m) => {
-    m.frustumCulled = false;
-    group.add(m);
+  // boya tüpleri
+  for (let k = 0; k < 5; k++) {
+    bake.put(
+      mWhite,
+      new THREE.CylinderGeometry(0.008, 0.006, 0.04, 8),
+      TX - 0.02 + k * 0.022,
+      TY + 0.016,
+      TZ + 0.025,
+      Math.PI / 2,
+      0,
+      0.3,
+    );
+    bake.put(
+      clay(PAL[k], { rough: 0.3 }),
+      new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 8),
+      TX - 0.02 + k * 0.022 + 0.0,
+      TY + 0.016,
+      TZ + 0.012,
+      Math.PI / 2,
+      0,
+      0.3,
+    );
+  }
+  // tabure
+  bake.put(mWood, new THREE.CylinderGeometry(0.035, 0.035, 0.012, 14), EX + 0.12, F + 0.09, EZ + 0.13);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    bake.put(
+      mWoodDk,
+      new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5),
+      EX + 0.12 + Math.cos(a) * 0.022,
+      F + 0.045,
+      EZ + 0.13 + Math.sin(a) * 0.022,
+      Math.sin(a) * 0.2,
+      0,
+      -Math.cos(a) * 0.2,
+    );
+  }
+
+  /* ---------- duvardaki tablolar ---------- */
+  const frames: [number, number, number, number, THREE.Texture][] = [
+    [-0.3, 0.12, 0.11, 0.14, sunflowerTexture()],
+    [-0.15, 0.17, 0.09, 0.09, abstractTexture(1)],
+    [0.13, 0.15, 0.12, 0.09, abstractTexture(2)],
+    [0.3, 0.1, 0.08, 0.1, abstractTexture(3)],
+  ];
+  const mFrame = clay('#B8892E', { rough: 0.35 });
+  frames.forEach(([fx, fy, fw, fh, tex]) => {
+    bake.put(mFrame, new THREE.BoxGeometry(fw + 0.02, fh + 0.02, 0.012), fx, fy, ZB + 0.006);
+    bake.put(texMat(tex, 0.8), new THREE.PlaneGeometry(fw, fh), fx, fy, ZB + 0.0125);
   });
 
-  // ---------- girdaplı halka ----------
+  /* ---------- çatı penceresi ışığı ---------- */
+  const skyMat = new THREE.MeshBasicMaterial({ color: '#DDEBFF' });
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.12), skyMat);
+  sky.rotation.x = Math.PI / 2;
+  sky.position.set(EX, TOP - 0.002, ZC);
+  root.add(sky);
+  bake.put(mSteel, new THREE.BoxGeometry(0.21, 0.008, 0.008), EX, TOP - 0.004, ZC);
+  bake.put(mSteel, new THREE.BoxGeometry(0.008, 0.008, 0.13), EX, TOP - 0.004, ZC);
+  const beam = lightCone(LIGHT, 0.09, 0.16, TOP - F - 0.02);
+  beam.cone.position.set(EX, (TOP + F) / 2, ZC + 0.02);
+  root.add(beam.cone);
+  const lampH = halo(LIGHT, 0.4, 0.15);
+  lampH.position.set(EX, TOP - 0.04, ZC);
+  root.add(lampH);
+
+  /* ---------- tepe: dev boya kavanozu ---------- */
+  const JF = frame(V(0.18, 1, 0.08), 0.92);
+  bake.frame.copy(JF);
+  bake.put(mGlass, new THREE.CylinderGeometry(0.12, 0.11, 0.22, 28, 1, true), 0, 0, 0.11, Math.PI / 2);
+  bake.put(
+    clay('#B9B0D0', { rough: 0.25 }),
+    new THREE.CylinderGeometry(0.11, 0.105, 0.12, 28),
+    0,
+    0,
+    0.065,
+    Math.PI / 2,
+  );
+  bake.put(
+    clay('#C9C3D8', { rough: 0.25 }),
+    new THREE.CylinderGeometry(0.112, 0.112, 0.004, 28),
+    0,
+    0,
+    0.127,
+    Math.PI / 2,
+  );
+  bake.put(mSteel, new THREE.TorusGeometry(0.12, 0.008, 6, 28), 0, 0, 0.22);
+  const bcols = ['#C7433A', '#2F5DA8', '#D8A23A', '#2E8C83'];
+  bcols.forEach((col, k) => {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    const tilt = 0.25;
+    const ox = Math.cos(a) * 0.04;
+    const oy = Math.sin(a) * 0.04;
+    const len = 0.42 + (k % 2) * 0.06;
+    // sap (z boyunca, hafif açılı)
+    const g = new THREE.CylinderGeometry(0.013, 0.017, len, 8);
+    g.rotateX(Math.PI / 2);
+    g.rotateY(Math.cos(a) * tilt);
+    g.rotateX(-Math.sin(a) * tilt);
+    bake.put(
+      clay(col, { rough: 0.35 }),
+      g,
+      ox + Math.cos(a) * len * 0.12,
+      oy + Math.sin(a) * len * 0.12,
+      0.08 + len / 2,
+    );
+    const fer = new THREE.CylinderGeometry(0.018, 0.016, 0.045, 8);
+    fer.rotateX(Math.PI / 2);
+    fer.rotateY(Math.cos(a) * tilt);
+    fer.rotateX(-Math.sin(a) * tilt);
+    bake.put(
+      clay('#C9C9CC', { rough: 0.25 }),
+      fer,
+      ox + Math.cos(a) * len * 0.24,
+      oy + Math.sin(a) * len * 0.24,
+      0.08 + len,
+    );
+    const bristle = new THREE.ConeGeometry(0.021, 0.07, 10);
+    bristle.rotateX(Math.PI / 2);
+    bristle.rotateY(Math.cos(a) * tilt);
+    bristle.rotateX(-Math.sin(a) * tilt);
+    bake.put(
+      clay(col, { rough: 0.6 }),
+      bristle,
+      ox + Math.cos(a) * len * 0.27,
+      oy + Math.sin(a) * len * 0.27,
+      0.08 + len + 0.045,
+    );
+  });
+  bake.frame.identity();
+  // sıçrayan boya damlaları
+  const splats = Array.from({ length: 14 }, (_, k) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), clay(PAL[k % PAL.length], { rough: 0.2 }));
+    m.visible = false;
+    root.add(m);
+    const a = (k / 14) * Math.PI * 2;
+    return { m, v: new THREE.Vector3(Math.cos(a) * 0.5, 1.4 + (k % 3) * 0.25, Math.sin(a) * 0.5 + 0.2) };
+  });
+  const jarTop = new THREE.Vector3(0, 0, 0.14).applyMatrix4(JF);
+  const up = new THREE.Vector3(0, 0, 1).transformDirection(JF);
+
+  /* ---------- yörünge: palet + fırça darbesi halkası ---------- */
+  const pal = new THREE.Group();
+  root.add(pal);
+  const ps = new THREE.Shape();
+  ps.moveTo(0.1, 0);
+  ps.bezierCurveTo(0.1, 0.08, -0.02, 0.1, -0.08, 0.06);
+  ps.bezierCurveTo(-0.13, 0.02, -0.12, -0.07, -0.04, -0.08);
+  ps.bezierCurveTo(0.0, -0.085, 0.02, -0.05, 0.05, -0.05);
+  ps.bezierCurveTo(0.09, -0.05, 0.1, -0.03, 0.1, 0);
+  const thumb = new THREE.Path();
+  thumb.absarc(0.045, -0.015, 0.016, 0, Math.PI * 2, true);
+  ps.holes.push(thumb);
+  const palGeo = new THREE.ExtrudeGeometry(ps, {
+    depth: 0.008,
+    bevelEnabled: true,
+    bevelSize: 0.003,
+    bevelThickness: 0.003,
+    bevelSegments: 2,
+  });
+  pal.add(new THREE.Mesh(palGeo, clay('#C49A6C', { rough: 0.5 })));
+  PAL.forEach((col, k) => {
+    const a = 1.6 + k * 0.48;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), clay(col, { rough: 0.25 }));
+    b.scale.set(1, 1, 0.45);
+    b.position.set(Math.cos(a) * 0.07 - 0.01, Math.sin(a) * 0.05, 0.012);
+    pal.add(b);
+  });
+  pal.scale.setScalar(1.6);
+
+  const strokeTex = canvasTexture(2048, 64, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0);
+    PAL.slice(0, 5).forEach((c, i) => g.addColorStop(i / 4, c));
+    x.fillStyle = g;
+    const rnd = rng(5);
+    for (let i = 0; i < w; i += 2) {
+      const top = 8 + Math.sin(i * 0.01) * 4 + rnd() * 6;
+      const bot = h - 8 - Math.cos(i * 0.013) * 4 - rnd() * 6;
+      x.fillRect(i, top, 2, bot - top);
+    }
+    // kıl izleri
+    x.globalCompositeOperation = 'destination-out';
+    for (let k = 0; k < 40; k++) {
+      x.fillStyle = `rgba(0,0,0,${0.2 + rnd() * 0.4})`;
+      x.fillRect(0, rnd() * h, w, 1);
+    }
+    x.globalCompositeOperation = 'source-over';
+  });
+  strokeTex.wrapS = THREE.RepeatWrapping;
+  const fadeTex = canvasTexture(256, 4, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, '#000');
+    g.addColorStop(0.08, '#fff');
+    g.addColorStop(0.85, '#fff');
+    g.addColorStop(1, '#000');
+    x.fillStyle = g;
+    x.fillRect(0, 0, w, h);
+  });
+  fadeTex.wrapS = THREE.RepeatWrapping;
   const ringG = new THREE.Group();
-  ringG.rotation.set(0.15, 0, -0.16);
-  ringG.position.y = 0.1;
-  group.add(ringG);
-  const R0 = 1.32;
-  const R1 = 1.62;
-  const RM = (R0 + R1) / 2;
-  const ringGeo = new THREE.RingGeometry(R0, R1, 120, 2);
-  // UV: halka dokusu 196..256 px aralığında: dış yarıçap = 256 px
-  {
-    const pos = ringGeo.attributes.position;
-    const uv = ringGeo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const r = Math.hypot(x, y);
-      const k = (196 + ((r - R0) / (R1 - R0)) * 60) / 256 / r;
-      uv.setXY(i, 0.5 + (x * k) / 2, 0.5 + (y * k) / 2);
-    }
-  }
-  ringGeo.rotateX(-Math.PI / 2);
-  const palettes = [
-    ['#4A63C4', '#7C9BEA', '#B3CDF7', '#F7C548', '#FFF6DC'],
-    ['#E66A86', '#F28AC0', '#F9A65A', '#F7D35C', '#FFF4E6'],
-    ['#3EA597', '#4FC7B8', '#9BE0A0', '#C3A6FA', '#FFFFFF'],
-  ];
-  const swirlTex = palettes.map((p) => {
-    const tx = swirlTexture(p);
-    tx.center.set(0.5, 0.5);
-    return tx;
+  ringG.rotation.set(0.3, 0, -0.15);
+  root.add(ringG);
+  const RR = 1.34;
+  const strokeMat = new THREE.MeshStandardMaterial({
+    map: strokeTex,
+    alphaMap: fadeTex,
+    transparent: true,
+    side: THREE.DoubleSide,
+    roughness: 0.4,
+    depthWrite: false,
   });
-  const ringMat = (tx: THREE.Texture) =>
-    new THREE.MeshStandardMaterial({
-      map: tx,
-      emissiveMap: tx,
-      emissive: '#ffffff',
-      emissiveIntensity: 0.12,
-      roughness: 0.7,
-      side: THREE.DoubleSide,
-      bumpMap: clayBump(),
-      bumpScale: 0.8,
-    });
-  let curTex = 0;
-  const oldMat = ringMat(swirlTex[0]);
-  const ringOld = new THREE.Mesh(ringGeo, oldMat);
-  ringG.add(ringOld);
-  // yeniden boyama: konik alfa ile fırçanın arkasında açılan yeni halka
-  const revealTex = canvasTexture(256, 256, (x, w) => {
-    const c = w / 2;
-    for (let a = 0; a < 360; a++) {
-      const v = Math.round(255 * (1 - a / 360));
-      x.fillStyle = `rgb(${v},${v},${v})`;
-      x.beginPath();
-      x.moveTo(c, c);
-      x.arc(c, c, w, (a * Math.PI) / 180 - 0.004, ((a + 1) * Math.PI) / 180 + 0.004);
-      x.fill();
-    }
+  const strokeRing = new THREE.Mesh(new THREE.CylinderGeometry(RR, RR, 0.06, 160, 1, true, 0, Math.PI * 2), strokeMat);
+  ringG.add(strokeRing);
+  const bigBrush = new THREE.Group();
+  ringG.add(bigBrush);
+  const bbH = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.02, 0.36, 10).translate(0, 0.2, 0),
+    clay('#2B2B2E', { rough: 0.35 }),
+  );
+  bigBrush.add(bbH);
+  const bbF = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.024, 0.02, 0.06, 10).translate(0, 0.0, 0),
+    clay('#C9C9CC', { rough: 0.25 }),
+  );
+  bigBrush.add(bbF);
+  const bbTipMat = new THREE.MeshStandardMaterial({
+    color: PAL[0],
+    emissive: PAL[0],
+    emissiveIntensity: 0.08,
+    roughness: 0.6,
   });
-  revealTex.colorSpace = THREE.NoColorSpace;
-  revealTex.center.set(0.5, 0.5);
-  const newMat = ringMat(swirlTex[1]);
-  newMat.alphaMap = revealTex;
-  newMat.alphaTest = 0.999;
-  newMat.polygonOffset = true;
-  newMat.polygonOffsetFactor = -2;
-  newMat.polygonOffsetUnits = -2;
-  const ringNew = new THREE.Mesh(ringGeo, newMat);
-  ringNew.position.y = 0.003;
-  ringNew.visible = false;
-  ringG.add(ringNew);
+  const bbT = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 12).rotateX(Math.PI).translate(0, -0.075, 0), bbTipMat);
+  bigBrush.add(bbT);
 
-  // ---------- fırça (kuyruklu yıldız) ----------
-  const brush = new THREE.Group(); // uç orijinde, sap +y boyunca
-  const brushInner = new THREE.Group();
-  brush.add(brushInner);
-  brushInner.scale.setScalar(0.85);
-  const BM = new Merger();
-  BM.add(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.034, 0.22),
-        new THREE.Vector2(0.042, 0.3),
-        new THREE.Vector2(0.038, 0.5),
-        new THREE.Vector2(0.026, 0.72),
-        new THREE.Vector2(0.02, 0.8),
-        new THREE.Vector2(0.001, 0.82),
-      ],
-      12,
-    ),
-    clay('#C98A5E'),
-  );
-  BM.add(new THREE.CylinderGeometry(0.03, 0.022, 0.06, 12), clay(PAL.coral), [0, 0.77, 0]);
-  BM.add(new THREE.CylinderGeometry(0.036, 0.04, 0.1, 14), clay(PAL.steel, { rough: 0.4 }), [0, 0.18, 0]);
-  BM.add(
-    new THREE.TorusGeometry(0.039, 0.007, 6, 16),
-    clay(PAL.steel, { rough: 0.4 }),
-    [0, 0.2, 0],
-    [Math.PI / 2, 0, 0],
-  );
-  BM.add(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.001, 0.0),
-        new THREE.Vector2(0.025, 0.035),
-        new THREE.Vector2(0.042, 0.08),
-        new THREE.Vector2(0.04, 0.14),
-      ],
-      12,
-    ),
-    clay('#F3E2C4'),
-    [0, 0, 0],
-  );
-  BM.build(brushInner);
-  const tipMat = new THREE.MeshStandardMaterial({
-    color: palettes[1][0],
-    roughness: 0.38,
-    bumpMap: clayBump(),
-    bumpScale: 0.4,
-  });
-  const tip = new THREE.Mesh(
-    new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.001, -0.004),
-        new THREE.Vector2(0.024, 0.03),
-        new THREE.Vector2(0.034, 0.06),
-        new THREE.Vector2(0.03, 0.075),
-      ],
-      12,
-    ),
-    tipMat,
-  );
-  brushInner.add(tip);
-  ringG.add(brush);
+  bake.build(root);
 
-  // fırçanın bıraktığı yıldız pırıltıları
-  const starShape = new THREE.Shape();
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    const r = k % 2 ? 0.018 : 0.055;
-    if (k) starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  const NSP = 16;
-  const sparkMat = glow('#FFE38A', 1, false);
-  const sparks = new THREE.InstancedMesh(new THREE.ShapeGeometry(starShape), sparkMat, NSP);
-  sparks.frustumCulled = false;
-  ringG.add(sparks);
-  const spAge = new Float32Array(NSP).fill(9);
-  const spAng = new Float32Array(NSP);
-  const spRad = new Float32Array(NSP);
-  let spNext = 0;
+  /* ================= durum ================= */
+  const DUR = 4;
+  const shot = new OneShot(DUR);
+  let paintT = 0.3;
+  let canvasAcc = 1;
+  let brushA = 0;
+  const tipCols = PAL.slice(0, 5).map((c) => new THREE.Color(c));
 
-  // sıçrama damlacıkları
-  const NSPL = 26;
-  const splash = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.04, 8, 6),
-    clay(PAL.white, { rough: 0.35, emissive: 0.15 }),
-    NSPL,
-  );
-  splash.frustumCulled = false;
-  group.add(splash);
-  const splP = Array.from({ length: NSPL }, () => new THREE.Vector3());
-  const splV = Array.from({ length: NSPL }, () => new THREE.Vector3());
-  const splAge = new Float32Array(NSPL).fill(9);
-  const splCols = [PAL.coral, PAL.butter, PAL.mint, PAL.sky, PAL.lilac, PAL.pink, PAL.apricot, PAL.leaf].map(
-    (c) => new THREE.Color(c),
-  );
-  for (let i = 0; i < NSPL; i++) splash.setColorAt(i, splCols[i % splCols.length]);
-
-  // poke için: daldırılacak yığın ve halka koordinatlarındaki konumu
-  const dipBlob = [3, 1, 4, 2, 0];
-  let dipK = 0;
-  const blobInRing = (i: number, lift: number) => {
-    const b = blobs[i];
-    const w = pal.localToWorld(new THREE.Vector3(b.x, b.y, faceZ + 0.06 + lift));
-    return ringG.worldToLocal(w);
-  };
-  const dipTargets = dipBlob.map((i) => ({
-    low: blobInRing(i, 0.0),
-    high: blobInRing(i, 0.35),
-    w: pal.localToWorld(new THREE.Vector3(blobs[i].x, blobs[i].y, faceZ + 0.08)),
-  }));
-  const upInRing = new THREE.Vector3(0.25, 1, 0.45).normalize().applyQuaternion(ringG.quaternion.clone().invert());
-  const yAxis = new THREE.Vector3(0, 1, 0);
-
-  const camQ = new THREE.Quaternion();
-  const brushPos = new THREE.Vector3();
-  const brushDir = new THREE.Vector3();
-  const ringPos = new THREE.Vector3();
-  const ringDir = new THREE.Vector3();
-
-  const ringPoint = (phi: number, out: THREE.Vector3) => out.set(RM * Math.cos(phi), 0.012, RM * Math.sin(phi));
-  /** Halkadaki fırça yönü: sap yukarı + geriye doğru eğik. */
-  const ringBrushDir = (phi: number, out: THREE.Vector3) => {
-    // hareket yönü (phi artarken): (-sin, 0, cos)
-    out.set(Math.sin(phi) * 0.75 + Math.cos(phi) * 0.25, 0.8, -Math.cos(phi) * 0.75 + Math.sin(phi) * 0.25);
-    return out.normalize();
-  };
-
-  // ---------- durum ----------
-  const pokeShot = new OneShot(3.0);
-  let phi = 0.5;
-  let flow = 0;
-  let splashed = false;
-  let phiStart = 0;
-  let lapStart = 0;
-  let lapping = false;
-  let wobble = 0;
-  let nextSpark = 0;
-
-  const spawnSpark = (ang: number) => {
-    spAge[spNext] = 0;
-    spAng[spNext] = ang + rand(-0.04, 0.0);
-    spRad[spNext] = RM + rand(-0.12, 0.12);
-    spNext = (spNext + 1) % NSP;
-  };
-
+  const show = artShow(root);
   return {
     group,
     poke() {
-      if (pokeShot.on) return;
-      pokeShot.start();
-      splashed = false;
-      lapping = false;
-      phiStart = phi;
-      dipK = (dipK + 1) % dipBlob.length;
-      tipMat.color.set(blobs[dipBlob[dipK]].col);
+      shot.start();
+      splats.forEach((s) => (s.m.visible = true));
     },
     update(s) {
-      const dt = s.dt;
-      const t = s.t;
-      const h = s.hover;
-      const calm = s.reduce ? 0.25 : 1;
+      const { dt, t, night, reduce } = s;
+      const hv = s.hover;
+      const rm = reduce ? 0.2 : 1;
+      const p = shot.tick(dt);
+      const poking = p >= 0;
+      const tau = poking ? p * DUR : -1;
+      const boost = poking ? smooth(0, 0.3, tau) * (1 - smooth(3, 4, tau)) : 0;
 
-      // --- fırça: halkada dolaşır ya da poke'ta yığına dalar ---
-      const pp = pokeShot.tick(dt);
-      const target = dipTargets[dipK];
-      let onRing = true;
-      if (pp >= 0) {
-        if (pp < 0.42) {
-          onRing = false;
-          // 0-0.18: yığına uç; 0.18-0.3: daldır; 0.3-0.42: halkaya dön
-          ringPoint(phiStart, ringPos);
-          ringBrushDir(phiStart, ringDir);
-          if (pp < 0.18) {
-            const k = ease.inOut(pp / 0.18);
-            brushPos.lerpVectors(ringPos, target.high, k);
-            brushPos.y += Math.sin(k * Math.PI) * 0.25;
-            brushDir.lerpVectors(ringDir, upInRing, k).normalize();
-          } else if (pp < 0.3) {
-            const k = (pp - 0.18) / 0.12;
-            const dip = Math.sin(Math.min(1, k * 1.6) * Math.PI);
-            brushPos.lerpVectors(target.high, target.low, dip);
-            brushDir.copy(upInRing);
-            const bi = dipBlob[dipK];
-            blobSquash[bi] = Math.max(blobSquash[bi], dip);
-            if (k > 0.35 && !splashed) {
-              splashed = true;
-              wobble = 1;
-              for (let i = 0; i < NSPL; i++) {
-                splAge[i] = 0;
-                splP[i].copy(target.w);
-                const a = (i / NSPL) * Math.PI * 2 + rand(-0.2, 0.2);
-                const sp = rand(0.7, 1.3);
-                splV[i].set(Math.cos(a) * sp, Math.sin(a) * sp * 0.8 + 0.6, rand(0.3, 0.9));
-                splash.setColorAt(i, i % 3 === 0 ? _c.set(blobs[bi].col) : splCols[(i + dipK) % splCols.length]);
-              }
-              if (splash.instanceColor) splash.instanceColor.needsUpdate = true;
-            }
-          } else {
-            const k = ease.inOut((pp - 0.3) / 0.12);
-            brushPos.lerpVectors(target.high, ringPos, k);
-            brushDir.lerpVectors(upInRing, ringDir, k).normalize();
-            phi = phiStart;
-          }
-        } else {
-          // tam tur: arkasında yeni renkli halka açılır
-          if (!lapping) {
-            lapping = true;
-            lapStart = phiStart;
-            const next = (curTex + 1) % swirlTex.length;
-            newMat.map = swirlTex[next];
-            newMat.emissiveMap = swirlTex[next];
-            newMat.needsUpdate = false;
-            ringNew.visible = true;
-            ringNew.rotation.y = -lapStart;
-          }
-          const k = Math.min(1, (pp - 0.42) / 0.5);
-          const lap = ease.inOut(k);
-          phi = lapStart + lap * Math.PI * 2;
-          newMat.alphaTest = THREE.MathUtils.clamp(1 - lap, 0.002, 0.999);
-          if (k >= 1 && ringNew.visible) {
-            curTex = (curTex + 1) % swirlTex.length;
-            oldMat.map = swirlTex[curTex];
-            oldMat.emissiveMap = swirlTex[curTex];
-            ringNew.visible = false;
-          }
-          if (Math.random() < 0.7) spawnSpark(phi);
+      // tuval kendiliğinden boyanır; tıklamada tamamlanır; bitince bir süre bekler ve baştan başlar
+      paintT += dt * (poking ? 0.45 : 0.03 * (1 + hv));
+      if (paintT > 1.5) paintT = 0;
+      const prog = Math.min(1, paintT);
+      canvasAcc += dt;
+      if (canvasAcc > 0.12) {
+        canvasAcc = 0;
+        paintScene(canvasC.x, canvasC.w, canvasC.h, prog);
+        canvasC.tex.needsUpdate = true;
+      }
+      canvasC.mat.color.setScalar(0.85 + night * 0.15);
+      // fırça tuvalin üstünde gezinir
+      const bx = Math.sin(t * 2.3 * (1 + boost * 2)) * 0.07;
+      const by = Math.cos(t * 1.7 * (1 + boost * 2)) * 0.05;
+      brushArm.position.set(EX + bx, F + 0.215 + by, EZ + 0.045);
+      brushArm.rotation.z = -0.6 + Math.sin(t * 2.3) * 0.15;
+      brushArm.visible = prog < 1;
+
+      // ışık
+      skyMat.color.set('#DDEBFF').multiplyScalar(night ? 0.5 + (1 - night) * 0.5 : 1);
+      beam.m.opacity = 0.06 * (1 - night) + 0.03 + boost * 0.05;
+      (lampH.material as THREE.SpriteMaterial).opacity = 0.05 + (1 - night) * 0.15;
+
+      // damlalar
+      drips.forEach((d, k) => {
+        const len = d.base + Math.sin(t * 0.6 + d.ph) * 0.01 + boost * (0.04 + (k % 2) * 0.03);
+        d.m.scale.set(1, Math.max(0.01, len), 1);
+      });
+      paneHinge.rotation.x = -0.45 + Math.sin(t * 0.4) * 0.05 * rm;
+
+      // sıçrayan boya
+      splats.forEach((sp, k) => {
+        if (!poking) {
+          sp.m.visible = false;
+          return;
         }
-      }
-      if (!pokeShot.on && ringNew.visible) {
-        // güvenlik: yarıda kalmışsa tamamla
-        curTex = (curTex + 1) % swirlTex.length;
-        oldMat.map = swirlTex[curTex];
-        oldMat.emissiveMap = swirlTex[curTex];
-        ringNew.visible = false;
-      }
-      if (onRing) {
-        if (!pokeShot.on) phi += dt * (0.42 + 0.45 * h) * calm;
-        ringPoint(phi, brushPos);
-        brushPos.y += Math.sin(t * 3.2) * 0.012 * calm;
-        ringBrushDir(phi, brushDir);
-        nextSpark -= dt * (1 + 2 * h) * calm;
-        if (nextSpark <= 0) {
-          spawnSpark(phi);
-          nextSpark = 0.18;
+        const kk = tau - 0.1 - (k % 4) * 0.05;
+        if (kk < 0 || kk > 1.6) {
+          sp.m.visible = false;
+          return;
         }
-      }
-      brush.position.copy(brushPos);
-      brush.quaternion.setFromUnitVectors(yAxis, brushDir);
-      // fırça kılları boyarken hafifçe kıvrılır
-      brushInner.rotation.z = Math.sin(t * 6) * 0.06 * calm;
+        sp.m.visible = true;
+        const v = sp.v;
+        sp.m.position
+          .copy(jarTop)
+          .addScaledVector(up, v.y * kk - 1.6 * kk * kk)
+          .add(new THREE.Vector3(v.x * kk * 0.6, 0, v.z * kk * 0.6));
+        sp.m.scale.setScalar(1 - smooth(1.1, 1.6, kk));
+      });
 
-      // --- girdaplar yavaşça akar ---
-      flow += dt * (0.05 + 0.08 * h) * calm;
-      for (const tx of swirlTex) tx.rotation = flow;
-      ringNew.rotation.y = lapping ? -lapStart : ringNew.rotation.y;
-      const ei = 0.12 + 0.35 * s.night + 0.08 * h;
-      oldMat.emissiveIntensity = ei;
-      newMat.emissiveIntensity = ei;
+      // fırça darbesi halkası: fırça önde, iz arkasında
+      brushA += dt * (0.25 + hv * 0.2 + boost * 1.2) * rm;
+      const ang = brushA;
+      bigBrush.position.set(Math.cos(ang) * RR, 0.04, -Math.sin(ang) * RR);
+      bigBrush.rotation.set(0, ang, 0.5);
+      // silindirde u = 0.25 + açı/2π: izin en parlak yeri fırçanın hemen arkası olsun
+      fadeTex.offset.x = 0.6 - ang / (Math.PI * 2);
+      strokeTex.offset.x = -(ang / (Math.PI * 2)) * 0.2;
+      const ci = Math.floor((brushA * 0.3) % 5);
+      bbTipMat.color.copy(tipCols[ci]);
+      bbTipMat.emissive.copy(tipCols[ci]);
 
-      // --- pırıltılar ---
-      ringG.getWorldQuaternion(camQ);
-      camQ.invert().multiply(s.camera.quaternion);
-      for (let i = 0; i < NSP; i++) {
-        if (spAge[i] < 1.4) {
-          spAge[i] += dt;
-          const a = spAge[i] / 1.4;
-          const sc = Math.sin(Math.PI * Math.min(1, a * 1.4)) * (1 - a) * 1.6 * (0.8 + 0.4 * Math.sin(t * 20 + i));
-          _p.set(spRad[i] * Math.cos(spAng[i]), 0.05 + a * 0.08, spRad[i] * Math.sin(spAng[i]));
-          _q.copy(camQ);
-          _m.compose(_p, _q, _s.setScalar(Math.max(0.0001, sc)));
-        } else _m.makeScale(0, 0, 0);
-        sparks.setMatrixAt(i, _m);
-      }
-      sparks.instanceMatrix.needsUpdate = true;
-      sparkMat.color.setRGB(1, 0.85 + 0.1 * s.night, 0.45 + 0.2 * s.night);
+      // palet
+      const pa = t * 0.2 * rm + 3.6;
+      pal.position.set(Math.cos(pa) * 1.25, 0.55 + Math.sin(t * 0.7) * 0.05, Math.sin(pa) * 1.25);
+      pal.rotation.set(-0.9, -pa * 0.3, Math.sin(t * 0.5) * 0.3);
 
-      // --- boya yığınları: nefes alır, daldırılınca ezilir ---
-      for (let i = 0; i < NB; i++) {
-        const b = blobs[i];
-        blobSquash[i] = damp(blobSquash[i], 0, 3.5, dt);
-        const sq = blobSquash[i];
-        const breath = Math.sin(t * (1.6 + i * 0.13) + i * 1.7) * (0.05 + 0.06 * h) * calm;
-        const sz = b.s * (1 + breath - sq * 0.55);
-        const sxy = b.s * (1 - breath * 0.4 + sq * 0.35);
-        _m.compose(
-          _p.set(b.x, b.y, faceZ - 0.01),
-          _q.setFromEuler(_e.set(0, 0, b.rz + Math.sin(t * 0.7 + i) * 0.05 * calm)),
-          _s.set(sxy, sxy, sz),
-        );
-        blobIM.setMatrixAt(i, _m);
-      }
-      blobIM.instanceMatrix.needsUpdate = true;
-
-      // --- damlalar: büyü → uza → kop → düş ---
-      const rate = (1 + 0.7 * h) * (s.reduce ? 0.35 : 1);
-      for (let i = 0; i < ND; i++) {
-        const d = drips[i];
-        const P = d.period;
-        const u = ((((t * rate + d.off) % P) + P) % P) / P;
-        let r: number;
-        let Lh: number;
-        let st: number;
-        let rn: number;
-        if (u < 0.6) {
-          const k = ease.out(u / 0.6);
-          r = 0.022 + 0.042 * k;
-          Lh = 0.015 + 0.07 * k;
-          st = 1.05 + 0.25 * k;
-          rn = 0.016 + 0.006 * k;
-        } else if (u < 0.74) {
-          const k = (u - 0.6) / 0.14;
-          r = 0.064 - 0.004 * k;
-          Lh = 0.085 + 0.12 * k * k;
-          st = 1.3 + 0.55 * k;
-          rn = 0.022 * (1 - k) + 0.004;
-        } else {
-          const k = (u - 0.74) / 0.26;
-          r = 0.022 * smooth(0, 1, k) + 0.004;
-          Lh = 0.015 * k;
-          st = 1.05;
-          rn = 0.016 * k + 0.002;
-        }
-        r *= DS;
-        Lh *= DS;
-        rn *= DS;
-        // kopma anı: düşen damla, sarkanın son konumundan başlar
-        if (u >= 0.74 && d.lastU < 0.74) {
-          d.detached = true;
-          d.fallX = d.anchor.x;
-          d.fallZ = d.anchor.z;
-          d.fallY = d.lastCy;
-        }
-        d.lastU = u;
-        const ax = d.anchor.x;
-        const ay = d.anchor.y;
-        const az = d.anchor.z;
-        const sway = Math.sin(t * 1.7 + i) * 0.006 * calm;
-        // boyun
-        _m.compose(_p.set(ax + sway * 0.5, ay - Lh / 2, az), _q.identity(), _s.set(rn, Math.max(0.001, Lh + 0.01), rn));
-        necks.setMatrixAt(i, _m);
-        // sarkan damla
-        const cy = ay - Lh - r * st * 0.92;
-        d.lastCy = cy;
-        _m.compose(_p.set(ax + sway, cy, az), _q.identity(), _s.set(r, r * st, r));
-        drops.setMatrixAt(i, _m);
-        // düşen damla
-        if (d.detached) {
-          const tau = u >= 0.74 ? ((u - 0.74) * P) / rate : 9;
-          const fall = 0.5 * 2.4 * tau * tau;
-          const life = smooth(0.85, 0.45, fall);
-          if (life <= 0 || tau > 5) {
-            d.detached = false;
-            _m.makeScale(0, 0, 0);
-          } else {
-            const rr = 0.06 * DS * life;
-            const stf = 1 + 0.8 * Math.exp(-tau * 6);
-            _m.compose(
-              _p.set(d.fallX, d.fallY - fall, d.fallZ + tau * 0.05),
-              _q.identity(),
-              _s.set(rr / Math.sqrt(stf), rr * stf, rr / Math.sqrt(stf)),
-            );
-          }
-        } else _m.makeScale(0, 0, 0);
-        drops.setMatrixAt(ND + i, _m);
-      }
-      drops.instanceMatrix.needsUpdate = true;
-      necks.instanceMatrix.needsUpdate = true;
-
-      // --- sıçrama ---
-      let anySpl = false;
-      for (let i = 0; i < NSPL; i++) {
-        if (splAge[i] < 1.3) {
-          anySpl = true;
-          splAge[i] += dt;
-          splV[i].y -= 1.6 * dt;
-          splP[i].addScaledVector(splV[i], dt);
-          splV[i].multiplyScalar(Math.exp(-dt * 1.2));
-          _v.copy(splP[i]);
-          const len = _v.length();
-          if (len > 1.85) _v.multiplyScalar(1.85 / len);
-          const a = splAge[i] / 1.3;
-          const sc = (0.6 + (i % 4) * 0.25) * (a < 0.1 ? a / 0.1 : 1 - smooth(0.6, 1, a));
-          _m.compose(_v, _q.identity(), _s.setScalar(Math.max(0.0001, sc)));
-        } else _m.makeScale(0, 0, 0);
-        splash.setMatrixAt(i, _m);
-      }
-      if (anySpl || pp >= 0) splash.instanceMatrix.needsUpdate = true;
-
-      // --- gezegen salınımı ---
-      wobble = damp(wobble, 0, 2.5, dt);
-      const wj = wobble * Math.sin(t * 18);
-      pal.scale.set(1 + wj * 0.04, 1 - wj * 0.04, 1);
-      group.position.y = Math.sin(t * 0.8) * 0.04 * calm;
-      group.rotation.y = Math.sin(t * 0.3) * 0.12 * calm;
-      group.rotation.z = Math.sin(t * 0.5) * 0.02 * calm;
+      show(tau, s);
+      bodyMotion(root, t, tau, rm, reduce, -0.25, 0.2);
     },
   };
 }

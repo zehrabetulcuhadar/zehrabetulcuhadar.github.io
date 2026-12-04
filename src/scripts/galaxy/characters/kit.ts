@@ -101,8 +101,13 @@ export function glow(color: THREE.ColorRepresentation, opacity = 1, additive = t
 }
 
 /** Köşeleri yuvarlatılmış kutu. */
+const boxes = new Map<string, THREE.BufferGeometry>();
 export function rbox(w: number, h: number, d: number, r = 0.06, seg = 3) {
-  return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2));
+  // aynı ölçüdeki kutu bir kez hesaplanır, sonra kopyalanır (hesaplaması pahalı, kopyalaması ucuz)
+  const key = `${w}|${h}|${d}|${r}|${seg}`;
+  let g = boxes.get(key);
+  if (!g) boxes.set(key, (g = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2))));
+  return new THREE.BufferGeometry().copy(g);
 }
 
 /** Noktalardan geçen yumuşak tüp. */

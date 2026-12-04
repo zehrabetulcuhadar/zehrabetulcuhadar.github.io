@@ -1,1119 +1,735 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  canvasTexture,
-  clay,
-  clayBump,
-  damp,
-  ease,
-  OneShot,
-  PAL,
-  rbox,
-  smooth,
-  tube,
-  type Character,
-  type CharacterState,
-} from './kit';
+import { canvasTexture, clay, glow, OneShot, rbox, smooth, tube, type Character } from './kit';
+import { contactShow } from './shows';
+import { Baker, bodyMotion, frame, halo, lightCone, place, rng, shell, texMat, V } from './forge';
 
 /**
- * "Bana ulaşın": yuvarlak, retro bir posta kutusu; kendi minik gezegeninin üstünde bir direğe oturur.
- * Kağıt uçaklar yörüngede döner, arada biri ayrılıp kapıdaki mektup yarığından içeri dalar
- * (kapak kalkar, bayrak kalkar, kutu "yutkunur", lamba yanıp söner). Sohbet baloncukları yükselir.
- * Dürtünce kapak açılır, mektuplar ve uçaklar fışkırır, bir tur atıp geri döner.
+ * Bana ulaşın: bir postane gezegeni.
+ * Gövde, uçak postası zarfı gibi: krem kâğıt, kırmızı-lacivert çapraz şeritler, pullar, damgalar.
+ * Ön yüz: kırmızı boyalı postane cephesi, üstte saati, içeride pirinç parmaklıklı gişe, harf göz dolabı,
+ * terazide koli, sicimli paketler, kadranı yanan telsiz, posta çantası.
+ * Dışarıda: yanda direğinde bayraklı posta kutusu, tepede ikaz ışıklı anten ve yayılan sinyal halkaları,
+ * gövdeye dolanan pnömatik boru, yörüngede kâğıt uçaklar; arada biri ayrılıp posta kutusuna dalar.
+ * Boşta: anten yanıp söner, saat işler, uçaklar döner, telsiz kadranı dalgalanır.
+ * Üzerine gelince: sinyal halkaları sıklaşır, gişe lambası yanar.
+ * Tıklayınca: posta kutusunun kapağı açılır, zarflar fışkırıp bir tur atar ve geri döner, bayrak kalkar, saat döner.
  */
 
-// Posta kutusu ölçüleri (kutu yerel uzayı: x boyuna, kapı +x ucunda, taban y=0)
-const L = 1.5;
-const W = 1.0;
-const HB = 0.5;
-const MY = -0.05; // kutunun iç gruptaki tabanı
-const SLOT_X = 0.13;
-const SLOT_Y = 0.66;
+const RED = '#A8322B';
+const NAVY = '#24376B';
+const SIGNAL = '#FF5A4A';
 
-function archShape(w: number, hb: number, y0: number) {
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2, y0);
-  s.lineTo(w / 2, y0);
-  s.lineTo(w / 2, hb);
-  s.absarc(0, hb, w / 2, 0, Math.PI, false);
-  s.lineTo(-w / 2, y0);
-  return s;
+function envelopeTexture(bump: boolean) {
+  return canvasTexture(1024, 512, (x, w, h) => {
+    const rnd = rng(71);
+    x.fillStyle = bump ? '#808080' : '#EFE6D2';
+    x.fillRect(0, 0, w, h);
+    if (!bump)
+      for (let i = 0; i < 1200; i++) {
+        x.fillStyle = `rgba(150,120,80,${rnd() * 0.06})`;
+        x.fillRect(rnd() * w, rnd() * h, 2, 2);
+      }
+    // çapraz uçak postası şeritleri (ağız çevresinde ve ekvatorda)
+    const band = (y0: number, hh: number) => {
+      x.save();
+      x.beginPath();
+      x.rect(0, y0, w, hh);
+      x.clip();
+      for (let i = -hh; i < w + hh; i += 40) {
+        x.fillStyle = bump ? '#9A9A9A' : (i / 40) % 2 ? NAVY : RED;
+        x.beginPath();
+        x.moveTo(i, y0);
+        x.lineTo(i + 20, y0);
+        x.lineTo(i + 20 + hh, y0 + hh);
+        x.lineTo(i + hh, y0 + hh);
+        x.fill();
+      }
+      x.restore();
+    };
+    band(10, 20);
+    band(300, 16);
+    if (bump) return;
+    // adres satırları (el yazısı gibi)
+    x.strokeStyle = 'rgba(40,50,90,0.55)';
+    x.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const ax = rnd() * w;
+      const ay = 60 + rnd() * 220;
+      for (let l = 0; l < 3; l++) {
+        x.beginPath();
+        x.moveTo(ax, ay + l * 14);
+        for (let k = 0; k < 10; k++) x.lineTo(ax + k * 9, ay + l * 14 + Math.sin(k * 1.7 + i) * 2.5);
+        x.stroke();
+      }
+    }
+    // pullar
+    const motifs = ['star', 'mount', 'planet', 'wave'];
+    for (let i = 0; i < 22; i++) {
+      const sx = rnd() * (w - 60);
+      const sy = 40 + rnd() * (h - 100);
+      const sw = 36 + rnd() * 14;
+      const sh = sw * 1.2;
+      x.fillStyle = '#FBF7EE';
+      x.fillRect(sx - 4, sy - 4, sw + 8, sh + 8);
+      x.fillStyle = '#EFE6D2';
+      for (let k = 0; k < sw + 8; k += 6) {
+        x.beginPath();
+        x.arc(sx - 4 + k, sy - 4, 2, 0, Math.PI * 2);
+        x.arc(sx - 4 + k, sy + sh + 4, 2, 0, Math.PI * 2);
+        x.fill();
+      }
+      const bg = ['#2F6B8A', '#B4643E', '#5A7A3A', '#7A3A5E', '#C9A24E'][Math.floor(rnd() * 5)];
+      x.fillStyle = bg;
+      x.fillRect(sx, sy, sw, sh);
+      x.fillStyle = 'rgba(255,248,230,0.9)';
+      const m = motifs[Math.floor(rnd() * motifs.length)];
+      x.beginPath();
+      if (m === 'star') {
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 ? 6 : 14;
+          const a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+          x.lineTo(sx + sw / 2 + Math.cos(a) * r, sy + sh / 2 + Math.sin(a) * r);
+        }
+      } else if (m === 'mount') {
+        x.moveTo(sx + 4, sy + sh - 6);
+        x.lineTo(sx + sw * 0.4, sy + sh * 0.35);
+        x.lineTo(sx + sw * 0.6, sy + sh * 0.55);
+        x.lineTo(sx + sw * 0.75, sy + sh * 0.4);
+        x.lineTo(sx + sw - 4, sy + sh - 6);
+      } else if (m === 'planet') {
+        x.arc(sx + sw / 2, sy + sh / 2, 10, 0, Math.PI * 2);
+      } else {
+        x.rect(sx + 6, sy + sh / 2 - 3, sw - 12, 6);
+      }
+      x.fill();
+      if (m === 'planet') {
+        x.strokeStyle = 'rgba(255,248,230,0.9)';
+        x.lineWidth = 2;
+        x.beginPath();
+        x.ellipse(sx + sw / 2, sy + sh / 2, 17, 5, -0.3, 0, Math.PI * 2);
+        x.stroke();
+      }
+      // damga
+      if (rnd() > 0.35) {
+        x.strokeStyle = 'rgba(30,30,40,0.55)';
+        x.lineWidth = 2;
+        x.beginPath();
+        x.arc(sx + sw, sy + sh * 0.3, 18, 0, Math.PI * 2);
+        x.stroke();
+        for (let k = 0; k < 4; k++) {
+          x.beginPath();
+          x.moveTo(sx + sw + 18, sy + sh * 0.3 - 9 + k * 6);
+          for (let q = 0; q < 8; q++) x.lineTo(sx + sw + 18 + q * 7, sy + sh * 0.3 - 9 + k * 6 + Math.sin(q) * 3);
+          x.stroke();
+        }
+      }
+    }
+  });
 }
 
-function stdMat(o: THREE.MeshStandardMaterialParameters) {
-  return new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, bumpMap: clayBump(), bumpScale: 0.4, ...o });
+function facadeTexture() {
+  return canvasTexture(512, 512, (x, w, h) => {
+    const rnd = rng(72);
+    x.fillStyle = '#8E2A24';
+    x.fillRect(0, 0, w, h);
+    // dikey ahşap lambri
+    for (let i = 0; i < w; i += 28) {
+      x.fillStyle = `rgba(0,0,0,${0.08 + rnd() * 0.08})`;
+      x.fillRect(i, 0, 2, h);
+      x.fillStyle = 'rgba(255,255,255,0.05)';
+      x.fillRect(i + 2, 0, 2, h);
+    }
+    for (let i = 0; i < 400; i++) {
+      x.fillStyle = `rgba(60,10,8,${rnd() * 0.15})`;
+      x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 6);
+    }
+  });
 }
 
-/** Kağıt uçak: burun +z, kanatlar hafif yukarı, altta omurga. */
-function planeGeometry() {
-  const N = [0, 0, 0.17];
-  const C = [0, 0.004, -0.13];
-  const K = [0, -0.05, -0.12];
-  const WL = [-0.12, 0.03, -0.15];
-  const WR = [0.12, 0.03, -0.15];
-  const ML = [-0.035, 0.012, -0.13];
-  const MR = [0.035, 0.012, -0.13];
-  const tris = [N, ML, WL, N, C, ML, N, WR, MR, N, MR, C, N, K, C];
+function pigeonholes() {
+  return canvasTexture(320, 256, (x, w, h) => {
+    const rnd = rng(73);
+    x.fillStyle = '#4A2E1A';
+    x.fillRect(0, 0, w, h);
+    const cols = 8;
+    const rows = 5;
+    const cw = (w - 20) / cols;
+    const rh = (h - 90) / rows;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const px = 10 + c * cw;
+        const py = 10 + r * rh;
+        x.fillStyle = '#22140A';
+        x.fillRect(px + 2, py + 2, cw - 4, rh - 4);
+        const n = Math.floor(rnd() * 4);
+        for (let k = 0; k < n; k++) {
+          x.fillStyle = ['#EFE6D2', '#E4D6B8', '#F5EEDC', '#D9C9A6'][k];
+          x.fillRect(px + 4 + k * 2, py + rh - 6 - (8 + rnd() * 10), cw - 10 - k * 2, 8 + rnd() * 10);
+          if (rnd() > 0.7) {
+            x.fillStyle = RED;
+            x.fillRect(px + cw - 12, py + rh - 18, 5, 5);
+          }
+        }
+        x.fillStyle = '#C9A55A';
+        x.fillRect(px + cw / 2 - 5, py + rh - 3, 10, 3);
+      }
+    // alt kısım: ilan panosu
+    x.fillStyle = '#B88A5A';
+    x.fillRect(10, h - 72, w - 20, 62);
+    const notes = ['#F5EEDC', '#F7D86A', '#BFD8E8', '#F2B6A8'];
+    for (let i = 0; i < 7; i++) {
+      x.save();
+      x.translate(24 + i * 42, h - 60 + (i % 2) * 6);
+      x.rotate((rnd() - 0.5) * 0.2);
+      x.fillStyle = notes[i % 4];
+      x.fillRect(0, 0, 32, 38);
+      x.fillStyle = 'rgba(40,40,60,0.5)';
+      for (let l = 0; l < 4; l++) x.fillRect(4, 8 + l * 7, 24 - (l % 2) * 8, 2);
+      x.fillStyle = RED;
+      x.beginPath();
+      x.arc(16, 3, 2.5, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+    }
+  });
+}
+
+function tiles() {
+  return canvasTexture(256, 160, (x, w, h) => {
+    const s = 20;
+    for (let j = 0; j < h; j += s)
+      for (let i = 0; i < w; i += s) {
+        x.fillStyle = ((i + j) / s) % 2 ? '#2E2A2A' : '#D9CFBD';
+        x.fillRect(i, j, s, s);
+      }
+  });
+}
+
+function plain(c: string, stripe?: string) {
+  return canvasTexture(128, 128, (x, w, h) => {
+    x.fillStyle = c;
+    x.fillRect(0, 0, w, h);
+    if (stripe) {
+      x.fillStyle = stripe;
+      x.fillRect(0, h - 40, w, 40);
+      x.fillStyle = 'rgba(0,0,0,0.25)';
+      x.fillRect(0, h - 40, w, 2);
+    }
+  });
+}
+
+function planeGeo() {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(), 3));
+  const v = new Float32Array([
+    0, 0, 0.12, -0.08, 0, -0.06, 0, -0.015, -0.04, 0, 0, 0.12, 0, -0.015, -0.04, 0.08, 0, -0.06, 0, 0, 0.12, 0, -0.015,
+    -0.04, 0, -0.04, -0.05,
+  ]);
+  g.setAttribute('position', new THREE.BufferAttribute(v, 3));
   g.computeVertexNormals();
   return g;
 }
 
-function roundRect(x: CanvasRenderingContext2D, a: number, b: number, w: number, h: number, r: number) {
-  x.beginPath();
-  x.moveTo(a + r, b);
-  x.arcTo(a + w, b, a + w, b + h, r);
-  x.arcTo(a + w, b + h, a, b + h, r);
-  x.arcTo(a, b + h, a, b, r);
-  x.arcTo(a, b, a + w, b, r);
-  x.closePath();
-}
-
-function heart(x: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
-  x.beginPath();
-  x.moveTo(cx, cy + s * 0.9);
-  x.bezierCurveTo(cx - s * 1.4, cy, cx - s * 0.9, cy - s * 1.0, cx, cy - s * 0.35);
-  x.bezierCurveTo(cx + s * 0.9, cy - s * 1.0, cx + s * 1.4, cy, cx, cy + s * 0.9);
-  x.closePath();
-}
-
-function envelopeIcon(x: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, stroke: string) {
-  roundRect(x, cx - w / 2, cy - h / 2, w, h, h * 0.12);
-  x.fillStyle = PAL.white;
-  x.fill();
-  x.lineWidth = h * 0.08;
-  x.strokeStyle = stroke;
-  x.stroke();
-  x.beginPath();
-  x.moveTo(cx - w / 2 + h * 0.08, cy - h / 2 + h * 0.1);
-  x.lineTo(cx, cy + h * 0.08);
-  x.lineTo(cx + w / 2 - h * 0.08, cy - h / 2 + h * 0.1);
-  x.stroke();
-}
-
-const FONT = '"Arial Rounded MT Bold", "Nunito", "Trebuchet MS", system-ui, sans-serif';
-
 export default function create(): Character {
   const group = new THREE.Group();
-  const inner = new THREE.Group();
-  inner.rotation.y = -0.72;
-  group.add(inner);
+  const root = new THREE.Group();
+  group.add(root);
+  const bake = new Baker();
 
-  // ---------- Malzemeler ----------
-  const mBody = clay(PAL.sky);
-  const mCream = clay(PAL.cream, { emissive: 0.16 });
-  const mButter = clay(PAL.butter, { rough: 0.6 });
-  const mDoor = clay('#FFF7EA', { emissive: 0.3 });
-  const mCoral = clay(PAL.coral);
-  const mPlanet = clay(PAL.lilac);
-  const mCrater = clay('#9C84E0');
-  const mRing = clay(PAL.mint);
-  const mPost = clay(PAL.cream);
-  const mPaper = clay(PAL.white, { side: THREE.DoubleSide });
-  const mTrail = clay(PAL.white, { opacity: 0.55 });
+  const mRed = clay(RED);
+  const mRedDk = clay('#7A2420');
+  const mNavy = clay(NAVY);
+  const mBrass = clay('#C9A55A', { rough: 0.4 });
+  const mWood = clay('#6B4628');
+  const mWoodDk = clay('#3E2716');
+  const mCream = clay('#EFE6D2');
+  const mKraft = clay('#B88A5A');
+  const mString = clay('#E4D6B8');
+  const mIron = clay('#2A2C30');
+  const mSteel = clay('#9AA0A8', { rough: 0.45 });
+  const mCanvas = clay('#8A7A5A');
+  const mGreen = clay('#3E5E4A');
 
-  const mSlot = stdMat({ color: '#3a2440', emissive: '#FFC86B', emissiveIntensity: 0 });
-  const insideTex = canvasTexture(256, 256, (x, w, h) => {
-    x.fillStyle = '#1F1538';
-    x.fillRect(0, 0, w, h);
-    const g = x.createRadialGradient(w / 2, h * 0.62, 10, w / 2, h * 0.62, w * 0.62);
-    g.addColorStop(0, 'rgba(255,190,120,0.75)');
-    g.addColorStop(0.35, 'rgba(214,120,150,0.35)');
-    g.addColorStop(1, 'rgba(60,40,120,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, w, h);
-    const e = x.createLinearGradient(0, 0, 0, h * 0.35);
-    e.addColorStop(0, 'rgba(15,8,30,0.8)');
-    e.addColorStop(1, 'rgba(15,8,30,0)');
-    x.fillStyle = e;
-    x.fillRect(0, 0, w, h);
+  const envBump = envelopeTexture(true);
+  envBump.colorSpace = THREE.NoColorSpace;
+  const HW = 0.46;
+  const F = -0.34;
+  const TOP = 0.26;
+  const ZB = 0.13;
+  const S = shell(root, bake, {
+    hw: HW,
+    f: F,
+    top: TOP,
+    zb: ZB,
+    hull: new THREE.MeshStandardMaterial({
+      map: envelopeTexture(false),
+      bumpMap: envBump,
+      bumpScale: 0.8,
+      roughness: 0.85,
+      emissive: '#3A3020',
+      emissiveIntensity: 0.18,
+    }),
+    facade: texMat(facadeTexture(), 0.6),
+    facadeUV: 1.4,
+    rim: mBrass,
+    collar: mRedDk,
+    floor: texMat(tiles(), 0.6),
+    back: texMat(pigeonholes(), 0.85),
+    left: texMat(plain('#D9CFBD', '#3E5E4A'), 0.9),
+    ceil: mWoodDk,
   });
-  const mInside = new THREE.MeshBasicMaterial({ map: insideTex });
-  const mLamp = stdMat({ color: '#FFE08A', emissive: '#FFC94D', emissiveIntensity: 0.4, roughness: 0.4 });
-  const mDiver = stdMat({ color: PAL.coral, side: THREE.DoubleSide, bumpMap: null });
+  const { PZ, zc: ZC } = S;
 
-  // ---------- Dokular ----------
-  const labelTex = canvasTexture(1024, 320, (x, w, h) => {
-    const text = 'ZERO POST';
-    const cols = [PAL.coral, PAL.butter, PAL.pink, PAL.mint, '', PAL.periwinkle, PAL.apricot, PAL.leaf, PAL.lilac];
-    x.font = `900 138px ${FONT}`;
-    x.textBaseline = 'middle';
-    let total = 0;
-    const ws: number[] = [];
-    for (const ch of text) {
-      const m = ch === ' ' ? 36 : x.measureText(ch).width + 4;
-      ws.push(m);
-      total += m;
-    }
-    let cx = (w - 170 - total) / 2 + 10;
-    [...text].forEach((ch, i) => {
-      if (ch !== ' ') {
-        const y = h / 2 + Math.sin(i * 1.7) * 10;
-        x.save();
-        x.translate(cx + ws[i] / 2, y);
-        x.rotate(Math.sin(i * 2.3) * 0.08);
-        x.lineJoin = 'round';
-        x.lineWidth = 30;
-        x.strokeStyle = PAL.white;
-        x.strokeText(ch, -ws[i] / 2, 6);
-        x.fillStyle = cols[i];
-        x.fillText(ch, -ws[i] / 2, 6);
-        x.fillStyle = 'rgba(255,255,255,0.45)';
-        x.beginPath();
-        x.ellipse(-ws[i] * 0.12, -36, 12, 7, -0.5, 0, Math.PI * 2);
-        x.fill();
-        x.restore();
-      }
-      cx += ws[i];
-    });
-    // küçük posta pulu
-    const sx = w - 150;
-    const sy = h / 2 - 70;
-    x.fillStyle = PAL.white;
-    for (let i = 0; i < 9; i++) {
-      x.beginPath();
-      x.arc(sx + i * 13.7, sy, 7, 0, Math.PI * 2);
-      x.arc(sx + i * 13.7, sy + 140, 7, 0, Math.PI * 2);
-      x.arc(sx, sy + i * 17.5, 7, 0, Math.PI * 2);
-      x.arc(sx + 110, sy + i * 17.5, 7, 0, Math.PI * 2);
-      x.fill();
-    }
-    x.fillRect(sx, sy, 110, 140);
-    x.fillStyle = PAL.coral;
-    x.fillRect(sx + 12, sy + 12, 86, 116);
-    x.fillStyle = PAL.cream;
-    heart(x, sx + 55, sy + 62, 26);
-    x.fill();
-    x.font = `900 22px ${FONT}`;
-    x.textAlign = 'center';
-    x.fillText('0', sx + 55, sy + 112);
-  });
-
-  const emblemTex = canvasTexture(256, 256, (x, w) => {
-    x.fillStyle = '#FFE7B8';
-    x.beginPath();
-    x.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2);
-    x.fill();
-    x.lineWidth = 10;
-    x.strokeStyle = PAL.apricot;
-    x.beginPath();
-    x.arc(w / 2, w / 2, w / 2 - 14, 0, Math.PI * 2);
-    x.stroke();
-    envelopeIcon(x, w / 2, w / 2 - 6, 130, 88, PAL.periwinkle);
-    x.fillStyle = PAL.coral;
-    heart(x, w / 2, w / 2 + 14, 16);
-    x.fill();
-    x.fillStyle = PAL.ink;
-    x.font = `900 30px ${FONT}`;
-    x.textAlign = 'center';
-    x.fillText('No. 0', w / 2, w / 2 + 82);
-  });
-
-  const envTex = canvasTexture(256, 170, (x, w, h) => {
-    x.fillStyle = '#FFFDF8';
-    x.fillRect(0, 0, w, h);
-    // hava postası kenar şeritleri
-    for (let i = -2; i < 30; i++) {
-      x.fillStyle = i % 2 ? PAL.coral : PAL.sky;
-      for (const [a, b] of [
-        [i * 18, 0],
-        [i * 18, h - 10],
-      ]) {
-        x.save();
-        x.translate(a, b);
-        x.transform(1, 0, -0.6, 1, 0, 0);
-        x.fillRect(0, 0, 10, 10);
-        x.restore();
-      }
-    }
-    x.strokeStyle = 'rgba(62,31,56,0.35)';
-    x.lineWidth = 4;
-    x.beginPath();
-    x.moveTo(8, 14);
-    x.lineTo(w / 2, h * 0.58);
-    x.lineTo(w - 8, 14);
-    x.stroke();
-    x.fillStyle = PAL.coral;
-    heart(x, w / 2, h * 0.58, 16);
-    x.fill();
-    x.fillStyle = PAL.butter;
-    x.fillRect(w - 58, 20, 40, 48);
-    x.fillStyle = 'rgba(62,31,56,0.3)';
-    for (let i = 0; i < 3; i++) x.fillRect(24, 100 + i * 14, 80 - i * 18, 5);
-  });
-
-  function bubbleTex(kind: 0 | 1 | 2) {
-    return canvasTexture(256, 256, (x) => {
-      const cx = 128;
-      const cy = 128;
-      if (kind === 0) {
-        x.fillStyle = PAL.periwinkle;
-        for (let i = -1; i <= 1; i++) {
-          x.beginPath();
-          x.arc(cx + i * 46, cy, 17, 0, Math.PI * 2);
-          x.fill();
-        }
-      } else if (kind === 1) {
-        x.fillStyle = PAL.coral;
-        heart(x, cx, cy + 6, 50);
-        x.fill();
-        x.fillStyle = 'rgba(255,255,255,0.6)';
-        x.beginPath();
-        x.ellipse(cx - 30, cy - 18, 11, 7, -0.6, 0, Math.PI * 2);
-        x.fill();
-      } else {
-        // el sallayan el
-        x.save();
-        x.translate(cx + 4, cy + 10);
-        x.rotate(-0.35);
-        x.fillStyle = PAL.butter;
-        x.strokeStyle = PAL.apricot;
-        x.lineWidth = 5;
-        const fingers = [
-          [-30, -58, 0.0],
-          [-10, -66, 0.0],
-          [10, -62, 0.0],
-          [28, -48, 0.15],
-        ];
-        for (const [fx, fy, fr] of fingers) {
-          x.save();
-          x.translate(fx, 0);
-          x.rotate(fr);
-          roundRect(x, -9, fy, 18, -fy + 4, 9);
-          x.fill();
-          x.stroke();
-          x.restore();
-        }
-        x.save();
-        x.translate(-38, 2);
-        x.rotate(-0.9);
-        roundRect(x, -9, -40, 18, 44, 9);
-        x.fill();
-        x.stroke();
-        x.restore();
-        roundRect(x, -40, -14, 78, 58, 24);
-        x.fill();
-        x.stroke();
-        x.fillStyle = PAL.butter;
-        x.fillRect(-36, -12, 70, 20);
-        x.restore();
-        x.strokeStyle = PAL.sky;
-        x.lineWidth = 7;
-        x.lineCap = 'round';
-        for (const s of [-1, 1]) {
-          x.beginPath();
-          x.arc(cx + 4, cy + 4, 70, s > 0 ? -0.9 : Math.PI - 0.3, s > 0 ? -0.3 : Math.PI + 0.3);
-          x.stroke();
-        }
-      }
-    });
-  }
-
-  // ---------- Minik gezegen + direk ----------
-  const PY = -0.74;
-  const PR = 0.45;
-  const planetG = new THREE.Group();
-  planetG.position.y = PY;
-  inner.add(planetG);
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(PR, 40, 28), mPlanet);
-  planet.scale.set(1, 0.92, 1);
-  planetG.add(planet);
-  const craterGeo = new THREE.TorusGeometry(1, 0.3, 6, 16);
-  const craters = new THREE.InstancedMesh(craterGeo, mCrater, 9);
-  {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const n = new THREE.Vector3();
-    const z = new THREE.Vector3(0, 0, 1);
-    const dirs = [
-      [0.6, -0.2, 0.7, 0.08],
-      [0.2, -0.6, 0.75, 0.06],
-      [-0.5, -0.1, 0.8, 0.07],
-      [0.85, 0.2, 0.2, 0.05],
-      [-0.2, -0.85, 0.3, 0.06],
-      [-0.8, 0.15, -0.4, 0.07],
-      [0.3, -0.3, -0.9, 0.08],
-      [0.7, -0.6, -0.2, 0.05],
-      [-0.5, -0.6, -0.5, 0.06],
-    ];
-    dirs.forEach(([a, b, c, s], i) => {
-      n.set(a, b, c).normalize();
-      q.setFromUnitVectors(z, n);
-      const p = n.clone().multiplyScalar(PR * 0.97);
-      p.y *= 0.92;
-      m.compose(p, q, new THREE.Vector3(s, s, s * 0.8));
-      craters.setMatrixAt(i, m);
-    });
-  }
-  planetG.add(craters);
-  const ringGeo = new THREE.TorusGeometry(0.7, 0.032, 8, 64);
-  ringGeo.scale(1, 1, 0.35);
-  ringGeo.rotateX(Math.PI / 2);
-  const ring = new THREE.Mesh(ringGeo, mRing);
-  ring.rotation.set(0.32, 0, -0.18);
-  planetG.add(ring);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.34, 18), mPost);
-  post.position.y = -0.2;
-  inner.add(post);
-  const postFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.06, 20), mButter);
-  postFoot.position.y = PY + PR * 0.9 + 0.005;
-  inner.add(postFoot);
-
-  // ---------- Posta kutusu ----------
-  const box = new THREE.Group();
-  box.position.y = MY;
-  inner.add(box);
-
-  const bodyGeo = new THREE.ExtrudeGeometry(archShape(W - 0.12, HB, 0.06), {
-    depth: L - 0.12,
-    bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.06,
-    bevelSegments: 4,
-    curveSegments: 32,
-  });
-  bodyGeo.rotateY(Math.PI / 2);
-  bodyGeo.translate(-(L - 0.12) / 2, 0, 0);
-  box.add(new THREE.Mesh(bodyGeo, mBody));
-
-  const trim = new THREE.Mesh(rbox(L + 0.08, 0.08, W + 0.08, 0.035), mCream);
-  trim.position.y = 0.01;
-  box.add(trim);
-
-  // gövdeyi saran iki şerit + perçinler
-  {
-    const ribs: THREE.BufferGeometry[] = [];
-    const rr = W / 2 + 0.005;
-    for (const rx of [-0.56, 0.5]) {
-      const pts: THREE.Vector3[] = [new THREE.Vector3(rx, 0.06, -rr), new THREE.Vector3(rx, HB * 0.5, -rr)];
-      for (let i = 0; i <= 16; i++) {
-        const a = Math.PI - (i / 16) * Math.PI;
-        pts.push(new THREE.Vector3(rx, HB + Math.sin(a) * rr, Math.cos(a) * rr));
-      }
-      pts.push(new THREE.Vector3(rx, HB * 0.5, rr), new THREE.Vector3(rx, 0.06, rr));
-      ribs.push(tube(pts, 0.03, 80, 8));
-    }
-    box.add(new THREE.Mesh(mergeGeometries(ribs), mCream));
-    const riv = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 10, 8), mButter, 18);
-    const m = new THREE.Matrix4();
-    let k = 0;
-    for (const rx of [-0.56, 0.5]) {
-      for (let i = 0; i < 9; i++) {
-        const a = Math.PI * (0.06 + (i / 8) * 0.88);
-        const r2 = rr + 0.028;
-        m.makeTranslation(rx, HB + Math.sin(a) * r2, Math.cos(a) * r2);
-        riv.setMatrixAt(k++, m);
-      }
-    }
-    box.add(riv);
-  }
-
-  // yan etiketler (iki yanda)
-  {
-    const p1 = new THREE.PlaneGeometry(0.98, 0.306);
-    p1.translate(-0.03, 0.29, W / 2 + 0.004);
-    const p2 = new THREE.PlaneGeometry(0.98, 0.306);
-    p2.rotateY(Math.PI);
-    p2.translate(0.03, 0.29, -W / 2 - 0.004);
-    const lab = new THREE.Mesh(
-      mergeGeometries([p1, p2]),
-      new THREE.MeshStandardMaterial({ map: labelTex, transparent: true, alphaTest: 0.4, roughness: 0.75 }),
-    );
-    box.add(lab);
-  }
-
-  // hava postası şeritleri (alt kenarda) + çatıdaki çıkartmalar: tek doku atlası, tek çizim
-  {
-    const AW = 512;
-    const AH = 256;
-    const atlas = canvasTexture(AW, AH, (x) => {
-      x.fillStyle = PAL.white;
-      x.fillRect(0, 0, AW, 24);
-      for (let i = -2; i < 44; i++) {
-        x.fillStyle = i % 2 ? PAL.coral : PAL.periwinkle;
-        x.beginPath();
-        x.moveTo(i * 12, 24);
-        x.lineTo(i * 12 + 6, 24);
-        x.lineTo(i * 12 + 14, 0);
-        x.lineTo(i * 12 + 8, 0);
-        x.closePath();
-        x.fill();
-      }
-      const cell = (k: number, bg: string, draw: (cx: number, cy: number) => void) => {
-        const cx = k * 128 + 64;
-        const cy = 192;
-        x.fillStyle = PAL.white;
-        x.beginPath();
-        x.arc(cx, cy, 62, 0, Math.PI * 2);
-        x.fill();
-        x.fillStyle = bg;
-        x.beginPath();
-        x.arc(cx, cy, 52, 0, Math.PI * 2);
-        x.fill();
-        draw(cx, cy);
-      };
-      cell(0, PAL.butter, (cx, cy) => {
-        x.fillStyle = PAL.white;
-        x.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const r = i % 2 ? 15 : 36;
-          const a = -Math.PI / 2 + (i * Math.PI) / 5;
-          x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        }
-        x.closePath();
-        x.fill();
-      });
-      cell(1, PAL.pink, (cx, cy) => {
-        x.fillStyle = PAL.white;
-        heart(x, cx, cy + 4, 30);
-        x.fill();
-      });
-      cell(2, PAL.mint, (cx, cy) => {
-        x.fillStyle = PAL.white;
-        x.font = `900 72px ${FONT}`;
+  /* ---------- cephe: altın yazılı alınlık, saat, kapı pervazı ---------- */
+  const header = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.07),
+    texMat(
+      canvasTexture(512, 72, (x, w, h) => {
+        x.fillStyle = '#1F1A18';
+        x.fillRect(0, 0, w, h);
+        x.strokeStyle = '#C9A55A';
+        x.lineWidth = 3;
+        x.strokeRect(5, 5, w - 10, h - 10);
+        x.fillStyle = '#E2C27A';
+        x.font = '600 34px Georgia, serif';
         x.textAlign = 'center';
         x.textBaseline = 'middle';
-        x.fillText('@', cx, cy + 4);
-      });
-      cell(3, PAL.lilac, (cx, cy) => {
-        envelopeIcon(x, cx, cy, 62, 42, PAL.ink);
-      });
-    });
-    const remap = (g: THREE.BufferGeometry, u0: number, v0: number, u1: number, v1: number) => {
-      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
-      return g;
-    };
-    const parts: THREE.BufferGeometry[] = [];
-    for (const side of [1, -1]) {
-      const g = remap(new THREE.PlaneGeometry(L - 0.16, 0.05), 0, 1 - 24 / AH, 1, 1);
-      if (side < 0) g.rotateY(Math.PI);
-      g.translate(0, 0.1, side * (W / 2 + 0.004));
-      parts.push(g);
-    }
-    const rr = W / 2 + 0.006;
-    const stick = [
-      [-0.22, 1.05, 0, 0.075],
-      [0.18, 1.5, 1, 0.07],
-      [-0.05, 2.1, 2, 0.065],
-      [0.22, 2.55, 3, 0.07],
-      [-0.3, 0.55, 1, 0.06],
-    ];
-    const q = new THREE.Quaternion();
-    const z = new THREE.Vector3(0, 0, 1);
-    const n = new THREE.Vector3();
-    const mm = new THREE.Matrix4();
-    for (const [sx, a, k, r] of stick) {
-      const g = remap(new THREE.CircleGeometry(r, 20), k * 0.25, 0, k * 0.25 + 0.25, 0.5);
-      n.set(0, Math.sin(a), Math.cos(a));
-      q.setFromUnitVectors(z, n);
-      mm.compose(new THREE.Vector3(sx, HB + n.y * rr, n.z * rr), q, new THREE.Vector3(1, 1, 1));
-      g.applyMatrix4(mm);
-      parts.push(g);
-    }
-    box.add(
-      new THREE.Mesh(
-        mergeGeometries(parts),
-        new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 }),
-      ),
-    );
-  }
-
-  // içerisi (kapak açılınca görünen sıcak, koyu oyuk)
-  const insideGeo = new THREE.ShapeGeometry(archShape(W - 0.16, HB, 0.08), 24);
-  insideGeo.rotateY(Math.PI / 2);
-  {
-    const pos = insideGeo.getAttribute('position');
-    const uv = insideGeo.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getZ(i) / W, pos.getY(i) / (HB + W / 2));
-  }
-  const inside = new THREE.Mesh(insideGeo, mInside);
-  inside.position.x = L / 2 + 0.004;
-  box.add(inside);
-
-  // lamba ("postan var" ışığı) çatının arkasında
-  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.14, 10), mCream);
-  lampStem.position.set(-0.2, HB + W / 2 + 0.05, 0);
-  box.add(lampStem);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 14), mLamp);
-  lamp.position.set(-0.2, HB + W / 2 + 0.15, 0);
-  box.add(lamp);
-  const lampCap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), mCoral);
-  lampCap.position.copy(lamp.position);
-  lampCap.position.y += 0.012;
-  box.add(lampCap);
-
-  // bayrak (+z yanında, arkaya yakın)
-  const flagPivot = new THREE.Group();
-  flagPivot.position.set(-0.66, 0.3, W / 2 + 0.04);
-  box.add(flagPivot);
-  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 16), mButter);
-  bolt.rotation.x = Math.PI / 2;
-  flagPivot.add(bolt);
-  const arm = new THREE.Mesh(rbox(0.05, 0.56, 0.035, 0.017), mCoral);
-  arm.position.set(0, 0.24, 0.035);
-  flagPivot.add(arm);
-  const flagPlate = new THREE.Mesh(rbox(0.26, 0.17, 0.035, 0.03), mCoral);
-  flagPlate.position.set(-0.11, 0.44, 0.035);
-  flagPivot.add(flagPlate);
-
-  // kapak (+x ucunda, alt kenarından menteşeli)
-  const door = new THREE.Group();
-  door.position.set(L / 2 - 0.01, 0, 0);
-  box.add(door);
-  const doorGeo = new THREE.ExtrudeGeometry(archShape(W - 0.04, HB, 0.03), {
-    depth: 0.07,
-    bevelEnabled: true,
-    bevelThickness: 0.03,
-    bevelSize: 0.03,
-    bevelSegments: 3,
-    curveSegments: 32,
-  });
-  doorGeo.rotateY(Math.PI / 2);
-  doorGeo.translate(0.01, 0, 0);
-  door.add(new THREE.Mesh(doorGeo, mDoor));
-  // kapağın ön ve iç yüzünde gövdeyle aynı mavi çerçeve şeridi, içte perçinler ve bir çapraz kuşak
-  {
-    const rr = W / 2 - 0.035;
-    const rim = (x: number) => {
-      const pts: THREE.Vector3[] = [new THREE.Vector3(x, 0.07, -rr), new THREE.Vector3(x, HB * 0.6, -rr)];
-      for (let i = 0; i <= 16; i++) {
-        const a = Math.PI - (i / 16) * Math.PI;
-        pts.push(new THREE.Vector3(x, HB + Math.sin(a) * rr, Math.cos(a) * rr));
-      }
-      pts.push(new THREE.Vector3(x, HB * 0.6, rr), new THREE.Vector3(x, 0.07, rr));
-      return tube(pts, 0.024, 72, 8);
-    };
-    const brace = tube([new THREE.Vector3(-0.05, 0.5, -rr), new THREE.Vector3(-0.05, 0.5, rr)], 0.022, 4, 8);
-    door.add(new THREE.Mesh(mergeGeometries([rim(0.115), rim(-0.045), brace]), mBody));
-    const dr = new THREE.InstancedMesh(new THREE.SphereGeometry(0.02, 8, 6), mButter, 12);
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < 12; i++) {
-      const a = Math.PI * (0.04 + (i / 11) * 0.92);
-      const r2 = rr - 0.06;
-      m.makeTranslation(-0.05, HB + Math.sin(a) * r2 - (a < 0.3 || a > 2.85 ? 0.15 : 0), Math.cos(a) * r2);
-      dr.setMatrixAt(i, m);
-    }
-    door.add(dr);
-  }
-  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, W * 0.8, 12), mButter);
-  hinge.rotation.x = Math.PI / 2;
-  hinge.position.set(0.06, 0.02, 0);
-  door.add(hinge);
-  const slotFrame = new THREE.Mesh(rbox(0.04, 0.13, 0.48, 0.03), mButter);
-  slotFrame.position.set(0.11, SLOT_Y, 0);
-  door.add(slotFrame);
-  const slot = new THREE.Mesh(rbox(0.03, 0.06, 0.39, 0.02), mSlot);
-  slot.position.set(0.122, SLOT_Y, 0);
-  door.add(slot);
-  const flap = new THREE.Group();
-  flap.position.set(0.15, SLOT_Y + 0.05, 0);
-  door.add(flap);
-  const flapPlate = new THREE.Mesh(rbox(0.022, 0.1, 0.42, 0.01), mButter);
-  flapPlate.position.y = -0.05;
-  flap.add(flapPlate);
-  const flapNub = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), mCoral);
-  flapNub.position.set(0.014, -0.085, 0);
-  flap.add(flapNub);
-  const emblemBase = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.03, 36), mButter);
-  emblemBase.rotation.z = Math.PI / 2;
-  emblemBase.position.set(0.11, 0.33, 0);
-  door.add(emblemBase);
-  const emblemGeo = new THREE.CircleGeometry(0.155, 36);
-  emblemGeo.rotateY(Math.PI / 2);
-  const emblem = new THREE.Mesh(emblemGeo, new THREE.MeshStandardMaterial({ map: emblemTex, roughness: 0.8 }));
-  emblem.position.set(0.127, 0.33, 0);
-  door.add(emblem);
-  const latch = new THREE.Mesh(rbox(0.06, 0.08, 0.12, 0.025), mCoral);
-  latch.position.set(0.11, 0.93, 0);
-  door.add(latch);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), mButter);
-  knob.position.set(0.15, 0.91, 0);
-  door.add(knob);
-
-  // ---------- Kağıt uçaklar ----------
-  const planeGeo = planeGeometry();
-  const ORB = 5;
-  const BURST_P = 4;
-  const planes = new THREE.InstancedMesh(planeGeo, mPaper, ORB + BURST_P);
-  planes.frustumCulled = false;
-  const planeCols = [PAL.coral, PAL.butter, PAL.mint, PAL.pink, PAL.lilac, PAL.apricot, PAL.white, PAL.leaf, PAL.sky];
-  planeCols.forEach((c, i) => planes.setColorAt(i, new THREE.Color(c)));
-  inner.add(planes);
-  const ARC = 0.95;
-  const GAP = 0.12;
-  const trailGeo = new THREE.TorusGeometry(1, 0.008, 4, 28, ARC);
-  trailGeo.rotateX(Math.PI / 2);
-  const trails = new THREE.InstancedMesh(trailGeo, mTrail, ORB);
-  trails.frustumCulled = false;
-  inner.add(trails);
-  const orbits = [
-    { r: 1.52, tilt: new THREE.Euler(0.28, 0.0, 0.12), w: 0.55, th: 0.3 },
-    { r: 1.62, tilt: new THREE.Euler(-0.22, 1.1, 0.3), w: 0.42, th: 2.2 },
-    { r: 1.48, tilt: new THREE.Euler(0.4, 2.2, -0.15), w: 0.6, th: 4.1 },
-    { r: 1.68, tilt: new THREE.Euler(-0.1, 3.0, -0.35), w: 0.38, th: 1.2 },
-    { r: 1.56, tilt: new THREE.Euler(0.15, 4.4, 0.42), w: 0.5, th: 5.3 },
-  ].map((o) => ({ ...o, q: new THREE.Quaternion().setFromEuler(o.tilt), vis: 1, hidden: false, back: 0 }));
-
-  const diver = new THREE.Mesh(planeGeo, mDiver);
-  diver.visible = false;
-  diver.matrixAutoUpdate = false;
-  inner.add(diver);
-
-  // ---------- Mektuplar (dürtme) ----------
-  const ENV = 7;
-  const envGeo = new THREE.BoxGeometry(0.26, 0.17, 0.014);
-  const envs = new THREE.InstancedMesh(envGeo, new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.85 }), ENV);
-  envs.frustumCulled = false;
-  inner.add(envs);
-  // kutunun içinde dik duran mektup yığını (kapak kapalıyken kapağın içinde gizli kalır)
-  {
-    const stackGeo = new THREE.BoxGeometry(0.014, 0.17, 0.26);
-    const stack = new THREE.InstancedMesh(stackGeo, envs.material, 5);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    for (let i = 0; i < 5; i++) {
-      const sc = 1.25 + (i % 2) * 0.15;
-      e.set((i - 2) * 0.09, 0, 0);
-      q.setFromEuler(e);
-      m.compose(
-        new THREE.Vector3(L / 2 + 0.012 + i * 0.016, 0.07 + 0.085 * sc + (i % 3) * 0.02, (i - 2) * 0.05),
-        q,
-        new THREE.Vector3(1, sc, sc),
-      );
-      stack.setMatrixAt(i, m);
-    }
-    box.add(stack);
-  }
-  const burst = Array.from({ length: ENV + BURST_P }, (_, i) => {
-    const az = -1.05 + ((i * 0.618) % 1) * 2.1;
-    const el = -0.15 + ((i * 0.37 + 0.2) % 1) * 1.0;
-    return {
-      d: new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)),
-      reach: 0.6 + ((i * 0.53) % 1) * 0.25,
-      swirl: (i % 2 ? 1 : -1) * (0.25 + ((i * 0.29) % 1) * 0.2),
-      start: 0.3 + i * 0.045,
-      spin: 3 + (i % 3) * 2,
-    };
-  });
-
-  // ---------- Sohbet baloncukları ----------
-  const pillGeo = (() => {
-    const w = 1.0;
-    const h = 0.66;
-    const r = 0.3;
-    const p = new THREE.Shape();
-    p.moveTo(-w / 2 + r, -h / 2);
-    p.lineTo(w / 2 - r, -h / 2);
-    p.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0, false);
-    p.lineTo(w / 2, h / 2 - r);
-    p.absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2, false);
-    p.lineTo(-w / 2 + r, h / 2);
-    p.absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI, false);
-    p.lineTo(-w / 2, -h / 2 + r);
-    p.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5, false);
-    const tail = new THREE.Shape();
-    tail.moveTo(-0.3, -0.2);
-    tail.lineTo(-0.44, -0.56);
-    tail.lineTo(-0.04, -0.3);
-    tail.lineTo(-0.3, -0.2);
-    const g = new THREE.ExtrudeGeometry([p, tail], {
-      depth: 0.1,
-      bevelEnabled: true,
-      bevelThickness: 0.05,
-      bevelSize: 0.05,
-      bevelSegments: 3,
-      curveSegments: 10,
-    });
-    g.translate(0, 0, -0.05);
-    return g;
-  })();
-  const iconGeo = new THREE.PlaneGeometry(0.62, 0.62);
-  const mPill = clay(PAL.white, { emissive: 0.2 });
-  const bubbles = ([0, 1, 2] as const).map((k) => {
-    const sp = new THREE.Group();
-    sp.add(new THREE.Mesh(pillGeo, mPill));
-    const im = new THREE.MeshBasicMaterial({ map: bubbleTex(k), transparent: true, depthWrite: false });
-    const icon = new THREE.Mesh(iconGeo, im);
-    icon.position.z = 0.106;
-    sp.add(icon);
-    sp.visible = false;
-    group.add(sp);
-    return { sp, im, u: -1, x0: 0, dir: 1 };
-  });
-  const QW = new THREE.Quaternion();
-
-  // ---------- Geçici nesneler ----------
-  const M = new THREE.Matrix4();
-  const Q = new THREE.Quaternion();
-  const Q2 = new THREE.Quaternion();
-  const S = new THREE.Vector3();
-  const P = new THREE.Vector3();
-  const F = new THREE.Vector3();
-  const U = new THREE.Vector3();
-  const A = new THREE.Vector3();
-  const B = new THREE.Vector3();
-  const C = new THREE.Vector3();
-  const D = new THREE.Vector3();
-  const N = new THREE.Vector3();
-  const O = new THREE.Vector3();
-  const SIDE = new THREE.Vector3();
-  const UP = new THREE.Vector3(0, 1, 0);
-  const YAX = new THREE.Vector3(0, 1, 0);
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-  const E = new THREE.Euler();
-  const vx = new THREE.Vector3();
-  const vy = new THREE.Vector3();
-  const vz = new THREE.Vector3();
-  const vt = new THREE.Vector3();
-
-  function orient(
-    m: THREE.Matrix4,
-    pos: THREE.Vector3,
-    fwd: THREE.Vector3,
-    up: THREE.Vector3,
-    roll: number,
-    sx: number,
-    sy: number,
-    sz: number,
-  ) {
-    vz.copy(fwd).normalize();
-    vx.crossVectors(up, vz);
-    if (vx.lengthSq() < 1e-8) vx.set(1, 0, 0);
-    vx.normalize();
-    vy.crossVectors(vz, vx);
-    if (roll !== 0) {
-      const c = Math.cos(roll);
-      const s = Math.sin(roll);
-      vt.copy(vx).multiplyScalar(c).addScaledVector(vy, s);
-      vy.multiplyScalar(c).addScaledVector(vx, -s);
-      vx.copy(vt);
-    }
-    m.makeBasis(vx.multiplyScalar(sx), vy.multiplyScalar(sy), vz.multiplyScalar(sz));
-    m.setPosition(pos);
-  }
-
-  function orbitPos(i: number, th: number, out: THREE.Vector3, fwd: THREE.Vector3, bob: number) {
-    const o = orbits[i];
-    out.set(Math.cos(th) * o.r, bob, Math.sin(th) * o.r).applyQuaternion(o.q);
-    fwd.set(-Math.sin(th), 0, Math.cos(th)).applyQuaternion(o.q);
-  }
-
-  // kapıdaki yarığın iç gruptaki konumu ve dışa bakan normali
-  function slotPose(out: THREE.Vector3, n: THREE.Vector3, sy: number) {
-    const a = door.rotation.z;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const bx = L / 2 - 0.01;
-    out.set(bx + SLOT_X * ca - SLOT_Y * sa, MY + (SLOT_X * sa + SLOT_Y * ca) * sy, 0);
-    n.set(ca, sa, 0);
-  }
-
-  function burstAt(b: (typeof burst)[number], uu: number, out: THREE.Vector3) {
-    const s1 = Math.sin(Math.PI * uu);
-    return out
-      .copy(O)
-      .addScaledVector(b.d, b.reach * s1)
-      .addScaledVector(UP, 0.3 * s1 * s1)
-      .addScaledVector(SIDE, b.swirl * Math.sin(2 * Math.PI * uu));
-  }
-
-  function bezier(t: number, out: THREE.Vector3) {
-    const it = 1 - t;
-    out
-      .copy(A)
-      .multiplyScalar(it * it * it)
-      .addScaledVector(B, 3 * it * it * t)
-      .addScaledVector(C, 3 * it * t * t)
-      .addScaledVector(D, t * t * t);
-    return out;
-  }
-
-  // ---------- Durum ----------
-  const pokeAnim = new OneShot(3.0);
-  let clock = 0;
-  let diveT = -1;
-  let diveK = 0;
-  let nextDive = 1.6;
-  let flag = 0;
-  let flagHold = 0;
-  let flapA = 0;
-  let flapV = 0;
-  let flapTarget = 0;
-  let gulp = -1;
-  let blink = 0;
-  let nextBubble = 1.2;
-  let bubbleIdx = 0;
-  let ajar = 0;
-
-  function spawnBubble(kind: number) {
-    const b = bubbles[kind % 3];
-    b.u = 0;
-    b.dir = kind % 2 ? -1 : 1;
-    b.x0 = -0.15 + (kind % 3) * 0.18;
-  }
-
-  function startDive() {
-    // yarığa en yakın yörünge uçağını seç
-    slotPose(O, N, 1);
-    O.addScaledVector(N, 0.6);
-    let best = -1;
-    let bd = 1e9;
-    for (let i = 0; i < ORB; i++) {
-      if (orbits[i].hidden) continue;
-      orbitPos(i, orbits[i].th, P, F, 0);
-      const d = P.distanceToSquared(O) - F.dot(N) * 0.4;
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
-    }
-    if (best < 0) return;
-    diveK = best;
-    const o = orbits[best];
-    o.hidden = true;
-    o.vis = 0;
-    orbitPos(best, o.th, A, F, Math.sin(clock * 1.3 + best) * 0.05);
-    B.copy(A).addScaledVector(F, 0.55);
-    U.copy(A).normalize();
-    B.addScaledVector(U, 0.25);
-    mDiver.color.set(planeCols[best]);
-    diveT = 0;
-    diver.visible = true;
-  }
-
-  function onMail() {
-    flapTarget = 0;
-    flapV -= 6;
-    gulp = 0;
-    flagHold = 2.8;
-    blink = 1.4;
-    spawnBubble(1);
-  }
-
-  function update(s: CharacterState) {
-    const dt = s.dt;
-    const red = s.reduce;
-    const hov = s.hover;
-    const sp = red ? 0.25 : 1 + hov * 1.1;
-    clock += dt;
-    const t = clock;
-    const pp = pokeAnim.tick(dt);
-    const T = pp >= 0 ? pp * pokeAnim.dur : -1;
-
-    // gövde: süzülme, hafif sallanma
-    const bobA = red ? 0.015 : 0.05;
-    inner.position.y = 0.13 + Math.sin(t * 1.1) * bobA;
-    inner.rotation.z = Math.sin(t * 0.7) * (red ? 0.01 : 0.035);
-    inner.rotation.x = Math.sin(t * 0.53 + 1) * (red ? 0.01 : 0.03);
-    inner.rotation.y = -0.72 + Math.sin(t * 0.31) * (red ? 0.02 : 0.08);
-    planetG.rotation.y += dt * 0.25 * sp;
-
-    // yutkunma / dürtme esnemeleri
-    let sqY = 1;
-    let sqX = 1;
-    if (gulp >= 0) {
-      gulp += dt / 0.55;
-      const g = gulp >= 1 ? 0 : Math.sin(gulp * Math.PI * 2) * (1 - gulp);
-      sqY = 1 - g * 0.07;
-      sqX = 1 + g * 0.05;
-      if (gulp >= 1) gulp = -1;
-    }
-    if (T >= 0) {
-      if (T < 0.25) {
-        const k = Math.sin((T / 0.25) * Math.PI);
-        sqY -= k * 0.09;
-        sqX += k * 0.06;
-      } else if (T < 0.8) {
-        const k = Math.sin(((T - 0.25) / 0.55) * Math.PI) * Math.exp(-(T - 0.25) * 3);
-        sqY += k * 0.1;
-        sqX -= k * 0.05;
-      }
-      inner.rotation.z += T < 0.3 ? Math.sin(T * 60) * 0.03 * (1 - T / 0.3) : 0;
-    }
-    box.scale.set(sqX, sqY, sqX);
-
-    // kapak
-    ajar = damp(ajar, red ? 0 : hov * 0.24, 6, dt);
-    let open = 0;
-    if (T >= 0) {
-      if (T < 0.15) open = 0;
-      else if (T < 0.6) open = ease.outBack((T - 0.15) / 0.45);
-      else if (T < 2.3) open = 1;
-      else if (T < 2.72) open = 1 - ease.inOut((T - 2.3) / 0.42);
-      else open = -Math.sin((T - 2.72) * 28) * 0.05 * Math.exp(-(T - 2.72) * 9);
-    }
-    door.rotation.z = -(open * 1.62 + ajar);
-    mInside.color.setScalar(
-      0.8 + s.night * 0.3 + Math.min(1, Math.max(0, open)) * 0.25 + ajar + Math.sin(t * 1.7) * 0.05,
-    );
-
-    // yörünge uçakları
-    for (let i = 0; i < ORB; i++) {
-      const o = orbits[i];
-      o.th += o.w * dt * sp;
-      if (!o.hidden) o.vis = damp(o.vis, 1, 5, dt);
-      const bob = Math.sin(t * 1.3 + i) * 0.05;
-      orbitPos(i, o.th, P, F, bob);
-      U.set(0, 1, 0).applyQuaternion(o.q);
-      const v = o.hidden ? 0 : ease.out(o.vis);
-      if (v < 0.01) {
-        planes.setMatrixAt(i, ZERO);
-        trails.setMatrixAt(i, ZERO);
-        continue;
-      }
-      orient(M, P, F, U, -0.35 + Math.sin(t * 2 + i * 1.7) * 0.15, v * 1.3, v * 1.3, v * 1.3);
-      planes.setMatrixAt(i, M);
-      Q2.setFromAxisAngle(YAX, ARC + GAP - o.th);
-      Q.copy(o.q).multiply(Q2);
-      A.set(0, bob, 0).applyQuaternion(o.q);
-      S.setScalar(o.r * v);
-      M.compose(A, Q, S);
-      trails.setMatrixAt(i, M);
-    }
-
-    // dalış: bir uçak yarıktan içeri girer
-    if (diveT < 0 && T < 0 && !red) {
-      nextDive -= dt * (1 + hov * 0.8);
-      if (nextDive <= 0) {
-        startDive();
-        nextDive = 5.2;
-      }
-    }
-    if (diveT >= 0) {
-      if (T >= 0) diveT = Math.max(diveT, 0.9);
-      diveT += dt / 2.1;
-      slotPose(O, N, box.scale.y);
-      C.copy(O).addScaledVector(N, 0.62);
-      D.copy(O).addScaledVector(N, -0.3);
-      const u = Math.min(1, diveT);
-      const e = u < 0.75 ? ease.inOut(u / 0.75) * 0.82 : 0.82 + ((u - 0.75) / 0.25) * 0.18;
-      bezier(e, P);
-      bezier(Math.min(1, e + 0.01), F);
-      F.sub(P);
-      if (F.lengthSq() < 1e-8) F.copy(N).negate();
-      const fold = smooth(0.6, 0.85, u);
-      orient(M, P, F, UP, (1 - fold) * Math.sin(u * 9) * 0.4, 1.3 - fold * 0.55, 1.3 - fold * 0.75, 1.3 - fold * 0.3);
-      diver.matrix.copy(M);
-      flapTarget = u > 0.7 && u < 0.97 ? 1.25 : 0;
-      if (diveT >= 1) {
-        diveT = -1;
-        diver.visible = false;
-        orbits[diveK].back = 1.4;
-        onMail();
-      }
-    }
-    for (let i = 0; i < ORB; i++) {
-      const o = orbits[i];
-      if (o.hidden && diveT < 0 && o.back > 0) {
-        o.back -= dt;
-        if (o.back <= 0) {
-          o.hidden = false;
-          o.vis = 0;
+        x.fillText('POSTA  ·  POST', w / 2, h / 2 + 2);
+      }),
+      0.5,
+    ),
+  );
+  header.position.set(0, TOP + 0.075, PZ + 0.036);
+  root.add(header);
+  bake.put(mBrass, rbox(0.52, 0.085, 0.012, 0.004), 0, TOP + 0.075, PZ + 0.028);
+  // pervaz
+  for (const [w, h, x0, y0] of [
+    [HW * 2 + 0.06, 0.025, 0, TOP + 0.012],
+    [0.025, TOP - F, -HW - 0.012, (TOP + F) / 2],
+    [0.025, TOP - F, HW + 0.012, (TOP + F) / 2],
+  ])
+    bake.put(mRedDk, rbox(w, h, 0.03, 0.006), x0, y0, PZ + 0.024);
+  // basamak
+  bake.put(clay('#9A9088'), rbox(HW * 2 + 0.1, 0.03, 0.08, 0.008), 0, F - 0.03, PZ + 0.03);
+  // saat
+  const CLK = new THREE.Vector3(0, TOP + 0.21, PZ + 0.03);
+  bake.put(mBrass, new THREE.CylinderGeometry(0.075, 0.075, 0.02, 32), CLK.x, CLK.y, CLK.z, Math.PI / 2);
+  const face = new THREE.Mesh(
+    new THREE.CircleGeometry(0.064, 32),
+    texMat(
+      canvasTexture(128, 128, (x, w, h) => {
+        x.fillStyle = '#F5EEDC';
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#2A2420';
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          x.save();
+          x.translate(64 + Math.sin(a) * 52, 64 - Math.cos(a) * 52);
+          x.rotate(a);
+          x.fillRect(-1.5, -5, 3, i % 3 ? 7 : 11);
+          x.restore();
         }
-      }
+      }),
+      0.6,
+    ),
+  );
+  face.position.set(CLK.x, CLK.y, CLK.z + 0.0105);
+  root.add(face);
+  const hands = [0.045, 0.03].map((len, i) => {
+    const piv = new THREE.Group();
+    piv.position.set(CLK.x, CLK.y, CLK.z + 0.013 + i * 0.002);
+    const hm = new THREE.Mesh(rbox(0.005 - i * 0.001, len, 0.002, 0.001), mIron);
+    hm.position.y = len / 2 - 0.006;
+    piv.add(hm);
+    root.add(piv);
+    return piv;
+  });
+  // cephe lambaları
+  const facadeLamps = [-1, 1].map((sx) => {
+    const lx = sx * (HW + 0.11);
+    bake.put(mIron, rbox(0.012, 0.012, 0.06, 0.003), lx, TOP - 0.02, PZ + 0.05);
+    bake.put(mNavy, new THREE.ConeGeometry(0.04, 0.035, 18, 1, true), lx, TOP - 0.03, PZ + 0.08);
+    const h = halo('#FFE2A0', 0.3, 0.3);
+    h.position.set(lx, TOP - 0.06, PZ + 0.1);
+    root.add(h);
+    return h;
+  });
+
+  /* ---------- içeride: gişe, terazi, paketler, telsiz, çanta ---------- */
+  const CY = F + 0.15;
+  const CZ = ZC + 0.08;
+  bake.put(mWood, rbox(HW * 2 - 0.02, 0.15, 0.08, 0.008), 0, F + 0.075, CZ);
+  bake.put(mWoodDk, rbox(HW * 2, 0.016, 0.1, 0.004), 0, CY + 0.008, CZ);
+  for (let i = 0; i < 4; i++)
+    bake.put(mWoodDk, rbox(0.17, 0.09, 0.006, 0.008), -0.31 + i * 0.205, F + 0.07, CZ + 0.041);
+  // gişe camı ve parmaklık (orta)
+  bake.put(mBrass, rbox(0.2, 0.012, 0.012, 0.003), -0.1, CY + 0.17, CZ - 0.01);
+  for (let i = 0; i < 9; i++)
+    bake.put(mBrass, new THREE.CylinderGeometry(0.0025, 0.0025, 0.15, 5), -0.19 + i * 0.0225, CY + 0.09, CZ - 0.01);
+  bake.put(mBrass, rbox(0.2, 0.012, 0.012, 0.003), -0.1, CY + 0.015, CZ - 0.01);
+  // terazi + koli
+  bake.put(mSteel, rbox(0.06, 0.012, 0.05, 0.004), 0.12, CY + 0.022, CZ);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.03, 0.03, 0.004, 20), 0.12, CY + 0.05, CZ);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.004, 0.004, 0.025, 6), 0.12, CY + 0.037, CZ);
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.014, 16), mCream);
+  dial.position.set(0.12, CY + 0.022, CZ + 0.026);
+  root.add(dial);
+  bake.put(mKraft, rbox(0.05, 0.04, 0.04, 0.004), 0.12, CY + 0.072, CZ);
+  bake.put(mString, rbox(0.052, 0.042, 0.004, 0.001), 0.12, CY + 0.072, CZ);
+  bake.put(mString, rbox(0.004, 0.042, 0.042, 0.001), 0.12, CY + 0.072, CZ);
+  // zarf yığını, mühür, damga ıstampası
+  for (let i = 0; i < 4; i++)
+    bake.put(
+      i % 2 ? mCream : clay('#E4D6B8'),
+      rbox(0.06, 0.004, 0.04, 0.001),
+      0.27,
+      CY + 0.018 + i * 0.004,
+      CZ + 0.01,
+      0,
+      i * 0.25,
+    );
+  bake.put(mWoodDk, new THREE.CylinderGeometry(0.008, 0.01, 0.03, 10), 0.34, CY + 0.03, CZ - 0.01);
+  bake.put(mIron, new THREE.CylinderGeometry(0.013, 0.013, 0.008, 12), 0.34, CY + 0.012, CZ - 0.01);
+  // arka: sicimli koli yığını
+  [
+    [-0.36, 0.08, 0.08, 0.06],
+    [-0.36, 0.06, 0.06, 0.05],
+    [-0.3, 0.07, 0.07, 0.06],
+  ].reduce((y, [px, w, hh, d], i) => {
+    const yy = i === 2 ? F + hh / 2 : y + hh / 2;
+    bake.put(mKraft, rbox(w, hh, d, 0.005), px, yy, ZB + 0.06 + i * 0.01, 0, i * 0.2);
+    bake.put(mString, rbox(w + 0.002, 0.004, d + 0.002, 0.001), px, yy, ZB + 0.06 + i * 0.01, 0, i * 0.2);
+    return i === 2 ? y : yy + hh / 2;
+  }, F);
+  // telsiz (arka sağ, rafta)
+  bake.put(mWood, rbox(0.14, 0.012, 0.07, 0.003), 0.3, F + 0.27, ZB + 0.04);
+  bake.put(mWoodDk, rbox(0.12, 0.07, 0.06, 0.01), 0.3, F + 0.31, ZB + 0.04);
+  const radioDial = liveDial();
+  radioDial.mesh.position.set(0.28, F + 0.315, ZB + 0.071);
+  root.add(radioDial.mesh);
+  bake.put(mBrass, new THREE.CylinderGeometry(0.008, 0.008, 0.01, 12), 0.34, F + 0.3, ZB + 0.074, Math.PI / 2);
+  bake.put(mBrass, new THREE.CylinderGeometry(0.008, 0.008, 0.01, 12), 0.34, F + 0.325, ZB + 0.074, Math.PI / 2);
+  // yerde posta çantası
+  bake.put(mCanvas, new THREE.SphereGeometry(0.06, 14, 10), 0.36, F + 0.05, ZC + 0.18, 0, 0, 0, [1, 0.85, 0.7]);
+  bake.put(mWoodDk, rbox(0.11, 0.012, 0.004, 0.002), 0.36, F + 0.07, ZC + 0.22);
+  // sarkıt lamba
+  bake.put(mIron, new THREE.CylinderGeometry(0.002, 0.002, 0.08, 4), 0.0, TOP - 0.04, ZC);
+  bake.put(mGreen, new THREE.ConeGeometry(0.055, 0.04, 20, 1, true), 0.0, TOP - 0.09, ZC);
+  const lampH = halo('#FFE2A0', 0.32, 0.35);
+  lampH.position.set(0, TOP - 0.11, ZC + 0.02);
+  root.add(lampH);
+  const lampC = lightCone('#FFE2A0', 0.04, 0.22, TOP - 0.11 - CY);
+  lampC.cone.position.set(0, (TOP - 0.11 + CY) / 2, ZC);
+  root.add(lampC.cone);
+
+  /* ---------- posta kutusu (sağ yanda, direğinde) ---------- */
+  const MBF = frame(V(1, -0.15, 0.25), 0.94);
+  bake.frame.copy(MBF);
+  bake.put(mIron, new THREE.CylinderGeometry(0.018, 0.022, 0.24, 10), 0, 0, 0.14, Math.PI / 2);
+  bake.put(mIron, rbox(0.08, 0.08, 0.02, 0.006), 0, 0, 0.01);
+  bake.frame.identity();
+  const mailbox = new THREE.Group();
+  place(mailbox, MBF.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.32)));
+  mailbox.scale.setScalar(1.5);
+  root.add(mailbox);
+  // kutu: kanonik eksenler: uzun eksen +Z (kapak öne bakar), çatı +Y; sonra kola göre döndürülür
+  const boxBody = new THREE.Group();
+  boxBody.rotation.y = -Math.PI / 2;
+  mailbox.add(boxBody);
+  const lower = new THREE.Mesh(rbox(0.12, 0.06, 0.22, 0.008), mNavy);
+  boxBody.add(lower);
+  const roof = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 0.22, 24, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2),
+    mNavy,
+  );
+  roof.position.y = 0.03;
+  boxBody.add(roof);
+  const doorShape = new THREE.Shape();
+  doorShape.moveTo(-0.06, 0);
+  doorShape.lineTo(0.06, 0);
+  doorShape.lineTo(0.06, 0.06);
+  doorShape.absarc(0, 0.06, 0.06, 0, Math.PI, false);
+  doorShape.lineTo(-0.06, 0);
+  const door = new THREE.Group();
+  door.position.set(0, -0.03, 0.111);
+  boxBody.add(door);
+  const doorM = new THREE.Mesh(new THREE.ShapeGeometry(doorShape, 16), clay('#2E4580', { side: THREE.DoubleSide }));
+  door.add(doorM);
+  const handle = new THREE.Mesh(rbox(0.03, 0.008, 0.01, 0.003), mBrass);
+  handle.position.set(0, 0.1, 0.005);
+  door.add(handle);
+  const flagPiv = new THREE.Group();
+  flagPiv.position.set(0.064, 0.0, -0.04);
+  boxBody.add(flagPiv);
+  const flagStem = new THREE.Mesh(rbox(0.006, 0.006, 0.1, 0.002), mRed);
+  flagStem.position.z = -0.05;
+  const flagPlate = new THREE.Mesh(rbox(0.006, 0.035, 0.04, 0.002), mRed);
+  flagPlate.position.set(0, 0.012, -0.09);
+  flagPiv.add(flagStem, flagPlate);
+  const mbLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.1, 0.035),
+    texMat(
+      canvasTexture(128, 44, (x, w, h) => {
+        x.fillStyle = NAVY;
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#E2C27A';
+        x.font = '600 22px Georgia, serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText('MAIL', w / 2, h / 2 + 1);
+      }),
+      0.5,
+    ),
+  );
+  mbLabel.rotation.y = Math.PI / 2;
+  mbLabel.position.set(0.0605, 0.0, 0.02);
+  boxBody.add(mbLabel);
+
+  /* ---------- tepe: anten ve sinyal halkaları ---------- */
+  const ANTF = frame(V(-0.2, 1, -0.1), 0.94);
+  bake.frame.copy(ANTF);
+  bake.put(mIron, new THREE.CylinderGeometry(0.07, 0.09, 0.04, 20), 0, 0, 0.02, Math.PI / 2);
+  // kafes direk
+  const H = 0.42;
+  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+    const p0 = new THREE.Vector3(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.04);
+    const p1 = new THREE.Vector3(Math.cos(a) * 0.01, Math.sin(a) * 0.01, H);
+    bake.put(mSteel, tube([p0, p1], 0.0035, 2, 4));
+  }
+  for (let k = 0; k < 6; k++) {
+    const z = 0.06 + k * 0.06;
+    const r = 0.05 - (z / H) * 0.04;
+    bake.put(mSteel, new THREE.TorusGeometry(r, 0.0025, 4, 3), 0, 0, z);
+  }
+  bake.put(mSteel, rbox(0.12, 0.004, 0.004, 0.001), 0, 0, H - 0.08);
+  bake.put(mSteel, rbox(0.08, 0.004, 0.004, 0.001), 0, 0, H - 0.04);
+  bake.frame.identity();
+  const tip = new THREE.Vector3().setFromMatrixPosition(
+    ANTF.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, H + 0.01)),
+  );
+  const beaconMat = new THREE.MeshBasicMaterial({ color: SIGNAL });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), beaconMat);
+  beacon.position.copy(tip);
+  root.add(beacon);
+  const beaconH = halo(SIGNAL, 0.16, 0.5);
+  beaconH.position.copy(tip);
+  root.add(beaconH);
+  const waves = [0, 1, 2].map(() => {
+    const m = glow('#FFB0A0', 0.5);
+    m.side = THREE.DoubleSide;
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 4, 48), m);
+    place(r, ANTF.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, H + 0.01)));
+    root.add(r);
+    return { r, m };
+  });
+
+  /* ---------- pnömatik boru ---------- */
+  {
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 12; k++) {
+      const u = k / 12;
+      const a = -0.6 - u * 2.4;
+      const yy = -0.2 + Math.sin(u * Math.PI) * -0.35;
+      pts.push(new THREE.Vector3(Math.cos(a), yy, Math.sin(a)).normalize().multiplyScalar(1.0));
     }
-
-    // kapak kanadı: yaylı
-    flapV += (-(flapA - flapTarget) * 120 - flapV * 9) * dt;
-    flapA += flapV * dt;
-    if (flapA < -0.05) {
-      flapA = -0.05;
-      flapV *= -0.4;
-    }
-    flap.rotation.z = flapA + (T >= 0 && open > 0.5 ? Math.sin(t * 20) * 0.15 : 0);
-    mSlot.emissiveIntensity = s.night * 0.8 + flapA * 0.5;
-
-    // bayrak
-    if (T > 0.3 && T < 2.8) flagHold = Math.max(flagHold, 0.1);
-    flagHold -= dt;
-    const flagT = flagHold > 0 ? 1 : 0;
-    flag = damp(flag, flagT, flagT ? 9 : 3, dt);
-    const flagWig = Math.sin(t * 3.1) * 0.04 + hov * Math.sin(t * 11) * 0.08;
-    flagPivot.rotation.z = (1 - ease.outBack(Math.min(1, flag))) * 1.5 + flagWig;
-
-    // lamba
-    blink = Math.max(0, blink - dt);
-    const bl = blink > 0 || T >= 0 ? (Math.sin(t * 22) > 0 ? 1 : 0.2) : 0;
-    mLamp.emissiveIntensity = 0.35 + s.night * 0.9 + Math.sin(t * 2.4) * 0.1 + bl * 1.4 + hov * 0.4;
-
-    // dürtme: mektuplar ve uçaklar fışkırır, tur atıp geri döner
-    O.set(L / 2 + 0.06, MY + 0.45, 0);
-    for (let i = 0; i < ENV + BURST_P; i++) {
-      const b = burst[i];
-      const isEnv = i < ENV;
-      const u = T >= 0 ? (T - b.start) / 1.6 : -1;
-      if (u <= 0 || u >= 1) {
-        if (isEnv) envs.setMatrixAt(i, ZERO);
-        else planes.setMatrixAt(ORB + i - ENV, ZERO);
-        continue;
-      }
-      const sc = smooth(0, 0.12, u) * (1 - smooth(0.88, 1, u));
-      SIDE.set(-b.d.z, 0, b.d.x).normalize();
-      burstAt(b, u, P);
-      if (isEnv) {
-        E.set(u * b.spin + i, u * b.spin * 0.7, Math.sin(u * 6 + i) * 0.6);
-        Q.setFromEuler(E);
-        S.setScalar(sc);
-        M.compose(P, Q, S);
-        envs.setMatrixAt(i, M);
-      } else {
-        burstAt(b, Math.min(1, u + 0.01), F);
-        F.sub(P);
-        orient(M, P, F, UP, Math.sin(u * 8) * 0.5, sc * 1.2, sc * 1.2, sc * 1.2);
-        planes.setMatrixAt(ORB + i - ENV, M);
-      }
-    }
-    planes.instanceMatrix.needsUpdate = true;
-    trails.instanceMatrix.needsUpdate = true;
-    envs.instanceMatrix.needsUpdate = true;
-
-    // baloncuklar
-    if (!red) {
-      nextBubble -= dt * (1 + hov * 1.5);
-      if (nextBubble <= 0) {
-        spawnBubble(bubbleIdx === 1 ? 2 : bubbleIdx);
-        bubbleIdx = (bubbleIdx + 1) % 3;
-        nextBubble = 2.6;
-      }
-      if (T >= 0.5 && T - dt < 0.5) spawnBubble(0);
-      if (T >= 0.75 && T - dt < 0.75) spawnBubble(1);
-      if (T >= 1.0 && T - dt < 1.0) spawnBubble(2);
-    }
-    for (const b of bubbles) {
-      if (b.u < 0) {
-        b.sp.visible = false;
-        continue;
-      }
-      b.u += dt / 2.4;
-      if (b.u >= 1) {
-        b.u = -1;
-        b.sp.visible = false;
-        continue;
-      }
-      const u = b.u;
-      b.sp.visible = true;
-      const pop = ease.outElastic(Math.min(1, u * 3.5));
-      const sc = 0.3 * pop * (1 - smooth(0.8, 1, u));
-      b.sp.scale.setScalar(Math.max(0.001, sc));
-      b.sp.position.set(b.x0 + b.dir * u * 0.35 + Math.sin(u * 7) * 0.04, 1.08 + ease.out(u) * 0.55, 0.35 + u * 0.2);
-      b.im.opacity = 1 - smooth(0.75, 0.95, u);
-      // kameraya dön, hafifçe sallan
-      group.getWorldQuaternion(QW).invert().multiply(s.camera.quaternion);
-      b.sp.quaternion.copy(QW);
-      b.sp.rotateZ(Math.sin(u * 5 + b.dir) * 0.12);
-      b.sp.rotateY(Math.sin(u * 4 + b.dir) * 0.25);
+    bake.put(mBrass, tube(pts, 0.018, 60, 8));
+    for (let k = 1; k < 12; k += 2) {
+      const m = frame(pts[k].clone().normalize(), 0.96);
+      bake.frame.copy(m);
+      bake.put(mIron, rbox(0.03, 0.03, 0.05, 0.004), 0, 0, 0.02);
+      bake.frame.identity();
     }
   }
 
+  /* ---------- yörünge: kâğıt uçaklar + fışkıran zarflar ---------- */
+  const orbit = new THREE.Group();
+  orbit.rotation.set(0.25, 0, 0.15);
+  root.add(orbit);
+  const paper = new THREE.MeshStandardMaterial({ color: '#F4EFE4', roughness: 0.9, side: THREE.DoubleSide });
+  const pg = planeGeo();
+  const planes = [0, 1, 2].map((k) => {
+    const m = new THREE.Mesh(pg, paper);
+    m.scale.setScalar(1.15);
+    root.add(m);
+    return { m, k };
+  });
+  const LETTERS = 10;
+  const envMat = new THREE.MeshStandardMaterial({
+    map: canvasTexture(64, 44, (x, w, h) => {
+      x.fillStyle = '#F5EEDC';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(120,100,70,0.6)';
+      x.lineWidth = 2;
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.lineTo(w / 2, h * 0.55);
+      x.lineTo(w, 0);
+      x.stroke();
+      x.fillStyle = RED;
+      x.fillRect(w - 14, 5, 9, 11);
+    }),
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const letters = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.048), envMat, LETTERS);
+  root.add(letters);
+
+  bake.build(root);
+
+  /* ================= durum ================= */
+  const DUR = 4;
+  const shot = new OneShot(DUR);
+  let orbA = 0.3;
+  let waveT = 0;
+  let deliverT = -1;
+  let nextDeliver = 4;
+  let doorOpen = 0;
+  let flag = 0;
+  const dd = new THREE.Object3D();
+  const slotWorld = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  const mbPos = new THREE.Vector3().setFromMatrixPosition(
+    MBF.clone().multiply(new THREE.Matrix4().makeTranslation(-0.18, 0.045, 0.32)),
+  );
+  const now = new Date();
+  let clockSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+  const show = contactShow(root, mbPos);
   return {
     group,
-    update,
     poke() {
-      if (pokeAnim.on && pokeAnim.p < 0.85) return;
-      pokeAnim.start();
+      shot.start();
+    },
+    update(s) {
+      const { dt, t, night, reduce } = s;
+      const hv = s.hover;
+      const rm = reduce ? 0.2 : 1;
+      const p = shot.tick(dt);
+      const poking = p >= 0;
+      const tau = poking ? p * DUR : -1;
+      const boost = poking ? smooth(0, 0.4, tau) * (1 - smooth(2.8, 3.6, tau)) : 0;
+
+      // saat
+      clockSec += dt * (1 + boost * 2400);
+      hands[0].rotation.z = (-((clockSec / 3600) % 12) / 12) * Math.PI * 2;
+      hands[1].rotation.z = (-((clockSec / 60) % 60) / 60) * Math.PI * 2;
+
+      // anten ve sinyal
+      const blink = Math.sin(t * 3.2) > 0.4 ? 1 : 0.25;
+      beaconMat.color.set(SIGNAL).multiplyScalar(0.4 + blink * 0.6);
+      (beaconH.material as THREE.SpriteMaterial).opacity = blink * (0.2 + night * 0.6);
+      waveT += dt * (0.45 + hv * 0.5 + boost * 1.5) * rm;
+      waves.forEach(({ r, m }, k) => {
+        const u = (waveT + k / 3) % 1;
+        r.scale.setScalar(0.03 + u * 0.32);
+        m.opacity = (1 - u) * (0.18 + night * 0.4 + boost * 0.3);
+      });
+
+      // ışıklar
+      (lampH.material as THREE.SpriteMaterial).opacity = 0.15 + hv * 0.15 + night * 0.4;
+      lampC.m.opacity = 0.05 + hv * 0.04 + night * 0.1;
+      facadeLamps.forEach((h) => ((h.material as THREE.SpriteMaterial).opacity = 0.04 + night * 0.45));
+      radioDial.update(t, night, hv + boost);
+
+      // teslimat: arada bir uçak kutuya dalar
+      if (!poking && deliverT < 0) {
+        nextDeliver -= dt;
+        if (nextDeliver < 0 && !reduce) {
+          deliverT = 0;
+          nextDeliver = 7 + Math.random() * 5;
+        }
+      }
+      if (deliverT >= 0) {
+        deliverT += dt;
+        if (deliverT > 2.4) deliverT = -1;
+      }
+      orbA += dt * (0.35 + hv * 0.25 + boost * 1.4) * rm;
+      planes.forEach(({ m, k }) => {
+        const a = orbA + (k * Math.PI * 2) / 3;
+        const r = 1.36 + (k % 2) * 0.06;
+        tmp.set(Math.cos(a) * r, Math.sin(a * 2 + k) * 0.07, -Math.sin(a) * r).applyEuler(orbit.rotation);
+        if (k === 0 && deliverT >= 0) {
+          const u = smooth(0, 1.0, deliverT);
+          const back = smooth(1.4, 2.4, deliverT);
+          slotWorld.copy(mbPos);
+          tmp.lerp(slotWorld, u * (1 - back));
+          m.scale.setScalar(1.15 * (1 - u * 0.7 * (1 - back)));
+        } else m.scale.setScalar(1.15);
+        m.position.copy(tmp);
+        m.lookAt(tmp.x - Math.sin(a), tmp.y, tmp.z - Math.cos(a));
+      });
+
+      // kutu kapağı ve bayrak
+      const delivering = deliverT >= 0 && deliverT < 1.5;
+      const doorT = poking && tau < 3.0 ? 1 : delivering && deliverT > 0.5 && deliverT < 1.2 ? 0.6 : 0;
+      doorOpen += (doorT - doorOpen) * Math.min(1, dt * 8);
+      door.rotation.x = doorOpen * 1.6;
+      const flagT = poking || (deliverT > 1.0 && deliverT < 2.4) ? 1 : 0;
+      flag += (flagT - flag) * Math.min(1, dt * 5);
+      flagPiv.rotation.x = flag * 1.5;
+      const gulp = delivering ? Math.sin(smooth(0.9, 1.3, deliverT) * Math.PI) * 0.06 : 0;
+      boxBody.scale.set(1 + gulp, 1 - gulp * 0.5, 1 + gulp);
+
+      // fışkıran zarflar
+      for (let i = 0; i < LETTERS; i++) {
+        let vis = 0;
+        if (poking) {
+          const u = smooth(0.25 + i * 0.04, 1.2 + i * 0.04, tau);
+          const ret = smooth(2.2, 3.2, tau);
+          vis = u * (1 - ret);
+          const a = (i / LETTERS) * Math.PI * 2 + tau * 1.2;
+          const r = 0.25 + vis * 0.5;
+          dd.position
+            .copy(mbPos)
+            .add(
+              new THREE.Vector3(
+                Math.cos(a) * r * 0.6,
+                Math.sin(a) * r * 0.5 + vis * 0.15,
+                Math.sin(a * 0.7) * r * 0.4,
+              ).multiplyScalar(vis),
+            );
+          dd.rotation.set(t * 2 + i, t * 1.4 + i, 0);
+        }
+        dd.scale.setScalar(Math.max(0.001, vis));
+        dd.updateMatrix();
+        letters.setMatrixAt(i, dd.matrix);
+      }
+      letters.instanceMatrix.needsUpdate = true;
+
+      show(tau, s);
+      bodyMotion(root, t, tau, rm, reduce, -0.32);
+    },
+  };
+}
+
+/** Telsiz kadranı: yeşil ışıklı, dalgalanan ibre. */
+function liveDial() {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 48;
+  const x = c.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.035), mat);
+  let last = -1;
+  return {
+    mesh,
+    update(t: number, night: number, act: number) {
+      const step = Math.floor(t * 8);
+      if (step === last) return;
+      last = step;
+      const g = x.createLinearGradient(0, 0, 0, 48);
+      g.addColorStop(0, '#2A3A20');
+      g.addColorStop(1, '#4A6A30');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 96, 48);
+      x.fillStyle = 'rgba(220,255,180,0.8)';
+      for (let i = 0; i < 12; i++) x.fillRect(6 + i * 7.5, 32, 1.5, i % 3 ? 5 : 9);
+      const nx = 48 + Math.sin(t * (0.6 + act)) * 34;
+      x.fillStyle = '#FF6B4A';
+      x.fillRect(nx, 6, 2, 36);
+      mat.color.setScalar(0.7 + night * 0.3);
+      tex.needsUpdate = true;
     },
   };
 }

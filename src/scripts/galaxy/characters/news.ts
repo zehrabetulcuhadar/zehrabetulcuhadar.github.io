@@ -1,854 +1,690 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  canvasTexture,
-  clay,
-  clayBump,
-  damp,
-  ease,
-  glow,
-  OneShot,
-  PAL,
-  rbox,
-  tube,
-  type Character,
-  type CharacterState,
-} from './kit';
+import { canvasTexture, clay, OneShot, rbox, smooth, type Character } from './kit';
+import { newsShow } from './shows';
+import { Baker, bodyMotion, frame, halo, lightCone, liveCanvas, place, rng, shell, texMat, V } from './forge';
 
 /**
- * "News": gazete sayfalarıyla hediye paketi gibi sarılmış, kurdeleli bir gezegen.
- * Tepesinde gökyüzünü tarayan, nabız halkaları yayan bir uydu çanağı var.
- * Yüzeydeki manşet kupürleri kalkıp origami turnaya katlanır, kanat çırpıp bir tur atar,
- * sonra başka bir yere konup yeniden düz bir kupüre açılır.
- * Dürtünce fiyonk çözülüp zıplar, turnalar topluca havalanır, çanak fırıl fırıl döner.
+ * News: bir haber stüdyosu gezegeni.
+ * Gövde: gazete kolajı; sütunlar, kalın manşetler, yarım ton (halftone) fotoğraflar, "SON DAKİKA" etiketleri.
+ * Ön yüz: lacivert yayın stüdyosu cephesi, "ZERO NEWS" logosu, kırmızı "ON AIR" lambası ve pencerenin
+ * altında kayan LED haber bandı.
+ * İçeride: logolu sunucu masası, arkada canlı dünya haritası ekranı, yan masada daktilo ve gazete
+ * yığını, tripodlu stüdyo kamerası, tavanda spot ışıklı truss.
+ * Dışarıda: tepede dönen uydu çanağı ve kırmızı ışıklı anten direği, gezegeni saran kayan manşet halkası,
+ * yörüngede bir yayın uydusu.
+ * Tıklayınca: "SON DAKİKA": bant kırmızıya döner, ON AIR yanıp söner, çanak sinyal gönderir,
+ * daktilo yazar, pencereden gazeteler uçar.
  */
 
-const SERIF = 'Georgia, "Times New Roman", serif';
-const SANS = '"Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
-const TINTS = ['#FBF6EC', '#FBE5E2', '#E2F4EE', '#FCF0CF', '#E2EEFA', '#EEE6FA'];
-const ACCENTS = [PAL.coral, PAL.mint, PAL.periwinkle, PAL.butter, PAL.pink, PAL.sky, PAL.lilac, PAL.apricot];
-const MASTHEADS = [
-  'THE ZERO TIMES',
-  'TECH DAILY',
-  'AI WEEKLY',
-  'BYTE POST',
-  'DEV GAZETTE',
-  'WEB NEWS',
-  'CODE HERALD',
-  'GALAXY WIRE',
-];
-const HEADS = [
-  'NEW CHIP BREAKS RECORD',
-  'ROBOTS LEARN TO DANCE',
-  'OPEN SOURCE WINS',
-  'QUANTUM LEAP!',
-  'LAUNCH DAY',
-  'BUG FIXED AT LAST',
-  'APP OF THE YEAR',
-  'AI WRITES POEMS',
-  'WEB 4.0 IS HERE',
-  'CLOUD GETS FLUFFY',
+const NAVY = '#1C2333';
+const RED = '#E03B3B';
+const AMBER = '#FFB84A';
+const CYAN = '#5EC8F2';
+
+const HEADLINES = [
+  'AI · Yeni dil modeli kodu inceliyor',
+  '.NET · Performans iyileştirmeleri yayında',
+  'Angular · Signals artık varsayılan',
+  'Web · Tarayıcılar yeni CSS özelliklerini destekliyor',
+  'Zero · Bu hafta yeni bir yıldız doğdu',
 ];
 
-/** Gazete sayfası: başlık, manşet, sütunlar, pastel görsel kutuları. */
-function drawPage(x: CanvasRenderingContext2D, w: number, h: number, seed: number, big: boolean) {
-  const rnd = (k: number) => {
-    const v = Math.sin(seed * 91.7 + k * 12.9898) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  x.fillStyle = TINTS[seed % TINTS.length];
-  x.fillRect(0, 0, w, h);
-  x.strokeStyle = 'rgba(62,31,56,0.18)';
-  x.lineWidth = Math.max(2, w * 0.008);
-  x.strokeRect(1, 1, w - 2, h - 2);
-  const pad = w * 0.06;
-  const acc = ACCENTS[seed % ACCENTS.length];
-  // başlık
-  x.fillStyle = PAL.ink;
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  let fs = h * (big ? 0.1 : 0.11);
-  x.font = `900 ${fs}px ${SERIF}`;
-  const mast = MASTHEADS[seed % MASTHEADS.length];
-  while (x.measureText(mast).width > w - pad * 2 && fs > 6) {
-    fs *= 0.92;
-    x.font = `900 ${fs}px ${SERIF}`;
-  }
-  x.fillText(mast, w / 2, pad + fs * 0.55);
-  let y = pad + fs * 1.2;
-  x.fillStyle = 'rgba(62,31,56,0.55)';
-  x.fillRect(pad, y, w - pad * 2, Math.max(2, h * 0.008));
-  y += h * 0.02;
-  x.fillRect(pad, y, w - pad * 2, Math.max(1, h * 0.003));
-  y += h * 0.035;
-  // manşet şeridi
-  const head = HEADS[(seed * 3 + 1) % HEADS.length];
-  let hs = h * 0.075;
-  x.font = `900 ${hs}px ${SANS}`;
-  while (x.measureText(head).width > w - pad * 2 && hs > 6) {
-    hs *= 0.92;
-    x.font = `900 ${hs}px ${SANS}`;
-  }
-  x.fillStyle = acc;
-  x.fillText(head, w / 2, y + hs * 0.6);
-  y += hs * 1.35;
-  // sütunlar
-  const cols = big ? 3 : 2 + (seed % 2);
-  const gap = w * 0.04;
-  const cw = (w - pad * 2 - gap * (cols - 1)) / cols;
-  const lh = Math.max(3, h * 0.022);
-  for (let c = 0; c < cols; c++) {
-    const cx = pad + c * (cw + gap);
-    let cy = y;
-    const imgAt = Math.floor(rnd(c) * 3);
-    let k = 0;
-    while (cy < h - pad - lh) {
-      if (k === imgAt && cy + cw * 0.7 < h - pad) {
-        const ih = cw * 0.7;
-        x.fillStyle = ACCENTS[(seed + c * 3) % ACCENTS.length];
-        x.globalAlpha = 0.75;
-        x.fillRect(cx, cy, cw, ih);
-        x.globalAlpha = 1;
-        drawIcon(x, cx + cw / 2, cy + ih / 2, ih * 0.32, (seed + c) % 5);
-        cy += ih + lh;
-      } else {
-        x.fillStyle = 'rgba(62,31,56,0.32)';
-        const lw = cw * (rnd(k * 7 + c) > 0.85 ? 0.6 : 1);
-        x.fillRect(cx, cy, lw, lh * 0.55);
-        cy += lh;
+function newsTexture() {
+  return canvasTexture(1024, 512, (x, w, h) => {
+    const rnd = rng(2026);
+    x.fillStyle = '#E3E0D8';
+    x.fillRect(0, 0, w, h);
+    const cols = 8;
+    const cw = w / cols;
+    for (let c = 0; c < cols; c++) {
+      let y = 14 + rnd() * 20;
+      const x0 = c * cw + 8;
+      const ww = cw - 16;
+      while (y < h - 10) {
+        const r = rnd();
+        if (r < 0.18) {
+          // manşet
+          x.fillStyle = '#1A1A1A';
+          x.font = `900 ${18 + Math.floor(rnd() * 8)}px Georgia, serif`;
+          const words = ['MARKETS', 'SCIENCE', 'CODE', 'SPACE', 'TECH', 'WORLD', 'CULTURE', 'AI'];
+          x.fillText(words[Math.floor(rnd() * words.length)], x0, y + 18);
+          y += 28;
+        } else if (r < 0.3) {
+          // halftone fotoğraf
+          const ph = 40 + rnd() * 40;
+          x.fillStyle = '#CFCBC2';
+          x.fillRect(x0, y, ww, ph);
+          for (let i = 0; i < ww; i += 5)
+            for (let j = 0; j < ph; j += 5) {
+              const v = Math.sin(i * 0.08 + c) * Math.cos(j * 0.1) * 0.5 + 0.5;
+              x.fillStyle = '#2A2A2A';
+              x.beginPath();
+              x.arc(x0 + i + 2, y + j + 2, v * 2.2, 0, Math.PI * 2);
+              x.fill();
+            }
+          y += ph + 8;
+        } else if (r < 0.34) {
+          x.fillStyle = RED;
+          x.fillRect(x0, y, 70, 14);
+          x.fillStyle = '#FFFFFF';
+          x.font = 'bold 10px system-ui';
+          x.fillText('SON DAKİKA', x0 + 4, y + 11);
+          y += 20;
+        } else {
+          x.fillStyle = 'rgba(40,40,40,0.5)';
+          for (let i = 0; i < 4; i++) {
+            x.fillRect(x0, y, ww * (i === 3 ? 0.6 : 1), 2.5);
+            y += 6;
+          }
+          y += 4;
+        }
       }
-      k++;
+      x.fillStyle = 'rgba(40,40,40,0.35)';
+      x.fillRect(c * cw, 10, 1, h - 20);
     }
-  }
+    // künye bandı
+    x.fillStyle = '#1A1A1A';
+    x.fillRect(0, h * 0.47, w, 34);
+    x.fillStyle = '#E3E0D8';
+    x.font = '900 24px Georgia, serif';
+    for (let i = 0; i < w; i += 340) x.fillText('THE DAILY ZERO', i + 20, h * 0.47 + 25);
+  });
 }
 
-function drawIcon(x: CanvasRenderingContext2D, cx: number, cy: number, s: number, kind: number) {
-  x.save();
-  x.fillStyle = 'rgba(255,255,255,0.9)';
-  x.strokeStyle = 'rgba(255,255,255,0.95)';
-  x.lineWidth = s * 0.18;
-  x.lineCap = 'round';
-  if (kind === 0) {
-    // çubuk grafik
-    for (let i = 0; i < 4; i++)
-      x.fillRect(cx - s + i * s * 0.55, cy + s * 0.7 - s * (0.5 + i * 0.35), s * 0.36, s * (0.5 + i * 0.35));
-  } else if (kind === 1) {
-    // çip
-    x.fillRect(cx - s * 0.6, cy - s * 0.6, s * 1.2, s * 1.2);
-    for (let i = -1; i <= 1; i++) {
-      x.fillRect(cx + i * s * 0.4 - s * 0.08, cy - s, s * 0.16, s * 2);
-      x.fillRect(cx - s, cy + i * s * 0.4 - s * 0.08, s * 2, s * 0.16);
-    }
-  } else if (kind === 2) {
-    // robot yüzü
-    x.fillRect(cx - s * 0.8, cy - s * 0.55, s * 1.6, s * 1.2);
-    x.fillRect(cx - s * 0.06, cy - s, s * 0.12, s * 0.45);
-    x.fillStyle = PAL.ink;
+function drawMap(x: CanvasRenderingContext2D, w: number, h: number, t: number, breaking: number) {
+  x.fillStyle = '#0E1626';
+  x.fillRect(0, 0, w, h);
+  // basit dünya kıtaları (elipslerden)
+  x.fillStyle = '#24405E';
+  const blobs: [number, number, number, number][] = [
+    [0.22, 0.38, 0.12, 0.14],
+    [0.27, 0.66, 0.06, 0.15],
+    [0.5, 0.33, 0.07, 0.08],
+    [0.52, 0.58, 0.07, 0.15],
+    [0.7, 0.38, 0.15, 0.12],
+    [0.82, 0.7, 0.06, 0.06],
+  ];
+  for (const [bx, by, bw, bh] of blobs) {
     x.beginPath();
-    x.arc(cx - s * 0.35, cy, s * 0.16, 0, Math.PI * 2);
-    x.arc(cx + s * 0.35, cy, s * 0.16, 0, Math.PI * 2);
-    x.fill();
-  } else if (kind === 3) {
-    // wifi
-    for (let i = 1; i <= 3; i++) {
-      x.beginPath();
-      x.arc(cx, cy + s * 0.6, s * 0.4 * i, -Math.PI * 0.78, -Math.PI * 0.22);
-      x.stroke();
-    }
-  } else {
-    // roket
-    x.beginPath();
-    x.moveTo(cx, cy - s);
-    x.quadraticCurveTo(cx + s * 0.5, cy - s * 0.2, cx + s * 0.3, cy + s * 0.6);
-    x.lineTo(cx - s * 0.3, cy + s * 0.6);
-    x.quadraticCurveTo(cx - s * 0.5, cy - s * 0.2, cx, cy - s);
+    x.ellipse(bx * w, by * h, bw * w, bh * h, 0, 0, Math.PI * 2);
     x.fill();
   }
-  x.restore();
-}
-
-/** Origami turna: düz (kupür) hâli taban; katlanmış hâli ve kanat çırpışı göreli morph hedefleri.
- * Gövde elması, katlama çizgili iki kanat, uzun boyun + gagalı baş, sivri kuyruk. */
-function craneGeometry() {
-  type Vt = { f: [number, number]; c: [number, number, number]; up: number; inz: number };
-  const v = (fx: number, fz: number, cx: number, cy: number, cz: number, up = 0, inz = 0): Vt => ({
-    f: [fx, fz],
-    c: [cx, cy, cz],
-    up,
-    inz,
-  });
-  const tris: Vt[] = [];
-  for (const s of [-1, 1]) {
-    const Nb = v(0.12, 0, 0.11, 0.03, 0);
-    const Tb = v(-0.12, 0, -0.11, 0.03, 0);
-    const K = v(0, 0, 0, -0.1, 0);
-    const Ws = v(0, 0.07 * s, 0, 0.035, 0.045 * s);
-    const Ns = v(0.15, 0.1 * s, 0.1, -0.02, 0.024 * s);
-    const Ts = v(-0.15, 0.1 * s, -0.1, -0.02, 0.024 * s);
-    const J = v(0.23, 0, 0.29, 0.27, 0);
-    const Hs = v(0.25, 0.03 * s, 0.3, 0.255, 0.016 * s);
-    const Bk = v(0.28, 0, 0.4, 0.2, 0);
-    const Tt = v(-0.28, 0, -0.36, 0.25, 0);
-    const Rf = v(0.14, 0.03 * s, 0.08, 0.035, 0.03 * s);
-    const Rb = v(-0.14, 0.03 * s, -0.09, 0.035, 0.03 * s);
-    const Ff = v(0.1, 0.16 * s, 0.07, 0.06, 0.19 * s, 0.09, 0.02 * s);
-    const Fb = v(-0.11, 0.16 * s, -0.09, 0.06, 0.18 * s, 0.09, 0.02 * s);
-    const Tip = v(0, 0.28 * s, 0, 0.09, 0.4 * s, 0.3, 0.07 * s);
-    const Tip2 = v(-0.08, 0.2 * s, -0.12, 0.08, 0.34 * s, 0.26, 0.06 * s);
-    tris.push(Nb, K, Ws, Tb, Ws, K); // gövde elması
-    tris.push(Nb, Ns, J, J, Hs, Bk); // boyun, baş ve gaga katı
-    tris.push(Tb, Ts, Tt); // kuyruk
-    tris.push(Rf, Rb, Fb, Rf, Fb, Ff); // iç kanat
-    tris.push(Ff, Fb, Tip, Fb, Tip2, Tip); // dış kanat (katlama çizgisinin ötesi), geniş uçlu
+  x.strokeStyle = 'rgba(94,200,242,0.15)';
+  for (let i = 0; i < w; i += 32) {
+    x.beginPath();
+    x.moveTo(i, 0);
+    x.lineTo(i, h);
+    x.stroke();
   }
-  const n = tris.length;
-  const flat = new Float32Array(n * 3);
-  const crane = new Float32Array(n * 3);
-  const flap = new Float32Array(n * 3);
-  const uv = new Float32Array(n * 2);
-  tris.forEach((t, i) => {
-    flat.set([t.f[0], 0, t.f[1]], i * 3);
-    crane.set([t.c[0] - t.f[0], t.c[1], t.c[2] - t.f[1]], i * 3);
-    flap.set([0, t.up, -t.inz], i * 3);
-    uv.set([(t.f[0] + 0.28) / 0.56, 1 - (t.f[1] + 0.28) / 0.56], i * 2);
+  const pts = [
+    [0.2, 0.35],
+    [0.53, 0.3],
+    [0.56, 0.36],
+    [0.72, 0.4],
+    [0.28, 0.65],
+    [0.8, 0.68],
+  ];
+  pts.forEach(([px, py], i) => {
+    const u = (t * 0.6 + i * 0.37) % 1;
+    x.strokeStyle = breaking > 0.5 && i === 2 ? RED : CYAN;
+    x.lineWidth = 2;
+    x.globalAlpha = 1 - u;
+    x.beginPath();
+    x.arc(px * w, py * h, 4 + u * 18, 0, Math.PI * 2);
+    x.stroke();
+    x.globalAlpha = 1;
+    x.fillStyle = breaking > 0.5 && i === 2 ? RED : CYAN;
+    x.beginPath();
+    x.arc(px * w, py * h, 3.5, 0, Math.PI * 2);
+    x.fill();
   });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const tmp = new THREE.BufferGeometry();
-  const abs = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i++) abs[i] = flat[i] + crane[i];
-  tmp.setAttribute('position', new THREE.BufferAttribute(abs, 3));
-  tmp.computeVertexNormals();
-  const cn = tmp.getAttribute('normal').array as Float32Array;
-  const fn = new Float32Array(n * 3);
-  const dn = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    fn[i * 3 + 1] = 1;
-    dn[i * 3] = cn[i * 3];
-    dn[i * 3 + 1] = cn[i * 3 + 1] - 1;
-    dn[i * 3 + 2] = cn[i * 3 + 2];
+  x.fillStyle = RED;
+  x.fillRect(10, 10, 54, 20);
+  x.fillStyle = '#FFFFFF';
+  x.font = 'bold 14px system-ui';
+  x.fillText('LIVE', 20, 25);
+  if (breaking > 0) {
+    x.fillStyle = `rgba(224,59,59,${0.9 * breaking})`;
+    x.fillRect(0, h - 46, w, 46);
+    x.fillStyle = `rgba(255,255,255,${breaking})`;
+    x.font = '900 28px system-ui';
+    x.fillText('SON DAKİKA', 14, h - 14);
   }
-  g.setAttribute('normal', new THREE.BufferAttribute(fn, 3));
-  g.morphAttributes.position = [new THREE.BufferAttribute(crane, 3), new THREE.BufferAttribute(flap, 3)];
-  g.morphAttributes.normal = [new THREE.BufferAttribute(dn, 3), new THREE.BufferAttribute(new Float32Array(n * 3), 3)];
-  g.morphTargetsRelative = true;
-  return g;
 }
 
 export default function create(): Character {
   const group = new THREE.Group();
-  const ball = new THREE.Group();
-  group.add(ball);
-  group.position.y = -0.16;
+  const root = new THREE.Group();
+  group.add(root);
+  const bake = new Baker();
 
-  // ---------- Dokular ----------
-  const paperTex = canvasTexture(2048, 1024, (x, w, h) => {
-    x.fillStyle = '#EFE8DC';
-    x.fillRect(0, 0, w, h);
-    const rows = [
-      { y: 40, h: 300 },
-      { y: 300, h: 330 },
-      { y: 600, h: 320 },
-      { y: 860, h: 200 },
-      { y: -120, h: 200 },
-    ];
-    let seed = 1;
-    for (const r of rows) {
-      let px = -60 + (seed % 3) * 30;
-      while (px < w) {
-        const pw = 230 + ((seed * 37) % 7) * 18;
-        const ang = (((seed * 53) % 9) - 4) * 0.018;
-        x.save();
-        x.translate(px + pw / 2, r.y + r.h / 2);
-        x.rotate(ang);
-        x.shadowColor = 'rgba(62,31,56,0.18)';
-        x.shadowBlur = 10;
-        x.shadowOffsetY = 4;
-        x.fillStyle = '#fff';
-        x.fillRect(-pw / 2, -r.h / 2, pw, r.h);
-        x.shadowColor = 'transparent';
-        x.translate(-pw / 2, -r.h / 2);
-        drawPage(x, pw, r.h, seed, false);
-        x.restore();
-        px += pw - 18;
-        seed++;
-      }
-    }
-  });
-  const pagesTex = canvasTexture(1024, 1024, (x) => {
-    for (let i = 0; i < 4; i++) {
-      x.save();
-      x.translate((i % 2) * 512, Math.floor(i / 2) * 512);
-      drawPage(x, 512, 512, [0, 2, 5, 7][i], true);
-      x.restore();
-    }
-  });
-  const clipTex = canvasTexture(256, 256, (x, w, h) => {
-    x.fillStyle = '#FFFFFF';
-    x.fillRect(0, 0, w, h);
-    // ince gazete sütunları her yerde (katlanınca da okunsun)
-    x.fillStyle = 'rgba(62,31,56,0.22)';
-    for (let r = 0; r < 26; r++)
-      for (let c = 0; c < 4; c++) x.fillRect(14 + c * 60, 10 + r * 9.4, 50 - ((r * 7 + c) % 5) * 4, 3.5);
-    x.strokeStyle = 'rgba(62,31,56,0.35)';
-    x.lineWidth = 3;
-    x.beginPath();
-    x.moveTo(0, 0);
-    x.lineTo(w, h);
-    x.moveTo(w, 0);
-    x.lineTo(0, h);
-    x.stroke();
-    x.fillStyle = '#FFFFFF';
-    x.fillRect(58, 70, 140, 120);
-    x.save();
-    x.translate(w / 2, h / 2);
-    x.rotate(Math.PI / 2);
-    x.translate(-w / 2, -h / 2);
-    x.fillStyle = PAL.ink;
-    x.textAlign = 'center';
-    x.font = `900 30px ${SERIF}`;
-    x.fillText('NEWS', w / 2, 92);
-    x.fillStyle = PAL.coral;
-    x.fillRect(70, 104, 116, 6);
-    x.fillStyle = 'rgba(62,31,56,0.35)';
-    for (let i = 0; i < 6; i++) {
-      x.fillRect(64, 124 + i * 12, 60, 5);
-      x.fillRect(132, 124 + i * 12, 60, 5);
-    }
-    x.fillStyle = PAL.sky;
-    x.fillRect(100, 40, 56, 22);
-    x.restore();
-  });
-  const liveTex = canvasTexture(128, 64, (x, w, h) => {
-    x.fillStyle = PAL.coral;
-    x.fillRect(0, 0, w, h);
-    x.fillStyle = PAL.white;
-    x.font = `900 36px ${SANS}`;
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.fillText('LIVE', w / 2 + 12, h / 2 + 2);
-    x.beginPath();
-    x.arc(18, h / 2, 8, 0, Math.PI * 2);
-    x.fill();
-  });
+  const mNavy = clay(NAVY, { rough: 0.5 });
+  const mSteel = clay('#8F98A8', { rough: 0.4 });
+  const mDark = clay('#14171E');
+  const mWhite = clay('#ECEDEF', { rough: 0.5 });
+  const mRed = clay(RED, { rough: 0.4 });
+  const mWood = clay('#5A3E2B', { rough: 0.6 });
 
-  // ---------- Malzemeler ----------
-  const texMat = (map: THREE.Texture, o: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({
-      map,
-      roughness: 0.85,
-      bumpMap: clayBump(),
-      bumpScale: 0.45,
-      emissive: '#ffffff',
-      emissiveMap: map,
-      emissiveIntensity: 0.06,
-      ...o,
-    });
-  const mRibbon = clay(PAL.coral, { rough: 0.5 });
-  const mRibbonDark = clay('#E0645A', { rough: 0.5 });
-  const mCopper = clay(PAL.apricot, { rough: 0.55, side: THREE.DoubleSide });
-  const mButter = clay(PAL.butter, { rough: 0.55 });
-  const mCream = clay(PAL.cream);
-  const mSteel = clay(PAL.steel, { rough: 0.5 });
-  const mBlue = clay(PAL.periwinkle);
-  const mTip = glow(PAL.mint, 1, false);
-  const mLiveDot = glow('#FF5A5A', 1, false);
-  const mBall = new THREE.MeshBasicMaterial({ color: PAL.butter });
-
-  // ---------- Gazete küre ----------
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 44), texMat(paperTex));
-  ball.add(sphere);
-
-  // üstüne yapışmış, hafif kabarık büyük ön sayfalar
-  {
-    const parts: THREE.BufferGeometry[] = [];
-    const defs = [
-      // phi merkezi, theta merkezi, eğim, atlas hücresi
-      [Math.PI * 0.5 + 0.35, Math.PI / 2 - 0.25, 0.12, 0],
-      [Math.PI * 0.5 + 1.25, Math.PI / 2 + 0.3, -0.1, 1],
-      [Math.PI * 1.5 + 0.2, Math.PI / 2 - 0.2, 0.08, 2],
-      [Math.PI * 0.5 - 0.95, Math.PI / 2 + 0.38, -0.14, 3],
-      [Math.PI * 1.0 + 0.4, Math.PI / 2 + 0.05, 0.1, 1],
-      [Math.PI * 0.5 + 0.7, Math.PI / 2 + 0.55, 0.05, 2],
-    ];
-    const ax = new THREE.Vector3();
-    defs.forEach(([pc, tc, tilt, cell], i) => {
-      const pl = 0.62;
-      const tl = 0.62;
-      const g = new THREE.SphereGeometry(1.012 + i * 0.002, 14, 14, pc - pl / 2, pl, tc - tl / 2, tl);
-      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-      const u0 = (cell % 2) * 0.5;
-      const v0 = cell < 2 ? 0.5 : 0;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) * 0.5, v0 + uv.getY(k) * 0.5);
-      // kendi merkez ekseni etrafında hafif eğ
-      ax.set(-Math.cos(pc) * Math.sin(tc), Math.cos(tc), Math.sin(pc) * Math.sin(tc));
-      g.applyMatrix4(new THREE.Matrix4().makeRotationAxis(ax, tilt));
-      parts.push(g);
-    });
-    ball.add(new THREE.Mesh(mergeGeometries(parts), texMat(pagesTex, { side: THREE.DoubleSide })));
-  }
-
-  // ---------- Kurdele ----------
-  const A0 = -0.18; // fiyonkun azimutu (önün biraz solu)
-  const bowDir = new THREE.Vector3(Math.sin(A0), 0, Math.cos(A0));
-  const merAxis = new THREE.Vector3(Math.cos(A0), 0, -Math.sin(A0));
-  {
-    const prof = [
-      [0.99, -0.085],
-      [1.028, -0.085],
-      [1.044, -0.068],
-      [1.05, 0],
-      [1.044, 0.068],
-      [1.028, 0.085],
-      [0.99, 0.085],
-    ].map(([r, y]) => new THREE.Vector2(r, y));
-    const eq = new THREE.LatheGeometry(prof, 120);
-    const mer = new THREE.LatheGeometry(prof, 120);
-    mer.scale(1.014, 1.014, 1.014);
-    mer.rotateX(Math.PI / 2);
-    mer.rotateY(A0 + Math.PI / 2);
-    ball.add(new THREE.Mesh(mergeGeometries([eq, mer]), clay(PAL.coral, { rough: 0.5, side: THREE.DoubleSide })));
-  }
-
-  // ---------- Fiyonk ----------
-  const bow = new THREE.Group();
-  bow.position.copy(bowDir).multiplyScalar(1.05);
-  bow.lookAt(bowDir.clone().multiplyScalar(3));
-  ball.add(bow);
-  const loopPts = (s: number) =>
-    [
-      [0.03, 0.02],
-      [0.14, 0.15],
-      [0.3, 0.23],
-      [0.44, 0.15],
-      [0.46, 0.0],
-      [0.36, -0.09],
-      [0.18, -0.06],
-      [0.05, -0.02],
-    ].map(([px, py], i) => new THREE.Vector3(px * s, py, 0.05 + (i > 1 && i < 6 ? -0.03 : 0)));
-  const loopGeo = (s: number) => {
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts(s), true), 64, 0.052, 12, true);
-    g.scale(1, 1, 2.1);
-    return g;
-  };
-  const loops = [-1, 1].map((s) => {
-    const m = new THREE.Mesh(loopGeo(s), mRibbon);
-    bow.add(m);
-    return m;
-  });
-  const tailGeo = (s: number) => {
-    const g = tube(
-      [
-        new THREE.Vector3(0.01 * s, -0.03, 0.1),
-        new THREE.Vector3(0.045 * s, -0.16, 0.08),
-        new THREE.Vector3(0.07 * s, -0.3, 0.04),
-        new THREE.Vector3(0.09 * s, -0.42, -0.03),
-      ],
-      0.03,
-      32,
-      8,
-    );
-    g.scale(2.3, 1, 0.7);
-    // ucu çatallı kurdele kesiği için küçük üçgen kertik: ucu hafif genişlet
-    return g;
-  };
-  const tails = [-1, 1].map((s) => {
-    const m = new THREE.Mesh(tailGeo(s), mRibbonDark);
-    bow.add(m);
-    return m;
-  });
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), mRibbon);
-  knot.scale.set(1.15, 1, 0.85);
-  knot.position.z = 0.1;
-  bow.add(knot);
-
-  // ---------- Uydu çanağı ----------
-  const dishBase = new THREE.Group();
-  dishBase.position.y = 1.02;
-  dishBase.scale.setScalar(0.88);
-  ball.add(dishBase);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.1, 28), mBlue);
-  base.position.y = 0.04;
-  dishBase.add(base);
-  const live = new THREE.Mesh(rbox(0.17, 0.085, 0.04, 0.02), mCream);
-  live.position.set(0.0, 0.045, 0.19);
-  live.rotation.x = -0.25;
-  dishBase.add(live);
-  const liveFace = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.072), new THREE.MeshBasicMaterial({ map: liveTex }));
-  liveFace.position.z = 0.021;
-  live.add(liveFace);
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.32, 6), mSteel);
-  antenna.position.set(-0.16, 0.2, -0.04);
-  antenna.rotation.z = 0.25;
-  dishBase.add(antenna);
-  const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), mBall);
-  antBall.position.set(-0.2, 0.36, -0.04);
-  dishBase.add(antBall);
-
-  const turret = new THREE.Group();
-  turret.position.y = 0.1;
-  dishBase.add(turret);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 0.12, 20), mButter);
-  neck.position.y = 0.05;
-  turret.add(neck);
-  {
-    const a1 = rbox(0.04, 0.2, 0.08, 0.02);
-    a1.translate(-0.12, 0.17, 0);
-    const a2 = rbox(0.04, 0.2, 0.08, 0.02);
-    a2.translate(0.12, 0.17, 0);
-    const cross = rbox(0.28, 0.05, 0.09, 0.02);
-    cross.translate(0, 0.1, 0);
-    turret.add(new THREE.Mesh(mergeGeometries([a1, a2, cross]), mBlue));
-  }
-  const tilt = new THREE.Group();
-  tilt.position.y = 0.24;
-  turret.add(tilt);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 12), mButter);
-  axle.rotation.z = Math.PI / 2;
-  tilt.add(axle);
-  const DR = 0.36;
-  {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 14; i++) {
-      const r = (i / 14) * DR;
-      pts.push(new THREE.Vector2(Math.max(0.001, r), (r * r) / (DR * 1.1)));
-    }
-    const dg = new THREE.LatheGeometry(pts, 40);
-    dg.translate(0, 0.05, 0);
-    tilt.add(new THREE.Mesh(dg, mCopper));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(DR, 0.022, 8, 48), mButter);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.05 + (DR * DR) / (DR * 1.1);
-    tilt.add(rim);
-    const ridge = new THREE.Mesh(new THREE.TorusGeometry(DR * 0.55, 0.012, 6, 40), mButter);
-    ridge.rotation.x = Math.PI / 2;
-    ridge.position.y = 0.05 + (DR * 0.55) ** 2 / (DR * 1.1) + 0.005;
-    tilt.add(ridge);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.06, 16), mBlue);
-    hub.position.y = 0.06;
-    tilt.add(hub);
-    const struts: THREE.BufferGeometry[] = [];
-    const fy = 0.05 + 0.34;
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2 + 0.5;
-      const rx = Math.cos(a) * DR * 0.95;
-      const rz = Math.sin(a) * DR * 0.95;
-      struts.push(
-        tube(
-          [new THREE.Vector3(rx, rim.position.y, rz), new THREE.Vector3(rx * 0.15, fy - 0.03, rz * 0.15)],
-          0.009,
-          4,
-          5,
-        ),
-      );
-    }
-    tilt.add(new THREE.Mesh(mergeGeometries(struts), mSteel));
-    const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.09, 14), mBlue);
-    feed.position.y = fy;
-    tilt.add(feed);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), mTip);
-    tip.position.y = fy - 0.055;
-    tilt.add(tip);
-  }
-  const FEED_Y = 0.39;
-  const pulses = [0, 1, 2].map(() => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 40), glow(PAL.mint, 0, false));
-    m.rotation.x = Math.PI / 2;
-    m.visible = false;
-    tilt.add(m);
-    return { m, u: -1 };
-  });
-
-  // ---------- Turnalar ----------
-  const NC = 7;
-  const NX = 3; // dürtmede ek turnalar
-  const cGeo = craneGeometry();
-  const cranes = new THREE.InstancedMesh(
-    cGeo,
-    texMat(clipTex, { side: THREE.DoubleSide, roughness: 0.9, emissiveIntensity: 0.1, bumpMap: null }),
-    NC + NX,
-  );
-  cranes.frustumCulled = false;
-  ball.add(cranes);
-  const morphObj = new THREE.Mesh(cGeo);
-  const inf = morphObj.morphTargetInfluences!;
-  const tints = [
-    '#FFB8CF',
-    '#A8E8D4',
-    '#FFDF8A',
-    '#B5D3FF',
-    '#D4C0FF',
-    '#FFC79C',
-    '#C6EDA8',
-    '#FFB8CF',
-    '#FFDF8A',
-    '#A8E8D4',
-  ];
-  tints.forEach((c, i) => cranes.setColorAt(i, new THREE.Color(c)));
-
-  // görevler: 0 dinlenme, sonra soyulma, katlanma, uçuş, iniş, açılma
-  const D_PEEL = 0.55;
-  const D_FOLD = 0.7;
-  const D_LAND = 0.6;
-  const D_OPEN = 0.55;
-  const birds = Array.from({ length: NC + NX }, (_, i) => {
-    const e = new THREE.Euler(0.25 + (i % 3) * 0.12 - 0.3 * (i % 2), i * 0.9, (i % 2 ? 1 : -1) * 0.2);
-    return {
-      q: new THREE.Quaternion().setFromEuler(e),
-      phi: i * 2.1 + 0.4,
-      phi1: 0,
-      t: -(1 + i * 1.3), // negatif: dinlenme süresi
-      fly: 5.6 + (i % 3) * 0.7,
-      flapPh: i * 1.7,
-      extra: i >= NC,
-      on: i < NC,
-      grow: i < NC ? 1 : 0,
-    };
-  });
-
-  // ---------- Geçici ----------
-  const M = new THREE.Matrix4();
-  const X = new THREE.Vector3();
-  const Y = new THREE.Vector3();
-  const Z = new THREE.Vector3();
-  const P = new THREE.Vector3();
-  const DIR = new THREE.Vector3();
-  const TAN = new THREE.Vector3();
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-
-  const surf = (q: THREE.Quaternion, phi: number, dir: THREE.Vector3, tan: THREE.Vector3) => {
-    dir.set(Math.cos(phi), 0, Math.sin(phi)).applyQuaternion(q);
-    tan.set(-Math.sin(phi), 0, Math.cos(phi)).applyQuaternion(q);
-  };
-
-  const okSpot = (q: THREE.Quaternion, phi: number) => {
-    DIR.set(Math.cos(phi), 0, Math.sin(phi)).applyQuaternion(q);
-    return Math.abs(DIR.y) > 0.42 && Math.abs(DIR.dot(merAxis)) > 0.26 && DIR.y < 0.78 && DIR.distanceTo(bowDir) > 0.6;
-  };
-
-  const takeoff = (b: (typeof birds)[number]) => {
-    let d = 3.6;
-    for (let k = 0; k < 30 && !okSpot(b.q, b.phi + d); k++) d += 0.17;
-    b.phi1 = b.phi + d;
-    b.t = 0;
-  };
-  birds.forEach((b) => {
-    for (let k = 0; k < 40 && !okSpot(b.q, b.phi); k++) b.phi += 0.17;
-  });
-
-  const pokeAnim = new OneShot(2.8);
-  let clock = 0;
-  let pulseT = 0;
-  let pulseIdx = 0;
-  let spin = 0;
-  let yawScan = 0;
-  let hov = 0;
-
-  function firePulse() {
-    const p = pulses[pulseIdx];
-    pulseIdx = (pulseIdx + 1) % pulses.length;
-    p.u = 0;
-  }
-
-  function update(s: CharacterState) {
-    const dt = s.dt;
-    const red = s.reduce;
-    hov = s.hover;
-    clock += dt;
-    const t = clock;
-    const pp = pokeAnim.tick(dt);
-    const T = pp >= 0 ? pp * pokeAnim.dur : -1;
-    const sp = red ? 0.3 : 1 + hov * 0.6;
-
-    // top: süzülme ve hafif dönme
-    ball.position.y = Math.sin(t * 0.9) * (red ? 0.01 : 0.04);
-    ball.rotation.y = Math.sin(t * 0.21) * (red ? 0.05 : 0.22);
-    ball.rotation.z = Math.sin(t * 0.6 + 1) * (red ? 0.005 : 0.025);
-    let sq = 0;
-    if (T >= 0) sq = Math.sin(Math.min(1, T / 0.9) * Math.PI * 3) * Math.exp(-T * 2.5) * 0.08;
-    ball.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);
-
-    // çanak: tarama + dürtmede tam tur
-    yawScan += dt * (0.45 + hov * 0.6) * (red ? 0.3 : 1);
-    if (T >= 0) spin = ease.inOut(Math.min(1, T / 1.6)) * Math.PI * 4;
-    else spin = damp(spin, Math.round(spin / (Math.PI * 2)) * Math.PI * 2, 3, dt);
-    turret.rotation.y = Math.sin(yawScan) * 1.1 + Math.sin(yawScan * 2.3) * 0.2 + spin;
-    tilt.rotation.x = 0.95 + Math.sin(t * 0.55) * 0.18 + (T >= 0 ? Math.sin(T * 9) * 0.15 * Math.exp(-T) : 0);
-    (mTip as THREE.MeshBasicMaterial).color.setHSL(0.47, 0.6, 0.6 + 0.2 * Math.sin(t * 6));
-
-    // nabız halkaları
-    pulseT -= dt * (1 + hov * 1.2 + (T >= 0 ? 3 : 0));
-    if (pulseT <= 0 && !red) {
-      firePulse();
-      pulseT = 0.75;
-    }
-    for (const p of pulses) {
-      if (p.u < 0) continue;
-      p.u += dt / 1.3;
-      if (p.u >= 1) {
-        p.u = -1;
-        p.m.visible = false;
-        continue;
-      }
-      const e = ease.out(p.u);
-      p.m.visible = true;
-      p.m.position.y = FEED_Y + 0.02 + e * 0.42;
-      const r = 0.05 + e * 0.3;
-      p.m.scale.set(r, r, r * 0.8);
-      (p.m.material as THREE.MeshBasicMaterial).opacity = (1 - p.u) * (0.75 + s.night * 0.25);
-    }
-
-    // CANLI ışığı ve anten topu
-    const blink = Math.sin(t * 4) > 0 ? 1 : 0.25;
-    mLiveDot.opacity = blink;
-    liveFace.material.color.setScalar(0.85 + blink * 0.15 + s.night * 0.1);
-    mBall.color.set(Math.sin(t * 3 + 1) > 0.3 ? PAL.butter : PAL.apricot);
-
-    // fiyonk: nefes alır; dürtmede çözülür, zıplar, yeniden bağlanır
-    let open = 0;
-    if (T >= 0) {
-      if (T < 0.35) open = ease.out(T / 0.35);
-      else if (T < 1.4) open = 1;
-      else open = 1 - ease.outElastic((T - 1.4) / 1.4);
-    }
-    const br = Math.sin(t * 2) * 0.03 + hov * Math.sin(t * 9) * 0.05;
-    loops.forEach((l, i) => {
-      const sgn = i === 0 ? -1 : 1;
-      l.rotation.z = sgn * (br - open * 0.9) + (open > 0 ? Math.sin(T * 14 + i) * 0.15 * open : 0);
-      l.rotation.y = sgn * open * 0.5;
-      const sc = 1 + Math.sin(t * 2 + i) * 0.025 + open * 0.15;
-      l.scale.set(sc, sc, 1);
-      l.position.x = sgn * open * 0.12;
-    });
-    tails.forEach((tl, i) => {
-      const sgn = i === 0 ? -1 : 1;
-      tl.rotation.z = sgn * (Math.sin(t * 1.7 + i * 2) * 0.06 + open * 1.1 + hov * Math.sin(t * 8 + i) * 0.08);
-      tl.rotation.x = Math.sin(t * 1.3 + i) * 0.08 - open * 0.5;
-    });
-    knot.rotation.z = open * Math.sin(T * 12) * 0.4;
-    knot.scale.set(1.15 - open * 0.25, 1 + open * 0.15, 0.85);
-    bow.position.copy(bowDir).multiplyScalar(1.05 + open * 0.12);
-
-    // turnalar
-    if (T >= 0 && T - dt < 0) {
-      // dürtme: dinlenen herkes havalansın, ek turnalar doğsun
-      birds.forEach((b, i) => {
-        if (b.extra) {
-          b.on = true;
-          b.grow = 0;
-          b.phi = i * 1.9 + t;
-          for (let k = 0; k < 40 && !okSpot(b.q, b.phi); k++) b.phi += 0.17;
-          takeoff(b);
-          b.t = D_PEEL * 0.6;
-        } else if (b.t < 0) takeoff(b);
-      });
-    }
-    const flapSp = (red ? 3 : 6.5) * (1 + hov * 0.5);
-    for (let i = 0; i < birds.length; i++) {
-      const b = birds[i];
-      if (!b.on) {
-        cranes.setMatrixAt(i, ZERO);
-        continue;
-      }
-      if (b.t < 0) {
-        b.t += dt * (red ? 0.4 : 1 + hov);
-        if (b.t >= 0) takeoff(b);
-      } else {
-        b.t += dt * sp;
-      }
-      const tt = Math.max(0, b.t);
-      const t1 = D_PEEL;
-      const t2 = t1 + D_FOLD;
-      const t3 = t2 + b.fly;
-      const t4 = t3 + D_LAND;
-      const t5 = t4 + D_OPEN;
-      let fold = 0;
-      let alt = 1.045;
-      let lift = 0;
-      let flap = 0;
-      let phi = b.phi;
-      let pitch = 0;
-      let roll = 0;
-      if (b.t < 0) {
-        // dinlenme: hafif kıpırtı
-        lift = Math.max(0, Math.sin(t * 1.3 + i)) * 0.02;
-      } else if (tt < t1) {
-        const u = tt / t1;
-        lift = Math.sin(u * Math.PI * 0.5) * 0.08;
-        pitch = Math.sin(u * Math.PI) * 0.5;
-      } else if (tt < t2) {
-        const u = (tt - t1) / D_FOLD;
-        fold = ease.inOut(u);
-        lift = 0.08 + u * 0.14;
-        flap = Math.sin(u * Math.PI) * 0.3;
-      } else if (tt < t3) {
-        const u = (tt - t2) / b.fly;
-        fold = 1;
-        const e = u - Math.sin(u * Math.PI * 2) / (Math.PI * 2);
-        phi = b.phi + (b.phi1 - b.phi) * e;
-        lift = 0.22 + Math.sin(u * Math.PI) * 0.3;
-        flap = Math.sin(t * flapSp + b.flapPh) * 0.85 + 0.15;
-        pitch = Math.cos(u * Math.PI) * 0.18;
-        roll = Math.sin(u * Math.PI * 2) * 0.35;
-      } else if (tt < t4) {
-        const u = (tt - t3) / D_LAND;
-        phi = b.phi1;
-        fold = 1;
-        lift = 0.22 * (1 - ease.out(u));
-        flap = Math.sin(t * flapSp * 1.4 + b.flapPh) * (1 - u) * 0.8;
-      } else if (tt < t5) {
-        const u = (tt - t4) / D_OPEN;
-        phi = b.phi1;
-        fold = 1 - ease.inOut(u);
-        lift = 0;
-      } else {
-        // yeni yerinde dinlen
-        b.phi = b.phi1;
-        phi = b.phi;
-        b.t = -(2.5 + ((i * 0.37 + t * 0.13) % 1) * 3);
-        if (b.extra) {
-          b.on = false;
-          cranes.setMatrixAt(i, ZERO);
-          continue;
+  const R = 0.95;
+  const HW = 0.46;
+  const F = -0.28;
+  const TOP = 0.3;
+  const ZB = 0.06;
+  const hullMat = new THREE.MeshStandardMaterial({ map: newsTexture(), roughness: 0.9 });
+  const S = shell(root, bake, {
+    hw: HW,
+    f: F,
+    top: TOP,
+    zb: ZB,
+    hull: hullMat,
+    facade: texMat(
+      canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = NAVY;
+        x.fillRect(0, 0, w, h);
+        x.strokeStyle = 'rgba(255,255,255,0.05)';
+        for (let i = 0; i < w; i += 16) {
+          x.beginPath();
+          x.moveTo(i, 0);
+          x.lineTo(i, h);
+          x.stroke();
         }
-      }
-      if (b.extra) b.grow = damp(b.grow, tt > t4 ? 0 : 1, tt > t4 ? 6 : 10, dt);
-      surf(b.q, phi, DIR, TAN);
-      // uçarken hız yönü
-      X.copy(TAN);
-      alt = 1.045 + lift;
-      P.copy(DIR).multiplyScalar(alt);
-      Y.copy(DIR);
-      X.addScaledVector(Y, -X.dot(Y)).normalize();
-      if (pitch !== 0) {
-        X.addScaledVector(Y, pitch).normalize();
-        Y.addScaledVector(X, -X.dot(Y)).normalize();
-      }
-      if (roll !== 0) {
-        Z.crossVectors(X, Y);
-        Y.multiplyScalar(Math.cos(roll)).addScaledVector(Z, Math.sin(roll));
-      }
-      Z.crossVectors(X, Y);
-      const sc = (0.85 + fold * 0.17) * (b.extra ? b.grow : 1);
-      M.makeBasis(X.multiplyScalar(sc), Y.multiplyScalar(sc), Z.multiplyScalar(sc));
-      M.setPosition(P);
-      cranes.setMatrixAt(i, M);
-      inf[0] = fold;
-      inf[1] = flap * fold;
-      cranes.setMorphAt(i, morphObj);
-    }
-    cranes.instanceMatrix.needsUpdate = true;
-    if (cranes.morphTexture) cranes.morphTexture.needsUpdate = true;
+      }),
+      0.4,
+    ),
+    facadeUV: 1.4,
+    rim: mRed,
+    collar: mDark,
+    floor: texMat(
+      canvasTexture(128, 128, (x, w, h) => {
+        x.fillStyle = '#2A3040';
+        x.fillRect(0, 0, w, h);
+        x.strokeStyle = '#353C4E';
+        x.lineWidth = 2;
+        x.strokeRect(0, 0, w / 2, h / 2);
+        x.strokeRect(w / 2, h / 2, w / 2, h / 2);
+      }),
+      0.5,
+    ),
+    back: texMat(
+      canvasTexture(64, 64, (x, w, h) => {
+        x.fillStyle = '#34405C';
+        x.fillRect(0, 0, w, h);
+      }),
+      0.7,
+    ),
+    left: clay('#2A3550', { rough: 0.7 }),
+    ceil: mDark,
+    corner: 0.04,
+  });
+  const { PZ, zc: ZC } = S;
+
+  /* ---------- ön yüz: logo, ON AIR, LED bandı ---------- */
+  const logo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.34, 0.075),
+    texMat(
+      canvasTexture(340, 75, (x, w, h) => {
+        x.fillStyle = RED;
+        x.fillRect(0, 0, 120, h);
+        x.fillStyle = '#FFFFFF';
+        x.font = '900 40px system-ui';
+        x.fillText('ZERO', 8, 52);
+        x.fillStyle = '#F2F2F2';
+        x.fillRect(120, 0, w - 120, h);
+        x.fillStyle = NAVY;
+        x.fillText('NEWS', 134, 52);
+      }),
+      0.4,
+    ),
+  );
+  logo.position.set(-0.17, TOP + 0.1, PZ + 0.034);
+  root.add(logo);
+  const onAirMat = new THREE.MeshBasicMaterial({
+    map: canvasTexture(200, 70, (x, w, h) => {
+      x.fillStyle = '#FFFFFF';
+      x.beginPath();
+      x.roundRect(2, 2, w - 4, h - 4, 14);
+      x.fill();
+      x.fillStyle = '#1A0A0A';
+      x.font = '900 40px system-ui';
+      x.textAlign = 'center';
+      x.fillText('ON AIR', w / 2, 50);
+    }),
+  });
+  const onAir = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.052), onAirMat);
+  onAir.position.set(0.25, TOP + 0.1, PZ + 0.04);
+  root.add(onAir);
+  bake.put(mDark, rbox(0.165, 0.066, 0.03, 0.01), 0.25, TOP + 0.1, PZ + 0.022);
+  const onAirH = halo(RED, 0.3, 0);
+  onAirH.position.set(0.25, TOP + 0.1, PZ + 0.06);
+  root.add(onAirH);
+  // LED bandı
+  const tickC = liveCanvas(1024, 64);
+  const ticker = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.056), tickC.mat);
+  ticker.position.set(0, F - 0.085, PZ + 0.034);
+  root.add(ticker);
+  bake.put(mDark, rbox(0.93, 0.08, 0.02, 0.008), 0, F - 0.085, PZ + 0.02);
+  // pencere çerçevesi
+  bake.put(mSteel, rbox(HW * 2 + 0.04, 0.02, 0.03, 0.006), 0, TOP + 0.01, PZ + 0.025);
+  bake.put(mSteel, rbox(HW * 2 + 0.04, 0.02, 0.03, 0.006), 0, F - 0.01, PZ + 0.025);
+  bake.put(mSteel, rbox(0.02, TOP - F + 0.04, 0.03, 0.006), -HW - 0.01, (TOP + F) / 2, PZ + 0.025);
+  bake.put(mSteel, rbox(0.02, TOP - F + 0.04, 0.03, 0.006), HW + 0.01, (TOP + F) / 2, PZ + 0.025);
+
+  /* ---------- oda: arka duvar dünya haritası ---------- */
+  const mapC = liveCanvas(512, 256);
+  const mapScr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), mapC.mat);
+  mapScr.position.set(0.02, 0.1, ZB + 0.01);
+  root.add(mapScr);
+  bake.put(mDark, rbox(0.52, 0.27, 0.01, 0.006), 0.02, 0.1, ZB + 0.003);
+  const mapH = halo(CYAN, 0.6, 0.08);
+  mapH.position.set(0.02, 0.1, ZB + 0.08);
+  root.add(mapH);
+
+  /* ---------- sunucu masası ---------- */
+  const DX = 0.05;
+  const DZ = ZC + 0.02;
+  const DY = F + 0.11;
+  const deskShape = new THREE.Shape();
+  deskShape.absarc(0, 0, 0.2, Math.PI * 0.15, Math.PI * 0.85, false);
+  deskShape.absarc(0, 0, 0.12, Math.PI * 0.85, Math.PI * 0.15, true);
+  const deskTop = new THREE.ExtrudeGeometry(deskShape, { depth: 0.012, bevelEnabled: false, curveSegments: 20 });
+  deskTop.rotateX(Math.PI / 2);
+  bake.put(mWhite, deskTop, DX, DY + 0.006, DZ + 0.2);
+  const deskFront = new THREE.CylinderGeometry(0.195, 0.195, DY - F, 28, 1, true, -Math.PI * 0.35, Math.PI * 0.7);
+  bake.put(mNavy, deskFront, DX, (DY + F) / 2, DZ + 0.2 - 0.0, 0, Math.PI, 0);
+  const deskLogo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.09, 0.04),
+    new THREE.MeshBasicMaterial({
+      map: canvasTexture(180, 80, (x, w, h) => {
+        x.fillStyle = RED;
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#FFFFFF';
+        x.font = '900 34px system-ui';
+        x.textAlign = 'center';
+        x.fillText('ZN', w / 2, 54);
+      }),
+    }),
+  );
+  deskLogo.position.set(DX, (DY + F) / 2, DZ + 0.2 - 0.193 + 0.0);
+  deskLogo.position.z = DZ + 0.2 - 0.195 + 0.001;
+  root.add(deskLogo);
+  // masa üzeri: kağıtlar, mikrofon, laptop
+  bake.put(mWhite, new THREE.BoxGeometry(0.04, 0.003, 0.03), DX - 0.04, DY + 0.014, DZ + 0.04, 0, 0.2);
+  bake.put(mDark, new THREE.CylinderGeometry(0.002, 0.003, 0.04, 6), DX + 0.05, DY + 0.032, DZ + 0.04);
+  bake.put(mDark, new THREE.SphereGeometry(0.008, 8, 6), DX + 0.05, DY + 0.054, DZ + 0.04);
+  bake.put(mSteel, rbox(0.06, 0.004, 0.04, 0.002), DX, DY + 0.014, DZ + 0.02);
+  bake.put(mSteel, rbox(0.06, 0.04, 0.004, 0.002), DX, DY + 0.034, DZ + 0.0, -0.25);
+
+  /* ---------- yan masa: daktilo + gazete yığını (sağ) ---------- */
+  const TX = 0.33;
+  const TZ = ZB + 0.12;
+  const TY = F + 0.12;
+  bake.put(mWood, rbox(0.17, 0.012, 0.11, 0.004), TX, TY, TZ);
+  for (const [lx, lz] of [
+    [-0.075, -0.045],
+    [0.075, -0.045],
+    [-0.075, 0.045],
+    [0.075, 0.045],
+  ])
+    bake.put(mWood, new THREE.CylinderGeometry(0.005, 0.005, TY - F, 6), TX + lx, (TY + F) / 2, TZ + lz);
+  const mType = clay('#2D3A2E', { rough: 0.35 });
+  bake.put(mType, rbox(0.09, 0.035, 0.07, 0.012), TX - 0.02, TY + 0.024, TZ + 0.01);
+  bake.put(
+    mDark,
+    new THREE.CylinderGeometry(0.01, 0.01, 0.1, 12),
+    TX - 0.02,
+    TY + 0.048,
+    TZ - 0.015,
+    0,
+    0,
+    Math.PI / 2,
+  );
+  for (let r = 0; r < 3; r++)
+    for (let k = 0; k < 7; k++)
+      bake.put(
+        mWhite,
+        new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 8),
+        TX - 0.05 + k * 0.01,
+        TY + 0.03 + r * 0.004,
+        TZ + 0.03 + r * -0.01,
+        -0.5,
+      );
+  const paper = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.06, 0.08),
+    new THREE.MeshStandardMaterial({ color: '#FAF8F2', roughness: 0.9, side: THREE.DoubleSide }),
+  );
+  paper.position.set(TX - 0.02, TY + 0.075, TZ - 0.02);
+  paper.rotation.x = -0.2;
+  root.add(paper);
+  const mPaper = clay('#E3E0D8', { rough: 0.9 });
+  for (let i = 0; i < 5; i++)
+    bake.put(
+      mPaper,
+      new THREE.BoxGeometry(0.05, 0.006, 0.07),
+      TX + 0.055,
+      TY + 0.01 + i * 0.006,
+      TZ + 0.01,
+      0,
+      (i % 2 ? 1 : -1) * 0.08,
+    );
+
+  /* ---------- stüdyo kamerası (sol önde) ---------- */
+  const CX = -0.28;
+  const CZ = ZC + 0.1;
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    const foot = new THREE.Vector3(CX + Math.cos(a) * 0.06, F, CZ + Math.sin(a) * 0.06);
+    const topP = new THREE.Vector3(CX, F + 0.14, CZ);
+    const d = topP.clone().sub(foot);
+    const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), d, new THREE.Vector3(0, 1, 0));
+    const q = new THREE.Quaternion()
+      .setFromRotationMatrix(m)
+      .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+    const mid = foot.clone().add(topP).multiplyScalar(0.5);
+    bake.putM(
+      mDark,
+      new THREE.CylinderGeometry(0.004, 0.004, d.length(), 5),
+      new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)),
+    );
+  }
+  const cam = new THREE.Group();
+  cam.position.set(CX, F + 0.16, CZ);
+  root.add(cam);
+  cam.add(new THREE.Mesh(rbox(0.08, 0.05, 0.06, 0.008), mDark));
+  const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.05, 14), mDark);
+  lensBarrel.rotation.z = Math.PI / 2;
+  lensBarrel.position.x = 0.06;
+  cam.add(lensBarrel);
+  const tally = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: RED }));
+  tally.position.set(0, 0.03, 0);
+  cam.add(tally);
+  const tallyH = halo(RED, 0.06, 0);
+  tallyH.position.copy(tally.position);
+  cam.add(tallyH);
+  cam.rotation.y = -0.5;
+
+  /* ---------- tavan truss + spotlar ---------- */
+  bake.put(mSteel, new THREE.BoxGeometry(HW * 2 - 0.02, 0.012, 0.012), 0, TOP - 0.03, ZC);
+  bake.put(mSteel, new THREE.BoxGeometry(HW * 2 - 0.02, 0.012, 0.012), 0, TOP - 0.03, ZC + 0.04);
+  const spots: { s: THREE.Sprite; c: { cone: THREE.Mesh; m: THREE.MeshBasicMaterial } }[] = [];
+  for (const sx of [-0.2, 0.05, 0.3]) {
+    bake.put(mDark, new THREE.CylinderGeometry(0.018, 0.022, 0.04, 12), sx, TOP - 0.06, ZC + 0.02, 0.4);
+    const sp = halo('#FFF6E0', 0.14, 0.2);
+    sp.position.set(sx, TOP - 0.08, ZC + 0.03);
+    root.add(sp);
+    const c = lightCone('#FFF6E0', 0.02, 0.1, 0.22);
+    c.cone.position.set(sx, TOP - 0.19, ZC + 0.06);
+    c.cone.rotation.x = 0.35;
+    root.add(c.cone);
+    spots.push({ s: sp, c });
   }
 
+  /* ---------- tepe: uydu çanağı + anten direği ---------- */
+  const DF = frame(V(0.3, 1, 0.05), 0.93);
+  bake.frame.copy(DF);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.06, 0.08, 0.04, 16), 0, 0, 0.02, Math.PI / 2);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.018, 0.022, 0.12, 10), 0, 0, 0.1, Math.PI / 2);
+  bake.frame.identity();
+  const dishYaw = new THREE.Group();
+  place(dishYaw, DF.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.16)));
+  root.add(dishYaw);
+  const dishTilt = new THREE.Group();
+  dishYaw.add(dishTilt);
+  const dishG = new THREE.LatheGeometry(
+    Array.from({ length: 12 }, (_, i) => new THREE.Vector2((i / 11) * 0.17, ((i / 11) * 0.17) ** 2 * 2)),
+    32,
+  );
+  const dish = new THREE.Mesh(dishG, clay('#E8EAEE', { side: THREE.DoubleSide, rough: 0.5 }));
+  dish.rotation.x = Math.PI / 2;
+  dishTilt.add(dish);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.15, 4), mSteel);
+  arm.rotation.x = Math.PI / 2;
+  arm.position.z = 0.075;
+  dishTilt.add(arm);
+  const lnbMat = new THREE.MeshBasicMaterial({ color: RED });
+  const lnb = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.025, 10), lnbMat);
+  lnb.rotation.x = Math.PI / 2;
+  lnb.position.z = 0.15;
+  dishTilt.add(lnb);
+  const waves = [0, 1, 2].map(() => {
+    const m = new THREE.MeshBasicMaterial({
+      color: CYAN,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.004, 4, 32), m);
+    dishTilt.add(r);
+    return { r, m };
+  });
+  const AF = frame(V(-0.4, 1, -0.1), 0.93);
+  bake.frame.copy(AF);
+  bake.put(mDark, new THREE.CylinderGeometry(0.03, 0.04, 0.03, 10), 0, 0, 0.015, Math.PI / 2);
+  bake.put(mSteel, new THREE.CylinderGeometry(0.006, 0.01, 0.42, 6), 0, 0, 0.23, Math.PI / 2);
+  for (let i = 0; i < 4; i++)
+    bake.put(mSteel, new THREE.BoxGeometry(0.1 - i * 0.02, 0.005, 0.005), 0, 0, 0.12 + i * 0.08);
+  bake.frame.identity();
+  const beaconMat = new THREE.MeshBasicMaterial({ color: RED });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), beaconMat);
+  place(beacon, AF.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.445)));
+  root.add(beacon);
+  const beaconH = halo(RED, 0.14, 0);
+  beaconH.position.copy(beacon.position);
+  root.add(beaconH);
+
+  /* ---------- manşet halkası ---------- */
+  const ringC = liveCanvas(2048, 64);
+  ringC.tex.wrapS = THREE.RepeatWrapping;
+  ringC.tex.repeat.x = 3;
+  const ringG = new THREE.Group();
+  ringG.rotation.set(0.28, 0, -0.14);
+  root.add(ringG);
+  const ringMat = new THREE.MeshBasicMaterial({ map: ringC.tex, side: THREE.DoubleSide, transparent: true });
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.34, 0.07, 160, 1, true), ringMat);
+  ringG.add(ring);
+  const drawRing = (red: number) => {
+    const x = ringC.x;
+    x.fillStyle = red > 0.5 ? '#3A0E10' : '#101624';
+    x.fillRect(0, 0, 2048, 64);
+    x.fillStyle = red > 0.5 ? '#FFD9D9' : AMBER;
+    x.font = 'bold 34px monospace';
+    let px = 10;
+    const items = red > 0.5 ? Array(6).fill('SON DAKİKA · BREAKING NEWS') : HEADLINES;
+    for (const hd of items) {
+      if (px + x.measureText(hd).width > 2040) break;
+      x.fillText(hd, px, 44);
+      px += x.measureText(hd).width + 30;
+      x.fillStyle = RED;
+      x.fillText('●', px - 24, 44);
+      x.fillStyle = red > 0.5 ? '#FFD9D9' : AMBER;
+    }
+    ringC.tex.needsUpdate = true;
+  };
+  drawRing(0);
+
+  /* ---------- yörünge: yayın uydusu ---------- */
+  const sat = new THREE.Group();
+  root.add(sat);
+  sat.add(new THREE.Mesh(rbox(0.08, 0.08, 0.1, 0.01), clay('#D9B45A', { rough: 0.3 })));
+  const panelTex = canvasTexture(128, 64, (x, w, h) => {
+    x.fillStyle = '#1D3A6B';
+    x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#7FA6D8';
+    x.lineWidth = 2;
+    for (let i = 0; i <= w; i += 16) {
+      x.beginPath();
+      x.moveTo(i, 0);
+      x.lineTo(i, h);
+      x.stroke();
+    }
+    for (let j = 0; j <= h; j += 16) {
+      x.beginPath();
+      x.moveTo(0, j);
+      x.lineTo(w, j);
+      x.stroke();
+    }
+  });
+  const panelMat = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.3, metalness: 0.4 });
+  for (const s of [-1, 1]) {
+    const pnl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.006, 0.08), panelMat);
+    pnl.position.x = s * 0.15;
+    sat.add(pnl);
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), mSteel);
+    strut.rotation.z = Math.PI / 2;
+    strut.position.x = s * 0.045;
+    sat.add(strut);
+  }
+  const satDish = new THREE.Mesh(
+    new THREE.SphereGeometry(0.04, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3),
+    clay('#ECEDEF', { side: THREE.DoubleSide }),
+  );
+  satDish.position.y = -0.07;
+  satDish.rotation.x = Math.PI;
+  sat.add(satDish);
+
+  /* ---------- uçan gazeteler ---------- */
+  const flyTex = newsTexture();
+  const flyers = [0, 1, 2, 3].map((k) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.12, 0.085),
+      new THREE.MeshStandardMaterial({ map: flyTex, side: THREE.DoubleSide, roughness: 0.9 }),
+    );
+    m.visible = false;
+    root.add(m);
+    return { m, dir: new THREE.Vector3(-0.6 + k * 0.4, 0.4 + (k % 2) * 0.2, 1).normalize(), spin: 3 + k };
+  });
+
+  bake.build(root);
+
+  /* ================= durum ================= */
+  const DUR = 4;
+  const shot = new OneShot(DUR);
+  let tickAcc = 1;
+  let tickX = 0;
+  let mapAcc = 1;
+  let ringRed = 0;
+  let dishA = 0;
+  const tickTextW = { w: 0 };
+
+  const show = newsShow(root, new THREE.Vector3().setFromMatrixPosition(DF));
   return {
     group,
-    update,
     poke() {
-      if (pokeAnim.on && pokeAnim.p < 0.8) return;
-      pokeAnim.start();
-      pulseT = 0;
+      shot.start();
+    },
+    update(s) {
+      const { dt, t, night, reduce } = s;
+      const hv = s.hover;
+      const rm = reduce ? 0.2 : 1;
+      const p = shot.tick(dt);
+      const poking = p >= 0;
+      const tau = poking ? p * DUR : -1;
+      const breaking = poking ? smooth(0, 0.25, tau) * (1 - smooth(3.3, 4, tau)) : 0;
+      const speed = 1 + hv * 0.8;
+
+      // LED bandı
+      tickX += dt * 70 * speed * (poking ? 1.6 : 1);
+      tickAcc += dt;
+      if (tickAcc > 0.05) {
+        tickAcc = 0;
+        const x = tickC.x;
+        x.fillStyle = breaking > 0.5 ? '#3A0E10' : '#0B0F18';
+        x.fillRect(0, 0, 1024, 64);
+        x.font = 'bold 36px monospace';
+        const txt =
+          breaking > 0.5 ? 'SON DAKİKA ● BREAKING ● SON DAKİKA ● BREAKING ● ' : HEADLINES.join('   ●   ') + '   ●   ';
+        tickTextW.w = x.measureText(txt).width;
+        const off = tickX % tickTextW.w;
+        x.fillStyle = breaking > 0.5 ? '#FFD9D9' : AMBER;
+        x.fillText(txt, -off, 46);
+        x.fillText(txt, -off + tickTextW.w, 46);
+        // LED nokta dokusu
+        x.fillStyle = 'rgba(0,0,0,0.35)';
+        for (let i = 0; i < 1024; i += 4) x.fillRect(i, 0, 1, 64);
+        for (let j = 0; j < 64; j += 4) x.fillRect(0, j, 1024, 1);
+        tickC.tex.needsUpdate = true;
+      }
+      tickC.mat.color.setScalar(0.85 + night * 0.15);
+
+      // harita ekranı
+      mapAcc += dt;
+      if (mapAcc > 0.1) {
+        mapAcc = 0;
+        drawMap(mapC.x, mapC.w, mapC.h, t * speed, breaking);
+        mapC.tex.needsUpdate = true;
+      }
+      mapC.mat.color.setScalar(0.85 + night * 0.15);
+      (mapH.material as THREE.SpriteMaterial).opacity = 0.03 + night * 0.12;
+
+      // ON AIR
+      const onLv = poking ? (Math.sin(tau * 14) > 0 ? 1 : 0.3) : 0.85;
+      onAirMat.color
+        .set(RED)
+        .lerp(new THREE.Color('#FFFFFF'), 0.1)
+        .multiplyScalar(0.4 + onLv * 0.6);
+      (onAirH.material as THREE.SpriteMaterial).opacity = onLv * (0.05 + night * 0.35);
+      (tallyH.material as THREE.SpriteMaterial).opacity = 0.2 + night * 0.5;
+
+      // spotlar
+      spots.forEach(({ s: sp, c }, k) => {
+        (sp.material as THREE.SpriteMaterial).opacity = 0.08 + night * 0.3;
+        c.m.opacity = 0.02 + night * 0.07 + (poking ? breaking * 0.05 * (k === 1 ? 1 : 0.5) : 0);
+      });
+
+      // daktilo: tıklamada kağıt yukarı ilerler, gazete yığını
+      paper.position.y = TY + 0.075 + (poking ? smooth(0.3, 2.8, tau) * 0.03 : 0);
+
+      // kamera hafif pan
+      cam.rotation.y = -0.5 + Math.sin(t * 0.3) * 0.1 * rm;
+
+      // çanak
+      dishA += dt * (0.25 + (poking ? breaking * 2 : 0)) * rm;
+      dishYaw.rotation.z = Math.sin(dishA) * 0.9;
+      dishTilt.rotation.x = 0.55 + Math.sin(dishA * 0.6) * 0.15;
+      lnbMat.color.set(RED).multiplyScalar(0.5 + 0.5 * Math.sin(t * 4));
+      waves.forEach(({ r, m }, k) => {
+        const u = (t * (poking ? 1.6 : 0.6) + k / 3) % 1;
+        r.position.z = 0.15 + u * 0.35;
+        r.scale.setScalar(0.5 + u * 2.5);
+        m.opacity = (1 - u) * (poking ? 0.8 : 0.15 + night * 0.25);
+      });
+      const blink = Math.sin(t * 2.5) > 0.6 ? 1 : 0.15;
+      beaconMat.color.set(RED).multiplyScalar(0.4 + blink * 0.6);
+      (beaconH.material as THREE.SpriteMaterial).opacity = blink * (0.1 + night * 0.6);
+
+      // manşet halkası
+      const wantRed = breaking > 0.5 ? 1 : 0;
+      if (wantRed !== ringRed) {
+        ringRed = wantRed;
+        drawRing(ringRed);
+      }
+      ringC.tex.offset.x = (t * 0.02 * speed) % 1;
+      ringMat.color.setScalar(0.85 + night * 0.15);
+      ringG.rotation.y = t * 0.03 * rm;
+
+      // uydu
+      const sa = t * 0.25 * rm + 0.8;
+      sat.position.set(Math.cos(sa) * 1.3, 0.78 + Math.sin(sa * 0.7) * 0.08, Math.sin(sa) * 1.3);
+      sat.rotation.set(0.3, -sa, Math.sin(t * 0.5) * 0.2);
+
+      // uçan gazeteler
+      flyers.forEach((f, k) => {
+        const kk = tau - 0.5 - k * 0.2;
+        if (!poking || kk < 0 || kk > 2.4) {
+          f.m.visible = false;
+          return;
+        }
+        f.m.visible = true;
+        const u = kk / 2.4;
+        f.m.position.copy(f.dir).multiplyScalar(0.3 + u * 1.3);
+        f.m.position.z += PZ - 0.2;
+        f.m.position.y += Math.sin(u * Math.PI) * 0.1;
+        f.m.rotation.set(kk * f.spin * 0.5, kk * f.spin, kk * 1.5);
+        f.m.scale.setScalar(Math.min(1, kk * 4) * (1 - smooth(0.8, 1, u)) + 0.001);
+      });
+
+      show(tau, s);
+      bodyMotion(root, t, tau, rm, reduce, -0.25, 0.1);
     },
   };
 }
