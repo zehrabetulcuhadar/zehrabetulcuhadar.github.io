@@ -16,6 +16,8 @@ import art from './art';
 import magazine from './magazine';
 import sun from './sun';
 import moon from './moon';
+import garage from './garage';
+import globe from './globe';
 
 /** Gezegen anahtarı → karakter üreticisi. */
 export const CHARACTERS: Record<string, () => Character> = {
@@ -36,4 +38,6 @@ export const CHARACTERS: Record<string, () => Character> = {
   magazine,
   sun,
   moon,
+  garage,
+  globe,
 };

@@ -1,11 +1,13 @@
 import { L, lang, setLang, translate } from './i18n';
 import { themeScene } from './theme-switch';
+import { langScene } from './lang-switch';
+import { startRocketCursor } from './rocket-cursor';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { Galaxy, type Theme } from './galaxy/scene';
 import type { PlanetBody } from './galaxy/planets';
 import { confetti } from './galaxy/effects';
-import { birthday, playlists, posts, topics } from '../data/site';
+import { birthday, neighbors, playlists, posts, topics } from '../data/site';
 import { ScopeIntro } from './galaxy/scope3d';
 import { introWanted, runIntro } from './intro';
 
@@ -113,6 +115,23 @@ const reveal = (x: number, y: number, t: Theme) => {
   vt.finished.finally(() => root.classList.remove('vt'));
 };
 
+/* ---------- telefonda kart: aşağıdan çekmece (kapalıyken yalnızca başlık görünür) ---------- */
+const phone = matchMedia('(max-width: 699px)');
+const setSheet = (open: boolean) => {
+  root.classList.toggle('sheet-open', open);
+  document.querySelectorAll<HTMLElement>('.grip').forEach((g) => g.setAttribute('aria-expanded', String(open)));
+  if (!open) document.querySelectorAll<HTMLElement>('main > section .panel-in').forEach((p) => (p.scrollTop = 0));
+};
+document.querySelectorAll<HTMLElement>('main > section .panel').forEach((panel) => {
+  panel.addEventListener('click', (e) => {
+    if (!phone.matches) return;
+    const t = e.target as HTMLElement;
+    const open = root.classList.contains('sheet-open');
+    if (t.closest('.grip')) setSheet(!open);
+    else if (!open && !t.closest('a, button')) setSheet(true);
+  });
+});
+
 /* ---------- galaksi ---------- */
 let galaxy: Galaxy | null = null;
 const drawer = $('drawer');
@@ -142,6 +161,7 @@ const setSection = (i: number) => {
     else a.removeAttribute('aria-current');
   });
   section = i;
+  root.classList.remove('sheet-open');
   if (i !== 3) closeDrawer();
 };
 try {
@@ -160,6 +180,8 @@ try {
   if (shortIntro) galaxy.bigBang();
   galaxy.setTheme((root.getAttribute('data-theme') as Theme) || 'day');
   if (import.meta.env.DEV) (window as unknown as { __g: Galaxy }).__g = galaxy;
+  // fareli ekranlarda galaksinin üstünde roket imleç (yörünge kilidi ve iniş)
+  startRocketCursor(galaxy);
 } catch {
   // WebGL yoksa sayfa metin olarak çalışmaya devam eder
 }
@@ -252,6 +274,7 @@ function lockScroll(key: string, on: boolean) {
 const KIND: Record<string, string> = {
   topic: 'Konu gezegeni',
   hobby: 'Hobilerim',
+  neighbor: 'Komşu galaksi',
   about: 'Bölüm',
   growth: 'Bölüm',
   contact: 'Bölüm',
@@ -367,7 +390,7 @@ const loadSpApi = () =>
     document.head.append(sc);
     setTimeout(() => fail(new Error('spotify api timeout')), 7000);
   }));
-const playerH = () => (innerWidth < 900 ? 152 : Math.round(Math.min(352, Math.max(152, innerHeight * 0.78 - 500))));
+const playerH = () => (innerWidth < 700 ? 152 : Math.round(Math.min(352, Math.max(152, innerHeight * 0.78 - 500))));
 function npPaint() {
   const on = !!np.id;
   const inMusic = drawer.classList.contains('music') && drawer.classList.contains('open');
@@ -707,6 +730,30 @@ function playRecord(btn: HTMLElement) {
   });
 }
 
+/**
+ * Komşu gezegenin kartı: yalnızca sitesine giden "ziyaret et" bağlantısı. Site hakkında bilgi yazılmaz;
+ * adres ve başlık derleme sırasında sitenin kendisinden okunur (#nb-data, bkz. src/data/neighbors.ts).
+ */
+type NbInfo = { id: string; url: string; host: string; title: string };
+const nbInfo: NbInfo[] = (() => {
+  try {
+    return JSON.parse(document.getElementById('nb-data')?.textContent || '[]') as NbInfo[];
+  } catch {
+    return [];
+  }
+})();
+function neighborCard(b: PlanetBody) {
+  const base = neighbors.find((x) => x.id === b.opts.nb);
+  if (!base) return '';
+  const n = nbInfo.find((x) => x.id === base.id) ?? { url: base.url, host: new URL(base.url).host, title: '' };
+  return (
+    (n.title ? `<p class="nb-role">${esc(n.title)}</p>` : '') +
+    `<p class="lead">${L('Başka bir galaksiden komşu bir gezegen. Neler yaptığını en güncel hâliyle kendi sitesinde bulabilirsin.')}</p>` +
+    `<a class="go nb-visit" href="${encodeURI(n.url)}" target="_blank" rel="noopener">${L('Komşu gezegeni ziyaret et')} <span aria-hidden="true">↗</span></a>` +
+    `<p class="nb-host">${esc(n.host)}</p>`
+  );
+}
+
 function showInspect(b: PlanetBody | null, i: number, n: number) {
   inspBody = b;
   if (!b) {
@@ -735,15 +782,17 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
           .join('')
       : sec
         ? `<p class="lead">${L('Bu gezegen sitenin bir bölümünü taşıyor.')}</p><button type="button" class="go" data-go="${sec}">${L('Bölüme git →')}</button>`
-        : b.opts.key === 'topic'
-          ? `<p class="lead">${L('Bu gezegenin yıldızları yolda. İlk yazı geldiğinde burada görünecek.')}</p>`
-          : b.opts.char === 'music' && playlists.length
-            ? musicShelf()
-            : b.opts.char === 'art'
-              ? `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>` +
-                `<div class="vangogh" aria-hidden="true"><i></i><i></i><i></i><b></b></div>` +
-                `<p class="vg-cap">${lang === 'en' ? 'My favourite painter is Van Gogh. The swirls of The Starry Night suit this galaxy too.' : 'Favori ressamım Van Gogh. Yıldızlı Gece’nin girdapları bu galaksiye de yakışıyor.'}</p>`
-              : `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>`);
+        : b.opts.key === 'neighbor'
+          ? neighborCard(b)
+          : b.opts.key === 'topic'
+            ? `<p class="lead">${L('Bu gezegenin yıldızları yolda. İlk yazı geldiğinde burada görünecek.')}</p>`
+            : b.opts.char === 'music' && playlists.length
+              ? musicShelf()
+              : b.opts.char === 'art'
+                ? `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>` +
+                  `<div class="vangogh" aria-hidden="true"><i></i><i></i><i></i><b></b></div>` +
+                  `<p class="vg-cap">${lang === 'en' ? 'My favourite painter is Van Gogh. The swirls of The Starry Night suit this galaxy too.' : 'Favori ressamım Van Gogh. Yıldızlı Gece’nin girdapları bu galaksiye de yakışıyor.'}</p>`
+                : `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>`);
   if (b.opts.char === 'music' && playlists.length) {
     loadCovers();
     dressDeck();
@@ -924,6 +973,47 @@ const goTo = (i: number) => {
   }, 350); // önce yazılar solar, sonra kaydırma anında yapılır
 };
 
+/* ---------- telefonda sağa/sola kaydırınca bölüm değişir (hikâye gibi) ---------- */
+const sideScroll = (el: Element | null) => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.matches('input, textarea, select, .drawer, .scope, [data-noswipe]')) return true;
+    const cs = getComputedStyle(el);
+    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
+  }
+  return false;
+};
+{
+  let sx = 0,
+    sy = 0,
+    st = 0,
+    ok = false;
+  addEventListener(
+    'touchstart',
+    (e) => {
+      const t = e.touches[0];
+      ok = e.touches.length === 1 && phone.matches && !root.classList.contains('locked') && !sideScroll(e.target as Element);
+      sx = t.clientX;
+      sy = t.clientY;
+      st = performance.now();
+    },
+    { passive: true, capture: true },
+  );
+  addEventListener(
+    'touchend',
+    (e) => {
+      if (!ok) return;
+      ok = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx,
+        dy = t.clientY - sy;
+      if (performance.now() - st > 900 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      const to = section + (dx < 0 ? 1 : -1);
+      if (to >= 0 && to < secEls.length) goTo(to);
+    },
+    { passive: true, capture: true },
+  );
+}
+
 /* ---------- gözlemevi ----------
    Tıklayınca kilden bir teleskop ortaya gelir, ayağının üzerinde döner ve biz göz merceğine yaklaşırız.
    Mercekte bir gezegen görünür; çevresindeki halkayı çevirerek bütün gezegenler tek tek gezilir. */
@@ -1017,14 +1107,14 @@ const startPlanet = () => {
   const i = bodies.findIndex((b) => b.opts.key === key);
   return i < 0 ? 0 : i;
 };
-const openScope = async () => {
+const openScope = async (at?: number) => {
   if (scopeOpen || !galaxy || exploring || root.classList.contains('reading')) return;
   if (galaxy.inspecting) galaxy.inspect(null);
   scopeOpen = true;
   clearTimers();
   lockScroll('scope', true);
   telescope.setAttribute('aria-expanded', 'true');
-  const start = startPlanet();
+  const start = at ?? startPlanet();
   const g = lensGeom();
   const tr = telescope.getBoundingClientRect();
   scope.hidden = false;
@@ -1089,6 +1179,20 @@ const closeScope = (then?: () => void) => {
   });
 };
 telescope.addEventListener('click', () => (scopeOpen ? closeScope() : openScope()));
+/* Komşuları gözetle: teleskop komşu galaksiye döner; tekrar basınca öbür komşuya geçer */
+const nbIdx = bodies.map((b, i) => (b.opts.key === 'neighbor' ? i : -1)).filter((i) => i >= 0);
+const scopeNb = document.getElementById('scope-nb');
+if (scopeNb && nbIdx.length) {
+  scopeNb.addEventListener('click', () => {
+    const k = nbIdx.indexOf(scopeIdx);
+    scopeTo(nbIdx[(k + 1) % nbIdx.length]);
+  });
+} else scopeNb?.remove();
+/** Bana ulaşın'daki Komşularım düğmesi: gözlemevini o komşuya dönük açar. */
+const watchNeighbor = (id: string) => {
+  const i = bodies.findIndex((b) => b.opts.nb === id);
+  if (i >= 0) void openScope(i);
+};
 $('scope-x').addEventListener('click', () => closeScope());
 $('scope-prev').addEventListener('click', () => scopeTo(scopeIdx - 1));
 $('scope-next').addEventListener('click', () => scopeTo(scopeIdx + 1));
@@ -1455,7 +1559,8 @@ reader.addEventListener('click', (e) => {
 {
   const btn = $('lang');
   btn.dataset.lang = lang;
-  // gezegen = şimdiki dil, etrafında dönen ay = diğer dil; tıklayınca yer değiştirirler
+  // pencerede şimdiki dilin şehri; tıklayınca kâğıt uçak geçer, manzara diğer dilin şehrine kayar
+  langScene($('lang-scene'), lang);
   $('lg-cur').textContent = lang.toUpperCase();
   $('lg-other').textContent = lang === 'tr' ? 'EN' : 'TR';
   btn.title = lang === 'tr' ? 'Switch to English' : 'Türkçeye geç';
@@ -1476,6 +1581,11 @@ reader.addEventListener('click', (e) => {
   });
 }
 void translate;
+
+/* ---------- Komşularım: Bana ulaşın bölümündeki "gözetle" düğmesi gözlemevini o komşuya dönük açar ---------- */
+document
+  .querySelectorAll<HTMLElement>('[data-nb]')
+  .forEach((el) => el.addEventListener('click', () => watchNeighbor(el.dataset.nb!)));
 
 /* ---------- açılışı yeniden izle ---------- */
 document.querySelectorAll<HTMLElement>('[data-replay]').forEach((el) =>

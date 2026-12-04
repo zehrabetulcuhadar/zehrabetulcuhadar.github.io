@@ -6,12 +6,20 @@ import '../styles/round3.css';
 import '../styles/intro-ide.css';
 import '../styles/ui.css';
 import '../styles/theme-switch.css';
+import '../styles/neighbors.css';
 import { experience, skills, links, badgeColors, sections } from '../data/site';
+import { loadNeighbors } from '../data/neighbors';
 import { loadSky, skyIndex } from '../data/sky';
 import { homeLd } from '../data/seo';
 
 // Yazı listesi learning-sky deposundan gelir; sayfaya küçük bir JSON olarak gömülür.
 const skyJson = JSON.stringify(skyIndex(await loadSky())).replace(/</g, '\\u003c');
+// Komşu siteler: güncel adres ve başlık derlemede sitenin kendisinden okunur (okunamazsa kayıtlı adres).
+const nbs = await loadNeighbors();
+const nbJson = JSON.stringify(nbs.map(({ id, url, host, title }) => ({ id, url, host, title }))).replace(
+  /</g,
+  '\\u003c',
+);
 
 const pastel = (hex: string, a = 0.5) => {
   const n = parseInt(hex.slice(1), 16);
@@ -35,6 +43,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   jsonld={homeLd}
 >
   <script type="application/json" id="sky-data" set:html={skyJson} />
+  <script type="application/json" id="nb-data" set:html={nbJson} />
   <Intro />
   <canvas id="galaxy" aria-hidden="true"></canvas>
   <div id="labels" class="labels" aria-hidden="true"></div>
@@ -45,9 +54,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     >
     <div class="top-actions">
       <button class="lang" id="lang" type="button" aria-label="Dil / Language">
-        <span class="ln-orbit" aria-hidden="true"></span>
-        <span class="ln-moon"><span><b id="lg-other">EN</b></span></span>
-        <span class="ln-planet"><b id="lg-cur">TR</b></span>
+        <span class="lg-scene" id="lang-scene" aria-hidden="true"></span>
+        <span class="lg-tag" aria-hidden="true"><b id="lg-cur">TR</b><b id="lg-other">EN</b></span>
       </button>
       <button class="theme" id="theme" type="button" aria-label="Gece ve gündüz arasında geç">
         <span class="ts-scene" id="theme-scene" aria-hidden="true"></span>
@@ -112,6 +120,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         <button type="button" id="scope-go" class="scope-go">Yakından incele</button>
         <button type="button" id="scope-next" aria-label="Sonraki gezegen">›</button>
       </div>
+      <button type="button" id="scope-nb" class="scope-nb">Komşuları gözetle</button>
       <p class="scope-hint">
         <span class="mouse">Halkayı çevir ya da ← → ile gezegenler arasında dolaş</span>
         <span class="touch">Halkayı parmağınla çevir, gezegenler arasında dolaş</span>
@@ -149,6 +158,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="hakkimda" style={`--tone:${tones[1]}`} data-sec="1" aria-labelledby="h-about">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
         <div class="panel-in">
           <p class="eyebrow">Hakkımda</p>
           <h2 id="h-about">Yazılım geliştirme uzmanıyım.</h2>
@@ -208,6 +218,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="gelisim" style={`--tone:${tones[2]}`} data-sec="2" aria-labelledby="h-growth">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
         <div class="panel-in">
           <p class="eyebrow">Gelişim alanım</p>
           <h2 id="h-growth">Altında ne var?</h2>
@@ -256,6 +267,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     <section id="iletisim" style={`--tone:${tones[4]}`} data-sec="4" aria-labelledby="h-contact">
       <article class="panel left">
         <span class="tape" aria-hidden="true"></span>
+        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"><i aria-hidden="true"></i><span>Devamı</span></button>
         <div class="panel-in">
           <p class="eyebrow">Bana ulaşın</p>
           <h2 id="h-contact">Merhaba demek ister misin?</h2>
@@ -295,6 +307,27 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
                   <b>{l.name}</b> <span>{l.handle}</span>
                   <em aria-hidden="true">↗</em>
                 </a>
+              ))
+            }
+          </div>
+          <div class="neighbors" aria-labelledby="h-nb">
+            <p class="nb-title" id="h-nb">Komşularım</p>
+            {
+              nbs.map((n) => (
+                <div class="nb-row" style={`--c:${n.color}`}>
+                  <a href={n.url} target="_blank" rel="noopener">
+                    <i aria-hidden="true" class={`nb-ico nb-${n.char}`} />
+                    <b>{n.name}</b> <span>{n.host}</span>
+                    <em aria-hidden="true">↗</em>
+                  </a>
+                  <button
+                    type="button"
+                    class="nb-show"
+                    data-nb={n.id}
+                    title="Gözlemevinde gözetle"
+                    aria-label="Gözlemevinde gözetle"
+                  />
+                </div>
               ))
             }
           </div>
@@ -426,6 +459,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     display: inline-block;
     margin-left: 4px;
     font: 600 21px/1 var(--hand);
+    font-size-adjust: 0.42;
     font-style: normal;
     color: var(--star);
     transform: rotate(-6deg) translateY(-1px);
@@ -467,11 +501,11 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     filter: drop-shadow(0 10px 14px rgba(60, 30, 80, 0.25));
   }
   .telescope span {
-    font: 500 11px var(--mono);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font: 600 12px/1.2 var(--label);
+    font-size-adjust: 0.54;
+    letter-spacing: 0.02em;
     color: var(--muted);
-    margin-top: -6px;
+    margin-top: 2px;
     transition: color 0.2s;
   }
   .telescope:hover span,
@@ -615,7 +649,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     margin: 0;
     padding: 4px 10px 3px;
     border-radius: 8px;
-    font-family: var(--mono);
+    font-family: var(--label);
+    font-size-adjust: 0.54;
     font-size: 10.5px;
     font-weight: 500;
     letter-spacing: 0.14em;
@@ -639,8 +674,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     letter-spacing: -0.01em;
     margin: 14px 0 12px;
     font-variation-settings:
-      'wdth' 82,
-      'wght' 720;
+      'wdth' 96,
+      'wght' 580;
     text-wrap: balance;
   }
 
@@ -681,9 +716,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   .kinetic :global(.ch) {
     display: inline-block;
     font-variation-settings:
-      'wght' 740,
-      'wdth' 96,
-      'opsz' 96;
+      'wght' 540,
+      'wdth' 86;
     transform-origin: 50% 80%;
     will-change: transform;
     /* yaklaştıkça harf yıldız rengine döner */
@@ -766,7 +800,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-family: var(--mono);
+    font-family: var(--label);
+    font-size-adjust: 0.54;
     font-size: 11px;
     color: var(--muted);
   }
@@ -810,6 +845,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     bottom: 150px;
     margin: 0;
     font: 600 22px/1 var(--hand);
+    font-size-adjust: 0.42;
     color: var(--muted);
     rotate: -5deg;
     white-space: nowrap;
@@ -859,6 +895,72 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     border-radius: inherit;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--tone) 60%, transparent) transparent;
+  }
+  /* ---------- telefonda kart: aşağıdan çekmece ----------
+     Kapalıyken yalnızca başlık görünür, gezegen ekranda büyük kalır. Karta dokununca ya da tutamaca basınca açılır. */
+  .grip {
+    display: none;
+  }
+  @media (max-width: 699px) {
+    .grip {
+      display: flex;
+      position: absolute;
+      z-index: 2;
+      top: 7px;
+      left: 50%;
+      translate: -50% 0;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 28px 6px;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: 600 11px/1 var(--label);
+      cursor: pointer;
+    }
+    .grip i {
+      width: 42px;
+      height: 5px;
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--tone) 65%, var(--muted));
+    }
+    .grip span {
+      position: absolute;
+      top: calc(100% + 1px);
+      white-space: nowrap;
+      opacity: 0;
+    }
+    .panel-in {
+      transition: max-height 0.5s var(--soft);
+    }
+    :global(html:not(.sheet-open)) .panel-in {
+      max-height: 196px;
+      overflow: hidden;
+    }
+    :global(html:not(.sheet-open)) .panel {
+      cursor: pointer;
+    }
+    :global(html:not(.sheet-open)) .grip span {
+      opacity: 1;
+      top: auto;
+      position: static;
+    }
+    :global(html:not(.sheet-open)) .grip {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      translate: none;
+      justify-content: flex-end;
+      flex-direction: column-reverse;
+      padding: 30px 0 9px;
+      border-radius: 0 0 32px 32px;
+      background: linear-gradient(color-mix(in srgb, var(--card-solid) 0%, transparent), var(--card-solid) 62%);
+    }
+    :global(html.sheet-open) .panel-in {
+      max-height: 72vh;
+    }
   }
   /* kartı tutan renkli bant: her bölümde o bölümün gezegeninin renginde */
   .tape {
@@ -952,7 +1054,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     line-height: 1.3;
   }
   .job small {
-    font-family: var(--mono);
+    font-family: var(--label);
+    font-size-adjust: 0.54;
     font-size: 11px;
     color: var(--muted);
   }
@@ -964,6 +1067,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   }
   .badge {
     font-family: var(--hand);
+    font-size-adjust: 0.42;
     font-size: 18px;
     line-height: 1.1;
     padding: 2px 10px;
@@ -989,7 +1093,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   }
   .group {
     margin: 14px 0 0 !important;
-    font-family: var(--mono);
+    font-family: var(--label);
+    font-size-adjust: 0.54;
     font-size: 10.5px;
     color: var(--muted);
     text-transform: uppercase;
@@ -1032,7 +1137,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     gap: 16px;
     margin: 16px 0 0;
     padding: 0;
-    font: 500 11px var(--mono);
+    font: 500 11px var(--label);
+    font-size-adjust: 0.54;
     color: var(--muted);
     text-shadow: none;
   }
@@ -1087,7 +1193,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     display: grid;
     place-items: center;
     border-radius: 12px;
-    font: 500 12px var(--mono);
+    font: 500 12px var(--label);
+    font-size-adjust: 0.54;
     font-style: normal;
     color: var(--ink-fixed);
     background: color-mix(in srgb, var(--tone) 45%, #fff);
@@ -1103,7 +1210,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     font-weight: 700;
   }
   .links a span {
-    font-family: var(--mono);
+    font-family: var(--label);
+    font-size-adjust: 0.54;
     font-size: 11.5px;
     color: var(--muted);
   }
@@ -1128,12 +1236,14 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   }
   .copy {
     margin: 6px 0 0;
-    font: 500 10.5px var(--mono);
+    font: 500 10.5px var(--label);
+    font-size-adjust: 0.54;
     color: var(--muted);
   }
   .foot {
     margin-top: 18px !important;
     font: 600 19px/1.2 var(--hand);
+    font-size-adjust: 0.42;
     color: var(--muted);
     rotate: -1.5deg;
   }
@@ -1221,7 +1331,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     padding: 0 9px;
     border-radius: 999px;
     text-decoration: none;
-    font: 500 11px var(--mono);
+    font: 500 11px var(--label);
+    font-size-adjust: 0.54;
     letter-spacing: 0.04em;
     color: var(--fg);
     transition:
@@ -1364,7 +1475,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     translate: 0 -2px;
   }
   .insp-nav span {
-    font: 500 11px var(--mono);
+    font: 500 11px var(--label);
+    font-size-adjust: 0.54;
     color: var(--muted);
     min-width: 52px;
     text-align: center;
@@ -1380,7 +1492,8 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   }
   .insp-hint {
     margin: 10px 0 0;
-    font: 10.5px var(--mono);
+    font: 10.5px var(--label);
+    font-size-adjust: 0.54;
     color: var(--muted);
   }
   .insp-hint .touch {
@@ -1394,6 +1507,25 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       display: inline;
     }
   }
+  /* geniş ekran ve dokunmatik tablet: yazı bir tık büyük, parmakla dokunulan hedefler en az 44px */
+  @media (min-width: 1400px) {
+    .panel-in {
+      font-size: 17px;
+    }
+  }
+  @media (min-width: 700px) and (pointer: coarse) {
+    .panel-in {
+      font-size: 17px;
+    }
+    .rail a {
+      height: 44px;
+      padding: 0 16px;
+    }
+    .rail a i {
+      width: 14px;
+      height: 14px;
+    }
+  }
   .noscript {
     position: fixed;
     bottom: 16px;
@@ -1401,12 +1533,18 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     z-index: 20;
   }
 
-  @media (max-width: 900px) {
+  /* dikey tablet: kart biraz daralır, gezegen sağdaki alanda tam görünür */
+  @media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait) {
+    .panel {
+      width: min(420px, 48vw);
+    }
+  }
+  @media (max-width: 700px) {
     .note {
       display: none;
     }
   }
-  @media (max-width: 899px) {
+  @media (max-width: 699px) {
     /* telefonda teleskop üstte durur: alttaki kartların üstüne binmez */
     .telescope {
       top: calc(env(safe-area-inset-top, 0px) + 66px);
@@ -1505,7 +1643,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       translate: 0 0;
     }
   }
-  @media (max-width: 899px) {
+  @media (max-width: 699px) {
     .skyhead p {
       display: none;
     }

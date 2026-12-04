@@ -20,6 +20,8 @@ export interface PlanetOptions {
   posts?: string[];
   /** Kodla kurulmuş karakter (characters/ içindeki anahtar). Varsa küre yerine o görünür. */
   char?: string;
+  /** Komşu gezegen: site.ts'teki `neighbors` kimliği. */
+  nb?: string;
 }
 
 export interface PlanetBody {

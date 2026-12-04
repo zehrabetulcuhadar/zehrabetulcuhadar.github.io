@@ -69,7 +69,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 500 11px var(--mono);
+  font: 500 11px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -130,6 +131,7 @@
 .rd-toc p {
   margin: 0 0 10px;
   font: 600 22px/1 var(--hand);
+  font-size-adjust: 0.42;
   color: var(--muted);
   rotate: -3deg;
 }
@@ -195,7 +197,8 @@
 }
 .rd-kicker {
   margin: 0;
-  font: 500 11.5px var(--mono);
+  font: 500 11.5px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--tone) 60%, var(--fg));
@@ -207,8 +210,8 @@
   line-height: 1.02;
   letter-spacing: -0.015em;
   font-variation-settings:
-    'wdth' 82,
-    'wght' 760;
+    'wdth' 96,
+    'wght' 580;
   text-wrap: balance;
 }
 .rd-meta {
@@ -216,7 +219,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 8px;
-  font: 500 12px var(--mono);
+  font: 500 12px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .rd-meta span {
@@ -252,8 +256,8 @@
   font-size: clamp(25px, 3.2vw, 32px);
   line-height: 1.1;
   font-variation-settings:
-    'wdth' 84,
-    'wght' 720;
+    'wdth' 96,
+    'wght' 580;
   scroll-margin-top: 90px;
 }
 .rd-article h2::before {
@@ -326,7 +330,8 @@
   border-bottom: 0;
 }
 .rd-table thead th {
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
@@ -377,7 +382,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font: 500 12px var(--mono);
+  font: 500 12px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .rd-next {
@@ -406,7 +412,8 @@
   text-align: right;
 }
 .rd-next small {
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
@@ -445,7 +452,8 @@
 }
 .rd-by {
   margin: 0 0 18px;
-  font: 500 12.5px/1.5 var(--mono);
+  font: 500 12.5px/1.5 var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .rd-by p {
@@ -457,7 +465,7 @@
   font-size: 21px;
   line-height: 1.2;
   font-variation-settings:
-    'wdth' 88,
+    'wdth' 94,
     'wght' 680;
 }
 .rd-body a {
@@ -553,7 +561,8 @@
 }
 .rd-src {
   margin: 26px 0 0;
-  font: 500 13px var(--mono);
+  font: 500 13px var(--label);
+  font-size-adjust: 0.54;
 }
 .rd-src a {
   color: var(--muted);
@@ -567,6 +576,7 @@
   margin: 34px 0 0;
   text-align: center;
   font: 600 30px/1 var(--hand);
+  font-size-adjust: 0.42;
   color: var(--star);
 }
 @media (max-width: 1080px) {

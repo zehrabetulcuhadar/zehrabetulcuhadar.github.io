@@ -61,7 +61,8 @@
 :root:root .replay button {
   padding: 5px 12px;
   border-radius: 999px;
-  font: 500 11.5px var(--mono);
+  font: 500 11.5px var(--label);
+  font-size-adjust: 0.54;
   color: var(--fg);
   cursor: pointer;
 }
@@ -213,7 +214,7 @@
     gap: 8px;
   }
 }
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .pagebar {
     right: 0;
     width: 20px;
@@ -273,7 +274,8 @@
   display: grid;
   place-items: center;
   text-decoration: none;
-  font: 700 10px/1 var(--mono);
+  font: 700 10px/1 var(--label);
+  font-size-adjust: 0.54;
   color: #3e1f38;
   background: var(--c) center / cover no-repeat;
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
@@ -504,7 +506,8 @@
   margin: 0;
   min-width: 0;
   padding-left: 34px;
-  font: 600 21px/1.05 var(--hand, Caveat, cursive);
+  font: 600 21px/1.05 var(--hand);
+  font-size-adjust: 0.42;
   color: var(--muted);
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -549,20 +552,21 @@
   display: block;
   width: fit-content;
   margin: 8px 2px 2px auto;
-  font: 500 11.5px var(--mono);
+  font: 500 11.5px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .pl-open:hover {
   color: var(--accent);
 }
 /* müzik çekmecesi biraz daha yüksek: pikap, raf ve oynatıcı kaydırmadan sığsın */
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   :root .drawer.music {
     max-height: min(88vh, calc(100svh - 96px));
   }
 }
 /* telefonda müzik çekmecesi biraz daha yüksek: pikap ve raf birlikte görünsün */
-@media (max-width: 899px) and (min-height: 521px) {
+@media (max-width: 699px) and (min-height: 521px) {
   :root .drawer.music {
     max-height: 66vh;
   }
@@ -637,7 +641,8 @@
 }
 .vg-cap {
   margin: 0;
-  font: 600 19px/1.25 var(--hand, Caveat, cursive);
+  font: 600 19px/1.25 var(--hand);
+  font-size-adjust: 0.42;
   color: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -654,6 +659,7 @@
 .sky-h {
   margin: 0 0 6px;
   font: 600 20px/1 var(--hand);
+  font-size-adjust: 0.42;
   color: var(--muted);
 }
 #sky-latest-list {
@@ -693,7 +699,8 @@
   line-height: 1.25;
 }
 .sky-post small {
-  font: 500 10.5px var(--mono);
+  font: 500 10.5px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
 }
 .sky-topics {
@@ -708,7 +715,8 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px 5px 8px;
-  font: 500 11px var(--mono);
+  font: 500 11px var(--label);
+  font-size-adjust: 0.54;
   color: var(--fg);
   border-radius: 999px;
   background: var(--chip);
@@ -727,7 +735,7 @@
 .sky-topics button small {
   color: var(--muted);
 }
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .sky-latest {
     margin-top: 12px;
     max-width: 290px;
@@ -820,7 +828,7 @@
 }
 
 /* ---------- bölüm çubukları: masaüstünde alttaki menü, telefonda sağdaki çizgi ---------- */
-@media (min-width: 900px) and (min-height: 521px) {
+@media (min-width: 700px) and (min-height: 521px) {
   .pagebar {
     display: none;
   }
@@ -867,7 +875,8 @@
   margin: 0;
 }
 :root:root .pl-stop {
-  font: 500 11.5px var(--mono);
+  font: 500 11.5px var(--label);
+  font-size-adjust: 0.54;
   padding: 5px 11px;
   border-radius: 999px;
   color: var(--fg);
@@ -949,7 +958,8 @@
   line-height: 1.15;
 }
 .np-text small {
-  font: 500 9.5px var(--mono);
+  font: 500 9.5px var(--label);
+  font-size-adjust: 0.54;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -998,7 +1008,7 @@
   box-shadow: var(--clay-sm);
 }
 /* telefonda kartlar altta durur: küçük plak sağ üstte, teleskobun altında */
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .np {
     left: auto;
     right: max(12px, env(safe-area-inset-right, 0px));
@@ -1036,7 +1046,8 @@
 .sky-all {
   display: inline-block;
   margin-top: 10px;
-  font: 500 12px var(--mono);
+  font: 500 12px var(--label);
+  font-size-adjust: 0.54;
   color: var(--muted);
   text-decoration: none;
   text-shadow: none;
@@ -1054,4 +1065,42 @@
   .sky-all {
     display: none;
   }
+}
+
+/* ---------- dokunmatik ekran: parmakla rahat basılsın diye düğmeler en az 44px ---------- */
+@media (pointer: coarse) {
+  .panel-more {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  :root:root .insp-nav button,
+  :root:root .hud-zoom button,
+  :root:root .scope-acts button,
+  :root:root .drawer .close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* telefonda kart kapalıyken aşağı ok yerine "Devamı" tutamacı görünür */
+@media (max-width: 699px) {
+  html:not(.sheet-open) .panel-more {
+    display: none;
+  }
+}
+
+/* ---------- roket imleç: canvas src/scripts/rocket-cursor.ts içinde çizilir ---------- */
+.rocket-cursor {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9;
+  pointer-events: none;
+}
+/* galaksinin üstündeyken sistem imleci gizlenir; düğme, kart ve yazı alanlarında normal imleç kalır */
+html.rk-on,
+html.rk-on body,
+html.rk-on canvas {
+  cursor: none !important;
 }
