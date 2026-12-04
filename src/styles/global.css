@@ -97,6 +97,13 @@
 [hidden] {
   display: none !important;
 }
+/* düğmeler ve form elemanları tarayıcının kendi fontuna (Arial) düşmesin: sitenin tek fontunu kullansınlar */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
 
 html {
   scroll-behavior: auto;

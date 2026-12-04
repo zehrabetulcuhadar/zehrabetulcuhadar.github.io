@@ -500,7 +500,7 @@ function fillSlot() {
   slot.innerHTML = embedBlocked
     ? `<p class="pl-note">${lang === 'en' ? 'The player cannot be shown in this preview. On the live site it plays right here.' : 'Oynatıcı bu önizlemede gösterilemiyor. Yayındaki sitede tam burada çalacak.'}</p><div class="pl-row">${stop}${open}</div>`
     : `<div class="pl-slot" id="pl-slot" style="height:${playerH()}px"></div><div class="pl-row">${stop}${open}</div>` +
-      `<p class="pl-tip">${lang === 'en' ? 'You can keep exploring the galaxy while the music plays: a small record follows you in the corner, and you can stop it from there. Switching the language stops the music.' : 'Müzik çalarken galakside gezmeye devam edebilirsin: küçük bir plak köşede seni takip eder, oradan durdurabilirsin. Dil değişince müzik durur.'}</p>`;
+      `<p class="pl-tip">${lang === 'en' ? 'Keep exploring while it plays: stop it from the small record in the corner.' : 'Müzik çalarken gezmeye devam edebilirsin: köşedeki küçük plaktan durdurursun.'}</p>`;
 }
 /** Müzik gezegenine geri dönüldüğünde pikap boş görünmesin: çalan plak yerinde durur. */
 function dressDeck() {
@@ -1013,7 +1013,11 @@ const sideScroll = (el: Element | null) => {
     'touchstart',
     (e) => {
       const t = e.touches[0];
-      ok = e.touches.length === 1 && phone.matches && !root.classList.contains('locked') && !sideScroll(e.target as Element);
+      ok =
+        e.touches.length === 1 &&
+        phone.matches &&
+        !root.classList.contains('locked') &&
+        !sideScroll(e.target as Element);
       sx = t.clientX;
       sy = t.clientY;
       st = performance.now();
@@ -1196,6 +1200,8 @@ const closeScope = (then?: () => void) => {
   });
   later(760, () => (scope.style.opacity = '0'));
   later(1130, () => {
+    // odak kapanan gözlemevinin içinde kaldıysa teleskop düğmesine döner
+    if (scope.contains(document.activeElement)) telescope.focus({ preventScroll: true });
     scope.hidden = true;
     lockScroll('scope', false);
   });
@@ -1452,6 +1458,8 @@ function fillReader() {
     },
   );
 }
+/** Yazı kapanınca klavye odağı, yazıyı açan düğmeye geri döner. */
+let readerFrom: HTMLElement | null = null;
 function openReader(planetId: string, j: number) {
   const list = posts.filter((p) => p.planet === planetId);
   const post = list[j];
@@ -1481,6 +1489,10 @@ function openReader(planetId: string, j: number) {
   root.classList.add('reading');
   setBehind(true);
   lockScroll('reader', true);
+  readerFrom =
+    document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null;
   $('rd-back').focus({ preventScroll: true });
 }
 function closeReader() {
@@ -1490,6 +1502,9 @@ function closeReader() {
   root.classList.remove('reading');
   setBehind(false);
   lockScroll('reader', false);
+  if (readerFrom?.isConnected) readerFrom.focus({ preventScroll: true });
+  else (document.activeElement as HTMLElement | null)?.blur?.();
+  readerFrom = null;
   setTimeout(() => reading < 0 && (reader.hidden = true), reduce ? 0 : 760);
 }
 $('rd-back').addEventListener('click', closeReader);

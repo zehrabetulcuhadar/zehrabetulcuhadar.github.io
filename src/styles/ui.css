@@ -1122,3 +1122,13 @@ html.rk-on canvas {
   font: 700 14px var(--display);
   text-decoration: none;
 }
+
+/* dokunmatik ekranda dil ve tema düğmelerinin dokunma alanı görünüşü değiştirmeden 44px'e tamamlanır */
+@media (pointer: coarse) {
+  .lang::before,
+  .theme::before {
+    content: '';
+    position: absolute;
+    inset: -4px -1px;
+  }
+}
