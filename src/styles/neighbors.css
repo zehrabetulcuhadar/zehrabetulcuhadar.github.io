@@ -137,6 +137,16 @@
   border: 1.5px solid #8b7cf6;
 }
 
+.nb-office {
+  border-radius: 50%;
+  background:
+    linear-gradient(#141414, #141414) 14px 5px / 4px 22px no-repeat,
+    linear-gradient(#d9f462, #d9f462) 11px 13px / 10px 8px no-repeat,
+    #fbfbf7;
+  border: 2px solid #141414;
+  box-shadow: 2px 2px 0 #d9f462;
+}
+
 /* gezegeni galakside göster: hedef simgeli küçük yuvarlak düğme */
 .nb-show {
   width: 46px;

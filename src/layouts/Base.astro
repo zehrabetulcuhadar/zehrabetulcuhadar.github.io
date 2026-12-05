@@ -16,6 +16,10 @@ interface Props {
   /** Yazı sayfaları: yayın tarihi (YYYY-AA-GG) ve etiketler */
   published?: string;
   tags?: string[];
+  /** Asıl adres; verilmezse sayfanın kendi adresi */
+  canonical?: string;
+  /** Arama motorları bu sayfayı dizine eklemesin (ör. 404) */
+  noindex?: boolean;
 }
 const {
   title,
@@ -26,9 +30,11 @@ const {
   jsonld,
   published,
   tags = [],
+  canonical: canonicalPath,
+  noindex = false,
 } = Astro.props;
 const abs = (p: string) => new URL(p, Astro.site).href;
-const canonical = abs(Astro.url.pathname);
+const canonical = abs(canonicalPath ?? Astro.url.pathname);
 const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
 ---
 
@@ -42,8 +48,8 @@ const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="author" content="Zehra Betül Çuhadar" />
     <meta name="copyright" content="© 2026 Zehra Betül Çuhadar. Tüm hakları saklıdır. All rights reserved." />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
-    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={abs(a.href)} />)}
     <link
       rel="alternate"

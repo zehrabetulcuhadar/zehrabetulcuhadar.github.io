@@ -41739,7 +41739,7 @@ body.ls-entry .mu-fphint,body.ls-entry .mu-stations{opacity:0!important;pointer-
         Yo = aC(document.getElementById('gl')),
         Ps = nC(D1),
         N1 = new URLSearchParams(location.search),
-        Ww = (location.pathname.includes('/odalar') && location.pathname.replace(/odalar\/?.*$/, '')) || '/',
+        Ww = ((location.pathname.includes('/odalar') && location.pathname.replace(/odalar\/?.*$/, '')) || '/') + 'galaksi/',
         h_ = N1.has('land'),
         Qh = (t) => new Promise((e) => setTimeout(e, t)),
         Gn = { name: 'picker', planet: null, room: null, busy: !1 },

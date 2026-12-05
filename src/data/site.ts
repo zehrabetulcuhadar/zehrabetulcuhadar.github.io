@@ -55,14 +55,15 @@ export const hobbies = [
 ];
 
 /**
- * Komşu galaksi: başka galaksilerden iki gezegen (kuzenlerimin siteleri). Her biri kendi sitesinin konseptinde çizilir
- * (garage: atölye, globe: harita). Burada yalnızca adres ve isim durur; site hakkında bilgi yazılmaz, çünkü
- * siteler değişebilir. Sitenin güncel başlığı ve (yönlendirme varsa) yeni adresi derleme sırasında sitenin
- * kendisinden okunur (bkz. src/data/neighbors.ts); okunamazsa buradaki adres kullanılır.
+ * Komşu galaksi: başka galaksilerden komşu gezegenler. Her biri kendi sitesinin konseptinde çizilir
+ * (garage: atölye, globe: harita, office: çizgi ofis ve asansör). Burada yalnızca adres ve isim durur; site hakkında
+ * bilgi yazılmaz, çünkü siteler değişebilir. Sitenin güncel başlığı ve (yönlendirme varsa) yeni adresi derleme
+ * sırasında sitenin kendisinden okunur (bkz. src/data/neighbors.ts); okunamazsa buradaki adres kullanılır.
  */
 export const neighbors = [
   { id: 'emre', char: 'garage', name: 'Emre Çuhadar', url: 'https://emrec54.github.io/', color: '#F5A524' },
   { id: 'muzaffer', char: 'globe', name: 'Muzaffer Aşkar', url: 'https://muzafferaskar.com/', color: '#8B7CF6' },
+  { id: 'metin', char: 'office', name: 'Metin Akdaş', url: 'https://metinakdas.com/', color: '#B5D334' },
 ];
 
 /**

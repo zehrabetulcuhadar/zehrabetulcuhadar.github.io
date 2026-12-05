@@ -5,10 +5,11 @@ import { planetVertex, sunFragment } from './shaders';
 import { Ufo } from './ufo';
 import { Alien } from './alien';
 import { Meteors } from './meteors';
-import { CHARACTERS } from './characters';
+import { CHARACTERS, loadCharacter } from './characters';
 import type { Character, CharacterState } from './characters/kit';
 import { confetti } from './effects';
 import { DOT } from './sky';
+import { attrVersion, loadSimplifier, makeLod, simplifierReady, type Lod } from './lod';
 import { topics, posts, hobbies, neighbors } from '../../data/site';
 import { L, lang, translate } from '../i18n';
 
@@ -311,28 +312,43 @@ export class Galaxy {
       });
     });
 
-    // komşu galaksi: iki gezegen ortak bir merkezin etrafında karşılıklı döner
+    // komşu galaksi: gezegenler yan yana durur (birbirini örtmesinler).
+    // İki komşu: solda ve sağda. Üç komşu: altta iki, üstte bir (üçgen).
     if (neighbors.length) {
       this.scene.add(this.hood);
       this.hood.rotation.x = 0.32;
+      const tri = neighbors.length >= 3;
       neighbors.forEach((n, j) => {
-        this.add(
+        const apex = tri && j >= 2;
+        const nb = this.add(
           {
             key: 'neighbor',
             char: n.char,
             name: L(n.name),
             color: n.color,
             surface: 'rocky',
-            // yan yana dururlar (birbirini örtmesinler): ilki solda, ikincisi sağda
-            orbit: 3.6,
+            orbit: apex ? 0 : 3.6,
             size: 1.5,
             speed: 0,
             phase: j === 0 ? Math.PI : 0,
-            y: 0,
+            y: tri ? (apex ? 2.6 : -2.4) : 0,
             nb: n.id,
           },
           this.hood,
         );
+        if (!tri) return;
+        // üçgende yörünge çizgisi: üç gezegenin de üzerinden geçen tek bir dik halka
+        if (!apex) nb.orbitLine.visible = false;
+        else {
+          const pts: THREE.Vector3[] = [];
+          for (let i = 0; i <= 160; i++) {
+            const a = (i / 160) * Math.PI * 2;
+            pts.push(new THREE.Vector3(Math.cos(a) * 3.796, -1.196 + Math.sin(a) * 3.796, 0));
+          }
+          nb.orbitLine.geometry.dispose();
+          nb.orbitLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+          nb.orbitLine.computeLineDistances();
+        }
       });
       this.hoodDisc = createHoodDisc(1.9);
       this.hood.add(this.hoodDisc);
@@ -408,6 +424,8 @@ export class Galaxy {
       'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 300 }) : setTimeout(cb, 16);
     // her karakter iki ayrı boş anda hazırlanır: önce kurulur, sonra gölgelendiricileri ve dokuları GPU'ya
     // gönderilir. Böylece tek bir uzun donma yerine kısa parçalar olur ve sayfa yanıt vermeye devam eder.
+    // karakter dosyaları hep birlikte (paralel) istenir; kuyruk sırası yine öncelik sırasıdır
+    todo.forEach((b) => loadCharacter(b.opts.char!));
     let ready: PlanetBody | undefined;
     const step = () => {
       if (ready) {
@@ -417,6 +435,18 @@ export class Galaxy {
       }
       const b = todo.shift();
       if (!b) return this.ensureCat();
+      if (b.attach && !CHARACTERS[b.opts.char!]) {
+        // dosyası henüz inmedi: inince sıra kaldığı yerden sürer (inemezse gezegen sade küre olarak belirir)
+        todo.unshift(b);
+        loadCharacter(b.opts.char!).then((ok) => {
+          if (!ok) {
+            todo.shift();
+            this.plainFallback(b);
+          }
+          idle(step);
+        });
+        return;
+      }
       if (b.attach) {
         b.attach();
         b.holder.visible = false;
@@ -438,10 +468,23 @@ export class Galaxy {
   /** Bekleyen karakteri hemen kurar (incelenecek ya da teleskopla bakılacaksa) ve gölgelendiricilerini derler. */
   private attachNow(b: PlanetBody | undefined | null) {
     if (!b) return;
+    if (b.attach && !CHARACTERS[b.opts.char!]) {
+      // dosyası daha inmediyse inince hemen kurulur
+      loadCharacter(b.opts.char!).then((ok) => (ok ? this.attachNow(b) : this.plainFallback(b)));
+      return;
+    }
     if (b.attach) {
       b.attach();
       this.warm(b);
     } else if (!b.holder.visible) this.warm(b); // kuyrukta yarıda kalmışsa hemen tamamla
+  }
+  /** Karakter dosyası indirilemezse gezegen sade küresiyle görünür (galaksi eksiksiz kalır). */
+  private plainFallback(b: PlanetBody) {
+    if (!b.attach) return;
+    b.attach = undefined;
+    b.holder.visible = true;
+    b.label.classList.remove('pending');
+    b.appear = 1;
   }
   /** Kurulan karakterin gölgelendiricilerini derler, dokularını yükler ve onu görünür yapar. */
   private warm(b: PlanetBody) {
@@ -474,14 +517,14 @@ export class Galaxy {
    * Görüntüde fark edilmez ama çizim çağrısını yarıya indirir. Parçanın kendi görünürlüğüne dokunmamak için
    * görünmezlik `visible` ile değil katmanla yapılır (katman 2'deki nesneyi ana kamera çizmez).
    */
-  private detail = new Map<PlanetBody, { o: THREE.Object3D; r: number; on: boolean }[]>();
+  private detail = new Map<PlanetBody, DetailItem[]>();
   private detailTick = 0;
   private collectDetail(b: PlanetBody) {
     const w = b.charWrap;
     if (!w) return;
     w.updateWorldMatrix(true, true);
     const base = w.getWorldScale(this.tmp).x || 1;
-    const list: { o: THREE.Object3D; r: number; on: boolean }[] = [];
+    const list: DetailItem[] = [];
     w.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!(m.isMesh || (o as THREE.Line).isLine) || !m.geometry) return;
@@ -491,6 +534,50 @@ export class Galaxy {
       if (Number.isFinite(r)) list.push({ o, r, on: true });
     });
     this.detail.set(b, list);
+    this.queueLod(list);
+  }
+  /**
+   * Sade geometriler (LOD) boş anlarda, parça parça hazırlanır; sayfa donmaz.
+   * Ekranda küçük görünen parça (yarıçapı ~24 pikselden az) dörtte bir üçgenle çizilir; hata payı parçanın
+   * %1'i olduğundan farkı yarım pikselden küçüktür. Ekran kartının yükü yarıya iner, görüntü aynı kalır.
+   */
+  private lodQueue: DetailItem[] = [];
+  private lodBusy = false;
+  private queueLod(list: DetailItem[]) {
+    const tris = (it: DetailItem) => {
+      const g = (it.o as THREE.Mesh).geometry;
+      return g ? (g.index ? g.index.count : (g.attributes.position?.count ?? 0)) : 0;
+    };
+    // önce en çok üçgenli parçalar: kazanç en baştan gelir
+    this.lodQueue.push(...list.filter((it) => tris(it) >= 720));
+    this.lodQueue.sort((a, b) => tris(b) - tris(a));
+    if (this.lodBusy) return;
+    this.lodBusy = true;
+    const idle = (cb: (d?: IdleDeadline) => void) =>
+      'requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 120 }) : setTimeout(cb, 32);
+    const run = (d?: IdleDeadline) => {
+      const t0 = performance.now();
+      // en az bir parça; boş an yoksa (zaman aşımı) en fazla ~6 ms çalışır
+      while (this.lodQueue.length) {
+        const spent = performance.now() - t0;
+        if (spent > 0 && (d && !d.didTimeout ? d.timeRemaining() < 2 : spent > 6)) break;
+        const it = this.lodQueue.shift()!;
+        try {
+          it.lod = makeLod(it.o);
+        } catch {
+          it.lod = null;
+        }
+      }
+      if (this.lodQueue.length) idle(run);
+      else this.lodBusy = false;
+    };
+    loadSimplifier().then(() => {
+      if (simplifierReady()) idle(run);
+      else {
+        this.lodQueue.length = 0;
+        this.lodBusy = false;
+      }
+    });
   }
   private updateDetail() {
     if (++this.detailTick % 4) return;
@@ -505,7 +592,22 @@ export class Galaxy {
       const full = b === this.insp?.b || this.scopeOn;
       const ppu = (w.getWorldScale(this.tmp2).x * f) / d;
       for (const it of list) {
-        const on = full || it.r * ppu >= 1;
+        const px = it.r * ppu;
+        const on = full || px >= 1;
+        if (it.lod) {
+          // ekranda küçük parça sade geometriyle çizilir; büyüyünce asıl geometri geri gelir
+          const m = it.o as THREE.Mesh;
+          const L = it.lod;
+          if (m.geometry !== L.full && m.geometry !== L.low)
+            it.lod = null; // kod geometriyi değiştirmiş: dokunma
+          else if (attrVersion(L.full) !== L.ver) {
+            m.geometry = L.full; // geometri canlandırılıyor: hep asıl hâli kullanılır
+            it.lod = null;
+          } else {
+            const want = !full && px < 24 ? L.low : L.full;
+            if (m.geometry !== want) m.geometry = want;
+          }
+        }
         if (on === it.on) continue;
         it.on = on;
         it.o.layers.mask = on ? 1 : 4;
@@ -1251,9 +1353,14 @@ export class Galaxy {
       night: this.night,
     });
     this.meteors.update(dt, this.camera, this.night, reduce || this.introHold || this.intro >= 0);
-    this.updateCharacters(dt, reduce);
-    this.updateDetail();
-    this.updateLabels(sec);
+    // açılış perdesi kapalıyken galaksi görünmez (tek bir nokta): karakter ekranları, ayrıntı ve etiketler
+    // hesaplanmaz, açılış animasyonu telefonda bile akıcı kalır. Perde açılınca ilk karede hepsi güncellenir.
+    const asleep = this.introHold && this.holdFrames >= 4;
+    this.updateCharacters(dt, reduce, asleep);
+    if (!asleep) {
+      this.updateDetail();
+      this.updateLabels(sec);
+    }
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear();
     // açılış perdesi kapalıyken (galaksi henüz doğmadı) boşuna çizme: açılış animasyonu akıcı kalsın
@@ -1318,7 +1425,7 @@ export class Galaxy {
   }
 
   /** Kodla kurulu karakterler: gezegenler, güneş ve kedi-ay. */
-  private updateCharacters(dt: number, reduce: boolean) {
+  private updateCharacters(dt: number, reduce: boolean, asleep = false) {
     const cs = this.charState;
     cs.dt = dt;
     cs.t = this.time;
@@ -1328,6 +1435,8 @@ export class Galaxy {
     const k = 1 - Math.exp(-6 * dt);
     // karakterler yüzlerini kameraya döner (yukarıdan bakışın yarısı kadar eğilerek)
     const cam = this.camera.position;
+    const focal =
+      ((this.renderer.domElement.clientHeight / 2) * this.camera.zoom) / Math.tan((this.camera.fov * Math.PI) / 360);
     const face = (o: THREE.Object3D) => {
       o.parent!.getWorldPosition(this.tmp);
       o.lookAt(this.tmp2.set(cam.x, this.tmp.y + (cam.y - this.tmp.y) * 0.5, cam.z));
@@ -1340,6 +1449,7 @@ export class Galaxy {
         const u = b.appear - 1;
         b.charWrap!.scale.setScalar(b.opts.size * (1 + 2.70158 * u * u * u + 1.70158 * u * u));
       }
+      if (asleep) return;
       // ekranda olmayan karakter canlandırılmaz (teleskop açıkken hepsi canlı kalır)
       if (!this.scopeOn) {
         b.holder.getWorldPosition(this.tmp).project(this.camera);
@@ -1348,6 +1458,9 @@ export class Galaxy {
       if (b !== this.insp?.b) face(b.charWrap!); // incelenen gezegen dönmez: çevresinde biz döneriz
       b.charHover += ((b === this.hoveredAny || b === this.pinned ? 1 : 0) - b.charHover) * k;
       cs.hover = b.charHover;
+      // ekrandaki yarıçapı (piksel): küçükse canlı ekran dokuları seyrek yüklenir
+      const d = Math.max(0.01, b.charWrap!.getWorldPosition(this.tmp).distanceTo(cam));
+      texGate.on = !this.scopeOn && b !== this.insp?.b && (b.charWrap!.getWorldScale(this.tmp).x * focal) / d < 30;
       try {
         b.character.update(cs);
       } catch (e) {
@@ -1358,7 +1471,10 @@ export class Galaxy {
         b.material.visible = true;
         b.mesh.scale.setScalar(1);
       }
+      texGate.on = false;
     });
+    flushTextures(performance.now());
+    if (asleep) return;
     this.sunHover += ((this.hoverSun ? 1 : 0) - this.sunHover) * k;
     this.catHover += ((this.hoverCat ? 1 : 0) - this.catHover) * k;
     const sg = this.sunWrap;
@@ -1559,6 +1675,11 @@ export class Galaxy {
       };
     });
     items.sort((p, q) => p.z - q.z);
+    // önce tüm ölçümler, sonra tüm yazmalar: araya yazma girince tarayıcı her etikette sayfayı yeniden
+    // hesaplamak zorunda kalıyordu (layout thrashing). Sonuç aynı, iş bir kez yapılıyor.
+    const widths = new Map<HTMLElement, number>();
+    for (const it of items) widths.set(it.b.label, it.b.label.offsetWidth);
+    const hoodW = this.hoodLabel ? this.hoodLabel.offsetWidth : 0;
     const shown: { x0: number; x1: number; y0: number; y1: number }[] = [];
     // üst bardaki logo ve düğmelerin altına etiket girmesin
     for (const el of this.topEls) {
@@ -1574,7 +1695,7 @@ export class Galaxy {
       if (this.scopeOn || this.insp || (b.opts.key === 'about' && sec === 1 && !this.explore)) vis = false;
       if (vis && few && labelCount >= 6) vis = false;
       if (vis) {
-        const w = (b.label.offsetWidth || 80) / 2 + (few ? 10 : 4);
+        const w = (widths.get(b.label) || 80) / 2 + (few ? 10 : 4);
         const box = { x0: it.x - w, x1: it.x + w, y0: it.y - 2, y1: it.y + 26 };
         const a = this.explore ? undefined : this.avoid[sec];
         if (a && box.x0 < a.right + 12 && box.x1 > a.left - 12 && box.y0 < a.bottom + 34 && box.y1 > a.top - 30)
@@ -1585,17 +1706,12 @@ export class Galaxy {
           labelCount++;
         }
       }
-      b.label.style.opacity = vis ? '1' : '0';
-      b.label.classList.toggle('on', vis);
-      if (vis) {
-        b.label.style.left = `${it.x}px`;
-        b.label.style.top = `${it.y}px`;
-      }
+      this.placeLabel(b.label, vis, it.x, it.y);
     }
     // "Komşu galaksi" başlığı: ikili sistemin üstünde, gezegen etiketleriyle aynı kurallarla
     if (this.hoodLabel) {
       this.hood.getWorldPosition(this.tmp);
-      this.tmp.y += 5;
+      this.tmp.y += neighbors.length >= 3 ? 6.6 : 5;
       this.tmp.project(this.camera);
       const x = (this.tmp.x * 0.5 + 0.5) * innerWidth,
         y = (-this.tmp.y * 0.5 + 0.5) * innerHeight;
@@ -1608,21 +1724,60 @@ export class Galaxy {
         !this.insp &&
         !this.flight;
       if (vis) {
-        const w = (this.hoodLabel.offsetWidth || 90) / 2 + 4;
+        const w = (hoodW || 90) / 2 + 4;
         const box = { x0: x - w, x1: x + w, y0: y - 2, y1: y + 22 };
         const a = this.explore ? undefined : this.avoid[sec];
         if (a && box.x0 < a.right + 12 && box.x1 > a.left - 12 && box.y0 < a.bottom + 34 && box.y1 > a.top - 30)
           vis = false;
         else if (shown.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) vis = false;
       }
-      this.hoodLabel.classList.toggle('on', vis);
-      if (vis) {
-        this.hoodLabel.style.left = `${x}px`;
-        this.hoodLabel.style.top = `${y}px`;
-      }
+      this.placeLabel(this.hoodLabel, vis, x, y, false);
+    }
+  }
+  /** Etiketi yalnızca bir şey değiştiyse yazar (aynı değeri her karede yeniden yazmak boşuna stil hesabı). */
+  private labelState = new WeakMap<HTMLElement, { vis: boolean; x: string; y: string }>();
+  private placeLabel(el: HTMLElement, vis: boolean, x: number, y: number, opacity = true) {
+    let st = this.labelState.get(el);
+    if (!st) this.labelState.set(el, (st = { vis: !vis, x: '', y: '' }));
+    if (st.vis !== vis) {
+      st.vis = vis;
+      if (opacity) el.style.opacity = vis ? '1' : '0';
+      el.classList.toggle('on', vis);
+    }
+    if (vis) {
+      const px = `${x}px`,
+        py = `${y}px`;
+      if (st.x !== px) el.style.left = st.x = px;
+      if (st.y !== py) el.style.top = st.y = py;
     }
   }
 }
+
+/**
+ * Ekranda küçük görünen karakterlerin canlı canvas ekranları (kod satırları, grafikler, kayan yazılar)
+ * her karede değil saniyede dört kez ekran kartına gönderilir. 30 pikselden küçük bir gezegende fark
+ * görünmez, ama her karede yapılan doku yüklemesi telefonda ana işin büyük bir parçasıydı.
+ * Kapı yalnızca o karakter güncellenirken açıktır; daha önce hiç yüklenmemiş doku hiç bekletilmez.
+ */
+const texGate = { on: false, pending: new Set<THREE.Texture>(), last: 0 };
+const texSet = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'needsUpdate')?.set;
+if (texSet)
+  Object.defineProperty(THREE.Texture.prototype, 'needsUpdate', {
+    configurable: true,
+    set(this: THREE.Texture, v: boolean) {
+      if (v && texGate.on && (this as THREE.CanvasTexture).isCanvasTexture && this.version > 0)
+        texGate.pending.add(this);
+      else texSet.call(this, v);
+    },
+  });
+function flushTextures(now: number, force = false) {
+  if (!texSet || !texGate.pending.size || (!force && now - texGate.last < 250)) return;
+  texGate.last = now;
+  texGate.pending.forEach((t) => texSet.call(t, true));
+  texGate.pending.clear();
+}
+
+type DetailItem = { o: THREE.Object3D; r: number; on: boolean; lod?: Lod | null };
 
 /** Hedefi biraz aşıp geri yaylanan kolaylaştırma (0→1). */
 function elastic(x: number) {

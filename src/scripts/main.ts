@@ -9,7 +9,6 @@ import type { PlanetBody } from './galaxy/planets';
 import { confetti } from './galaxy/effects';
 import { birthday, neighbors, playlists, posts, topics } from '../data/site';
 import { ScopeIntro } from './galaxy/scope3d';
-import { introWanted, runIntro } from './intro';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const fmtDate = (d: string, l: string = lang, long = false) =>
@@ -55,7 +54,9 @@ if (lenis) {
 /* ---------- açılış ---------- */
 // Oturumun ilk ziyareti: terminal açılışı (intro.ts) Big Bang'i kendisi tetikler.
 // Sonraki ziyaretlerde sadece kısa 3D Big Bang oynar, bitince yazılar belirir.
-const booting = introWanted();
+const booting = root.classList.contains('boot') && !!document.getElementById('intro');
+// uzun açılışın kodu yalnızca oynayacağı ziyarette indirilir; galaksi kurulurken paralel gelir
+const introMod = booting ? import('./intro') : null;
 // Dil değişince sayfa yeniden kurulur; kaldığın yer (bölüm, açık gezegen, serbest gezinti) geri gelir.
 const swap = (() => {
   try {
@@ -185,7 +186,14 @@ try {
 } catch {
   // WebGL yoksa sayfa metin olarak çalışmaya devam eder
 }
-if (booting) runIntro({ galaxy, lenis });
+introMod
+  ?.then((m) => m.runIntro({ galaxy, lenis }))
+  .catch(() => {
+    // açılış kodu inmezse site beklemeden açılır
+    root.classList.remove('boot', 'intro');
+    document.getElementById('intro')?.remove();
+    galaxy?.endIntro();
+  });
 /* ---------- gökyüzüm: son yıldızlar ve konu sayıları ---------- */
 {
   const real = posts.filter((p) => !p.demo);

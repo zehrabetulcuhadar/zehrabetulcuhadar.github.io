@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHARACTERS } from './characters';
+import { CHARACTERS, CHARACTER_KEYS } from './characters';
 import type { Character } from './characters/kit';
 import { planetVertex, planetFragment, atmosphereFragment, ringVertex, ringFragment } from './shaders';
 import { DOT } from './sky';
@@ -117,7 +117,7 @@ export function createPlanet(
     },
   });
   // karakterli gezegende küre görünmez (yalnızca fareyle seçmek için durur): az parçalı olması yeter
-  const plain = !(o.char && CHARACTERS[o.char]);
+  const plain = !(o.char && CHARACTER_KEYS.has(o.char));
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(o.size, plain ? 64 : 16, plain ? 64 : 12), material);
   mesh.rotation.z = 0.25;
   holder.add(mesh);
@@ -301,7 +301,7 @@ export function createPlanet(
     atmosphere.visible = false;
     if (ring) ring.visible = false;
   };
-  if (defer && o.char && CHARACTERS[o.char]) {
+  if (defer && o.char && CHARACTER_KEYS.has(o.char)) {
     // sonra kurulacak: o zamana kadar gezegen ve etiketi gizli kalır, kurulunca küçükten büyüyerek belirir
     holder.visible = false;
     label.classList.add('pending');
