@@ -287,10 +287,10 @@
     width: 52px;
   }
   :root:root .brand {
-    font-size: 13.5px;
-    padding: 7px 10px 7px 9px;
+    font-size: 11px;
+    padding: 8px 8px 8px 8px;
   }
   :root:root .nick {
-    font-size: 14px;
+    font-size: 12px;
   }
 }
