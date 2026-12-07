@@ -47,6 +47,10 @@ export interface HomeCopy {
     lead: string;
     body: string;
     path: string;
+    /** eğitim satırı: zaman çizgisinin son yıldızı */
+    edu: { school: string; field: string; kind: string; when: string };
+    /** kurslar ve sertifikalar listesinin başlığı */
+    courses: string;
     tools: string;
     front: string;
     back: string;
@@ -223,6 +227,13 @@ export const home: Record<Lang, HomeCopy> = {
       lead: "Seyir Mobil'de Angular ve .NET ile web uygulamaları geliştiriyorum.",
       body: 'Her gün kullandığım araçların altında ne olduğunu merak ediyorum. Bu sitede onları en temelden, sırayla öğreniyor ve not alıyorum.',
       path: 'Bugüne kadar',
+      edu: {
+        school: 'İstanbul Esenyurt Üniversitesi',
+        field: 'Bilgisayar Mühendisliği',
+        kind: 'Lisans',
+        when: 'Eylül 2020 – Haziran 2024',
+      },
+      courses: 'Kurslar ve sertifikalar',
       tools: 'Kullandıklarım',
       front: 'Ön uç',
       back: 'Arka uç ve veri',
@@ -395,6 +406,13 @@ export const home: Record<Lang, HomeCopy> = {
       lead: 'I build web applications with Angular and .NET at Seyir Mobil.',
       body: 'I am curious about what sits underneath the tools I use every day. On this site I learn them from the ground up, in order, and take notes.',
       path: 'So far',
+      edu: {
+        school: 'İstanbul Esenyurt University',
+        field: 'Computer Engineering',
+        kind: 'BSc',
+        when: 'September 2020 – June 2024',
+      },
+      courses: 'Courses and certificates',
       tools: 'What I use',
       front: 'Frontend',
       back: 'Backend and data',
@@ -525,6 +543,29 @@ export const contactForm = {
 };
 
 /** "Bu sitede" sütunu (Hakkımda → Kullandıklarım): sitenin yapımında kullanılanlar. */
+/**
+ * Kurslar ve sertifikalar (LinkedIn profilindeki listeden; aynı serinin basamakları tek satırda toplandı).
+ * Yeni bir kurs eklemek için en üste bir satır eklemek yeter.
+ */
+export const courses: { tr: string; en: string; by: string; year: number }[] = [
+  { tr: 'Angular: Başlangıçtan Uzmanlığa', en: 'Angular: Beginner to Expert', by: 'Udemy', year: 2024 },
+  { tr: 'React 101, 201 ve 301', en: 'React 101, 201 and 301', by: 'Turkcell Geleceği Yazanlar', year: 2023 },
+  {
+    tr: 'Java ile Backend Web Development (başlangıç ve ileri seviye)',
+    en: 'Backend Web Development with Java (beginner and advanced)',
+    by: 'Patika.dev',
+    year: 2023,
+  },
+  { tr: 'CyberOps Associate', en: 'CyberOps Associate', by: 'Cisco Networking Academy', year: 2023 },
+  {
+    tr: 'Siber Güvenlik Analisti Programı (6 ay)',
+    en: 'Cybersecurity Analyst Program (6 months)',
+    by: 'Akbank',
+    year: 2023,
+  },
+  { tr: 'Python for Machine Learning', en: 'Python for Machine Learning', by: 'Global AI Hub', year: 2023 },
+];
+
 export const siteTools = [
   'Astro',
   'TypeScript',
