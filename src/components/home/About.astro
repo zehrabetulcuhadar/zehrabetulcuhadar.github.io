@@ -6,13 +6,16 @@
   her yıldızın yanında kurum, görev ve kullanılanlar; tarih sağda tek satırda durur (alt satıra geçmez).
   Kutu, çerçeve ya da rozet yoktur: tıklanabilir bir şey gibi görünmemeli.
 
+  Zaman çizgisinin son yıldızı eğitimdir. Kurslar ve sertifikalar altında çizgiyle ayrılmış sade satırlardır
+  (ad solda, kurum ve yıl sağda); liste data/home.ts → courses.
+
   Kullandıklarım: üç sütun düz liste (ön uç, arka uç ve veri, bu sitede). Her satırın başında küçük bir yıldız.
 
   Birlikte: yıldızlardan çizilmiş iki çöp adam (bir insan, bir yapay zekâ) aralarındaki yıldıza birlikte uzanır.
   Şekil hazır SVG'dir; ekrana girince başlıklardaki gibi çizgi çizgi çekilir (styles/home.css → .con).
 */
 import StarTitle from './StarTitle.astro';
-import { experienceEn, siteTools, type HomeCopy } from '../../data/home';
+import { courses, experienceEn, siteTools, type HomeCopy } from '../../data/home';
 import type { Lang } from '../../data/sky';
 import { experience, skills } from '../../data/site';
 
@@ -130,6 +133,16 @@ const stars: { p: P; r: number; at: number }[] = [
             </li>
           ))
         }
+        <li class="rise">
+          <div class="job-h">
+            <p class="company">{t.about.edu.school}</p>
+            <p class="when label">{t.about.edu.when}</p>
+          </div>
+          <p class="role">
+            {t.about.edu.field}
+            <span>· {t.about.edu.kind}</span>
+          </p>
+        </li>
       </ol>
     </div>
   </div>
@@ -150,6 +163,22 @@ const stars: { p: P; r: number; at: number }[] = [
         ))
       }
     </div>
+  </div>
+
+  <div class="tools">
+    <h3 class="label rise">{t.about.courses}</h3>
+    <ul class="courses">
+      {
+        courses.map((c) => (
+          <li class="rise">
+            <span class="c-name">{c[lang]}</span>
+            <span class="c-by label">
+              {c.by} · {c.year}
+            </span>
+          </li>
+        ))
+      }
+    </ul>
   </div>
 
   <figure class="duo-wrap">
@@ -358,7 +387,38 @@ const stars: { p: P; r: number; at: number }[] = [
     margin-top: 14px;
   }
 
+  /* kurslar: çizgiyle ayrılmış satırlar; ad solda, kurum ve yıl sağda */
+  .courses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(24px, 4vw, 64px);
+    margin-top: 14px;
+  }
+  .courses li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 20px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .c-name {
+    color: var(--soft);
+    font-size: var(--fs-body);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  .c-by {
+    flex: none;
+    white-space: nowrap;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
   @media (max-width: 820px) {
+    .courses {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .groups {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -373,6 +433,13 @@ const stars: { p: P; r: number; at: number }[] = [
     .job-h {
       flex-direction: column-reverse;
       gap: 4px;
+    }
+    .courses li {
+      flex-direction: column;
+    }
+    .c-by {
+      white-space: normal;
+      text-align: left;
     }
   }
 </style>
