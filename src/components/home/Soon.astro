@@ -57,7 +57,7 @@ const { t, lang } = Astro.props;
   }
   h3 {
     margin-top: 14px;
-    font: 300 clamp(24px, 2.6vw, 32px) / 1.2 var(--display);
+    font: 300 var(--fs-h3) / 1.2 var(--display);
     /* sönük: henüz yanmadı */
     color: var(--mute);
   }
@@ -65,7 +65,7 @@ const { t, lang } = Astro.props;
     margin-top: 8px;
     max-width: 38ch;
     color: var(--mute);
-    font-size: 15.5px;
+    font-size: var(--fs-body);
   }
   @media (max-width: 860px) {
     .soon {

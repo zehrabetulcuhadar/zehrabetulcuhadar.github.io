@@ -50,6 +50,28 @@ export function applySeason(season: Season, mode: SeasonMode) {
   dispatchEvent(new CustomEvent('sky:season', { detail: season }));
 }
 
+/**
+ * Havada uçuşanlar (kar, yaprak, çiçek, ateş böceği) açık mı? Panelden kapatılabilir; mevsimin geri kalanı
+ * (gökyüzü, çatıdaki eşyalar) yerinde durur. Seçim hatırlanır.
+ */
+export function airOn(): boolean {
+  try {
+    return localStorage.getItem('air') !== 'off';
+  } catch {
+    return true;
+  }
+}
+export function applyAir(on: boolean) {
+  document.documentElement.dataset.air = on ? 'on' : 'off';
+  try {
+    if (on) localStorage.removeItem('air');
+    else localStorage.setItem('air', 'off');
+  } catch {
+    /* gizli sekme */
+  }
+  dispatchEvent(new CustomEvent('sky:season'));
+}
+
 /* ---------- tutulmalar ---------- */
 
 /** Tutulmanın gökyüzünde gösterildiği süre: en büyük andan önce ve sonra (saat). */

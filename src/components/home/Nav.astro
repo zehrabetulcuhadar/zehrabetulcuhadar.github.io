@@ -124,7 +124,7 @@ const items = [
   .nav-links {
     display: flex;
     margin-left: auto;
-    font-size: 13.5px;
+    font-size: var(--fs-small);
     font-weight: 400;
     letter-spacing: 0.01em;
   }
@@ -256,7 +256,7 @@ const items = [
     place-items: center;
     min-width: 36px;
     height: 36px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
     letter-spacing: 0.1em;
     color: var(--soft);
@@ -333,7 +333,7 @@ const items = [
   #menu a {
     gap: 22px;
     padding-block: 13px;
-    font: 300 clamp(28px, 8.4vw, 42px) / 1.15 var(--display);
+    font: 300 var(--fs-big) / 1.15 var(--display);
     color: var(--fg);
   }
   #menu .st {
@@ -366,7 +366,7 @@ const items = [
     border-radius: 50%;
     background: none;
     color: var(--fg);
-    font: 300 22px/1 var(--text);
+    font: 300 var(--fs-h4) / 1 var(--text);
     cursor: pointer;
   }
 

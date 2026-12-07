@@ -1,20 +1,21 @@
 ---
 /*
-  Gözlemevi: konular, galaksideki gözlemevinde olduğu gibi tek bir mercekten izlenir.
-  Çevredeki halkada her konunun bir boncuğu vardır; halka çevrilince (ya da boncuğa, oklara basılınca)
-  o konunun gezegeni merceğe gelir. Yanında konunun adı, tek satırlık açıklaması ve o gezegenin
-  "yıldızları", yani o konuda yazılmış son yazılar durur.
+  Gözlemevi: konular tek bir mercekten izlenir. Çevredeki halkada her konunun bir yıldızı vardır; halka çevrilince
+  (ya da yıldıza, oklara, sağdaki klasöre basılınca) o konunun gezegeni merceğe gelir.
+  Görünüş ana sayfanın dilindedir: ince çizgiler, yıldız işaretleri, tek vurgu rengi (galaksideki pembe çerçeve burada yok).
 
-  Görünüş galaksideki gözlemevinin aynısıdır (styles/round3.css → .scope): çentikli döner halka ve parlak boncuklar,
-  pembe çerçeve, mercekteki derece çentikleri ve cam parlaması, tepedeki işaret, altta ortalanmış ad ve oklar.
+  Sağda konular bir dosya gezgini gibi durur (kod düzenleyicilerdeki klasör ağacı): her konu bir klasör,
+  içindeki her yazı bir dosya. Mercekteki konunun klasörü açıktır.
 
   Gezegenler galaksidekilerin kendisidir: galaksi sayfasındaki gözlemevinden kare kare kaydedilmiş kısa, dönen
   görüntülerdir (src/assets/home/planets: <konu>.webp durağan kare, .webm AV1, .mp4 H.264; three.js bu sayfaya yüklenmez).
-  Yalnızca merceğe gelen gezegenin görüntüsü indirilir; video yalnızca gözlemevi ekrandayken oynar,
-  "hareketi azalt" ya da veri tasarrufu açıksa hiç indirilmez (durağan kare kalır).
+  Yalnızca merceğe gelen gezegenin görüntüsü indirilir; video yalnızca gözlemevi ekrandayken oynar ve bitince
+  sıradaki gezegene geçilir (üzerine gelinmiş ya da içinde gezinilirken beklenir). "Hareketi azalt" ya da veri
+  tasarrufu açıksa video hiç indirilmez (durağan kare kalır, kendiliğinden geçiş olmaz).
   Yeniden kaydetmek için: tests/loops.js (kareler) ve tests/encode.sh (videolar).
-  Betik (scripts/home/main.ts → gözlemevi) yalnızca seçimi değiştirir; betik yoksa konular düz bir liste olarak görünür.
+  Betik (scripts/home/main.ts → gözlemevi) yalnızca seçimi değiştirir; betik yoksa bütün klasörler açık durur.
 */
+import Arrow from './Arrow.astro';
 import { topicNotes, type HomeCopy } from '../../data/home';
 import { listPath, postPath, type Lang, type SkyPost } from '../../data/sky';
 import { topics } from '../../data/site';
@@ -35,22 +36,26 @@ const clips = import.meta.glob<string>('../../assets/home/planets/*.{webm,mp4}',
 });
 const clip = (id: string, ext: string) => clips[`../../assets/home/planets/${id}.${ext}`] ?? '';
 
+/** Bir klasörde en çok kaç yazı gösterilir (fazlası için "tümü" satırı çıkar). */
+const SHOWN = 4;
 const rows = topics.map((tp) => {
   const mine = posts.filter((p) => p.topic === tp.id);
   return {
     ...tp,
     note: topicNotes[tp.id]?.[lang] ?? '',
     count: mine.length,
-    latest: mine.slice(0, 3),
+    latest: mine.slice(0, SHOWN),
     img: shot(tp.id),
     webm: clip(tp.id, 'webm'),
     mp4: clip(tp.id, 'mp4'),
   };
 });
 const n = rows.length;
+// ağacın yüksekliği sabit kalsın (klasörler arasında geçerken sayfa oynamasın): en kalabalık klasöre göre yer ayrılır
+const maxKids = Math.max(...rows.map((r) => r.latest.length + (r.count > SHOWN ? 1 : 0)));
 ---
 
-<div class="obs" data-obs style={`--n:${n}`}>
+<div class="obs" data-obs style={`--n:${n};--kids:${maxKids}`}>
   <div class="scope rise">
     <div class="dial">
       <div class="ring" data-obs-ring>
@@ -67,7 +72,6 @@ const n = rows.length;
           ))
         }
       </div>
-      <div class="rim" aria-hidden="true"></div>
       <i class="pointer" aria-hidden="true"></i>
       <div class="glass">
         {
@@ -79,14 +83,14 @@ const n = rows.length;
               data-webm={r.webm}
               data-mp4={r.mp4}
               alt=""
-              width="560"
-              height="560"
+              width="720"
+              height="720"
               loading="lazy"
               decoding="async"
             />
           ))
         }
-        <video muted loop playsinline preload="none" width="560" height="560" aria-hidden="true" tabindex="-1"></video>
+        <video muted playsinline preload="none" width="720" height="720" aria-hidden="true" tabindex="-1"></video>
         <div class="reticle" aria-hidden="true"></div>
       </div>
     </div>
@@ -94,68 +98,89 @@ const n = rows.length;
       <p class="label count" aria-hidden="true">
         {g.planet} · <span data-obs-at>1</span> / {n}
       </p>
-      <p class="names" aria-hidden="true">
-        {rows.map((r, i) => <b class:list={[i === 0 && 'on']}>{r.name}</b>)}
-      </p>
       <div class="acts">
         <button type="button" data-obs-step="-1" aria-label={g.prev} title={g.prev}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"></path></svg>
         </button>
-        <span class="gos">
-          {
-            rows.map((r, i) => (
-              <a class:list={['go', i === 0 && 'on']} href={`${listPath(lang)}#${r.id}`}>
-                {g.topicAll}
-              </a>
-            ))
-          }
-        </span>
+        <p class="names" aria-hidden="true">
+          {rows.map((r, i) => <b class:list={[i === 0 && 'on']}>{r.name}</b>)}
+        </p>
         <button type="button" data-obs-step="1" aria-label={g.next} title={g.next}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"></path></svg>
         </button>
       </div>
+      <!-- videonun neresinde olduğumuz: dolunca sıradaki gezegene geçilir -->
+      <i class="bar" aria-hidden="true"><i data-obs-bar></i></i>
       <p class="hint">{g.hint}</p>
     </div>
   </div>
 
-  <ul class="panels" aria-live="polite">
-    {
-      rows.map((r, i) => (
-        <li class:list={[i === 0 && 'on']} style={`--c:${r.color}`}>
-          <h4>{r.name}</h4>
-          <p class="note">{r.note}</p>
-          <p class="label stars-h">
-            <i aria-hidden="true" />
-            {g.posts(r.count)}
-          </p>
-          <ul class="stars">
-            {r.latest.map((p) => (
-              <li>
-                <a href={postPath(p, lang)}>{p.title[lang]}</a>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))
-    }
-  </ul>
+  <div class="files rise">
+    <p class="label files-h" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-6.500H7.5L6 4.500z"></path></svg>
+      {g.tree}
+    </p>
+    <ul class="tree" aria-live="polite">
+      {
+        rows.map((r, i) => (
+          <li class:list={['dir', i === 0 && 'on']} style={`--c:${r.color}`}>
+            <button type="button" class="dir-h" data-obs-pick={i} aria-expanded={i === 0 ? 'true' : 'false'}>
+              <svg class="chev" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M6 3.500 10.500 8 6 12.500" />
+              </svg>
+              <i class="dot" aria-hidden="true" />
+              <span class="dir-name">{r.name}</span>
+              <span class="dir-n" title={g.posts(r.count)}>
+                {r.count}
+              </span>
+            </button>
+            <div class="kids">
+              <div>
+                <p class="note">{r.note}</p>
+                <ul>
+                  {r.latest.map((p) => (
+                    <li>
+                      <a href={postPath(p, lang)}>{p.title[lang]}</a>
+                    </li>
+                  ))}
+                  {r.count === 0 && <li class="empty">{g.posts(0)}</li>}
+                  {r.count > SHOWN && (
+                    <li class="all">
+                      <a href={`${listPath(lang)}#${r.id}`}>
+                        {g.topicAll} ({r.count})
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="gos">
+      {
+        rows.map((r, i) => (
+          <a class:list={['link', 'go', i === 0 && 'on']} href={`${listPath(lang)}#${r.id}`}>
+            {g.topicAll} <Arrow />
+          </a>
+        ))
+      }
+    </p>
+  </div>
 </div>
 
 <style>
   .obs {
     --lens: clamp(220px, 27vw, 330px);
-    /* galaksideki gözlemevinin ölçüleri: çerçeve merceğin 11 px dışında, halka 12 ile 52 px arasında, boncuklar 32 px'te */
-    --rim-a: #f7a8cf;
-    --rim-b: #a84a7c;
+    /* halka merceğin 30 px dışından geçer; yıldızlar halkanın üstünde durur */
+    --gap: 30px;
+    --row: 38px;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: clamp(28px, 6vw, 84px);
     margin-top: clamp(30px, 5vh, 52px);
-  }
-  :global(:root[data-sky='day']) .obs {
-    --rim-a: #e7a7c2;
-    --rim-b: #b84d76;
   }
   .scope {
     display: flex;
@@ -165,20 +190,24 @@ const n = rows.length;
   }
   .dial {
     position: relative;
-    width: calc(var(--lens) + 104px);
+    width: calc(var(--lens) + 2 * var(--gap) + 34px);
     aspect-ratio: 1;
   }
-  /* döner halka: üzerindeki her boncuk bir konu; tepeye gelen konunun gezegeni mercekte görünür */
+  /* döner halka: ince bir çember ve üzerinde her konu için bir yıldız; tepeye gelen konu mercekte görünür */
   .ring {
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: repeating-conic-gradient(from -0.5deg, var(--line-2) 0 1deg, transparent 1deg 8deg), var(--card);
-    mask-image: radial-gradient(closest-side, transparent calc(100% - 41px), #000 calc(100% - 40px));
-    box-shadow: inset 0 0 0 1px var(--line-2);
     rotate: var(--rot, 0deg);
     cursor: grab;
     touch-action: none;
+  }
+  .ring::before {
+    content: '';
+    position: absolute;
+    inset: 17px;
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
   }
   .ring:active {
     cursor: grabbing;
@@ -198,92 +227,75 @@ const n = rows.length;
     border-radius: 50%;
     background: none;
     cursor: pointer;
-    transform: rotate(var(--a)) translateY(calc(-0.5 * var(--lens) - 32px));
+    transform: rotate(var(--a)) translateY(calc(-0.5 * var(--lens) - var(--gap)));
   }
-  /* parlak cam boncuk: sol üstte ışık, kenara doğru konunun rengi */
+  /* seçili konunun yıldızının arkasında konunun renginde hafif bir ışık */
   .bead::before {
     content: '';
     position: absolute;
-    inset: 7px;
+    inset: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 34% 30%, #fff 0 7%, color-mix(in srgb, var(--c) 55%, #fff) 30%, var(--c) 78%);
-    box-shadow: 0 2px 4px -1px color-mix(in srgb, var(--c) 60%, #20081a);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 70%, transparent), transparent);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .bead::after {
+    content: '';
+    position: absolute;
+    inset: 11px;
+    background: var(--soft);
+    clip-path: var(--mark);
     transition:
       scale 0.35s var(--ease),
-      box-shadow 0.3s;
+      background 0.3s;
   }
-  .bead:hover::before {
-    scale: 1.2;
+  .bead:hover::after {
+    scale: 1.3;
+    background: var(--star);
   }
   .bead.on::before {
-    scale: 1.45;
-    box-shadow:
-      0 2px 4px -1px color-mix(in srgb, var(--c) 60%, #20081a),
-      0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent);
+    opacity: 0.75;
   }
-  /* pembe çerçeve */
-  .rim {
-    position: absolute;
-    inset: 41px;
-    border-radius: 50%;
-    pointer-events: none;
-    background: conic-gradient(from 200deg, var(--rim-b), var(--rim-a), var(--rim-b), var(--rim-a), var(--rim-b));
-    mask-image: radial-gradient(closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
-    filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.3));
+  .bead.on::after {
+    scale: 1.7;
+    background: var(--star);
   }
   /* tepedeki işaret: halkada bunun altına gelen konu seçilidir */
   .pointer {
     position: absolute;
     left: 50%;
-    top: -10px;
-    width: 16px;
+    top: -12px;
+    width: 1px;
     height: 12px;
-    margin-left: -8px;
-    background: var(--rim-a);
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    background: var(--fg);
   }
   /* mercek: içi her temada uzaydır (teleskoptan bakıyoruz) */
   .glass {
     position: absolute;
-    inset: 52px;
+    inset: calc(var(--gap) + 17px);
     overflow: hidden;
     border-radius: 50%;
-    background: #0d0a18;
+    background: #05060b;
+    box-shadow: 0 0 0 1px var(--line-2);
   }
-  /* kenar gölgesi ve cam kalınlığı */
+  /* kenar gölgesi */
   .glass::before {
     content: '';
     position: absolute;
     inset: 0;
     z-index: 2;
     border-radius: 50%;
-    box-shadow:
-      inset 0 0 60px 14px rgb(0 0 0 / 0.7),
-      inset 0 0 0 6px rgb(255 255 255 / 0.07);
+    box-shadow: inset 0 0 50px 10px rgb(0 0 0 / 0.75);
   }
-  /* camdaki parlama */
-  .glass::after {
-    content: '';
-    position: absolute;
-    z-index: 3;
-    left: 12%;
-    top: 9%;
-    width: 34%;
-    height: 16%;
-    border-radius: 50%;
-    rotate: -32deg;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.34), transparent);
-    filter: blur(3px);
-  }
-  /* derece çentikleri */
+  /* nişangâh: dört yönde kısa çentikler */
   .reticle {
     position: absolute;
-    inset: 12px;
+    inset: 10px;
     z-index: 2;
     border-radius: 50%;
-    background: repeating-conic-gradient(rgb(243 238 246 / 0.45) 0 0.4deg, transparent 0.4deg 6deg);
-    mask-image: radial-gradient(closest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
-    opacity: 0.6;
+    background: repeating-conic-gradient(from -0.3deg, rgb(255 255 255 / 0.5) 0 0.6deg, transparent 0.6deg 15deg);
+    mask-image: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+    opacity: 0.55;
   }
   .glass img,
   .glass video {
@@ -313,16 +325,25 @@ const n = rows.length;
   .info {
     display: grid;
     justify-items: center;
-    margin-top: 18px;
+    width: 100%;
+    margin-top: 14px;
     text-align: center;
+  }
+  .acts {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 2px;
   }
   .names {
     display: grid;
-    margin-top: 2px;
+    min-width: 7.5em;
+    font: 300 var(--fs-h3) / 1.2 var(--display);
   }
   .names b {
     grid-area: 1 / 1;
-    font: 400 clamp(26px, 3vw, 34px) / 1.15 var(--display);
+    font-weight: 300;
     opacity: 0;
     translate: 0 6px;
     transition:
@@ -333,180 +354,234 @@ const n = rows.length;
     opacity: 1;
     translate: 0 0;
   }
-  .acts {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 14px;
-  }
   .acts button {
     display: grid;
     place-items: center;
     width: 44px;
     height: 44px;
     padding: 0;
-    color: var(--fg);
-    background: var(--card);
-    border: 1px solid var(--line-2);
+    color: var(--mute);
+    background: none;
+    border: 0;
     border-radius: 50%;
     cursor: pointer;
     transition:
-      border-color 0.3s,
       color 0.3s,
       translate 0.3s var(--ease);
   }
   .acts button:hover {
-    color: var(--rim-a);
-    border-color: var(--rim-a);
-    translate: 0 -2px;
+    color: var(--accent);
+  }
+  .acts button:first-child:hover {
+    translate: -3px 0;
+  }
+  .acts button:last-child:hover {
+    translate: 3px 0;
   }
   .acts svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 1.4;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .gos {
-    display: grid;
+  .bar {
+    display: block;
+    width: 96px;
+    height: 1px;
+    margin-top: 12px;
+    background: var(--line-2);
   }
-  .go {
-    grid-area: 1 / 1;
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    padding: 0 22px;
-    border-radius: 999px;
-    color: #2a1020;
-    background: linear-gradient(180deg, var(--rim-a), color-mix(in srgb, var(--rim-a) 70%, var(--rim-b)));
-    box-shadow: 0 4px 0 var(--rim-b);
-    font-weight: 600;
-    font-size: 15px;
-    text-decoration: none;
-    text-shadow: none;
-    white-space: nowrap;
-    visibility: hidden;
-    transition: translate 0.3s var(--ease);
-  }
-  .go.on {
-    visibility: visible;
-  }
-  .go:hover {
-    translate: 0 -2px;
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--fg);
+    transform-origin: 0 50%;
+    scale: var(--p, 0) 1;
   }
   .hint {
-    margin-top: 16px;
+    margin-top: 14px;
     color: var(--mute);
-    font-size: 13px;
+    font-size: var(--fs-small);
     line-height: 1.4;
   }
 
-  .panels {
-    display: grid;
+  /* dosya gezgini */
+  .files {
+    min-width: 0;
+    padding-top: 14px;
   }
-  .panels > li {
-    grid-area: 1 / 1;
-    visibility: hidden;
-    opacity: 0;
-    translate: 0 8px;
-    transition:
-      opacity 0.3s,
-      translate 0.5s var(--ease),
-      visibility 0s 0.3s;
-  }
-  .panels > li.on {
-    visibility: visible;
-    opacity: 1;
-    translate: 0 0;
-    transition:
-      opacity 0.5s 0.15s,
-      translate 0.6s var(--ease) 0.15s;
-  }
-  /* konunun adı merceğin altında yazar; buradaki başlık ekran okuyucular ve betiksiz görünüm içindir */
-  h4 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .note {
-    max-width: 40ch;
-    color: var(--soft);
-    font-size: clamp(18px, 1.7vw, 21px);
-    line-height: 1.5;
-  }
-  .stars-h {
+  .files-h {
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
   }
-  .stars-h i {
+  .files-h svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+  .tree {
+    min-height: calc((var(--n) + var(--kids) + 1.6) * var(--row));
+    padding-top: 6px;
+  }
+  .dir-h {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: var(--row);
+    padding: 0 8px 0 4px;
+    color: var(--soft);
+    font: inherit;
+    font-size: var(--fs-body);
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      color 0.3s,
+      background 0.3s;
+  }
+  .dir-h:hover {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .dir.on .dir-h {
+    color: var(--fg);
+  }
+  .chev {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--mute);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: rotate 0.35s var(--ease);
+  }
+  .dir.on .chev {
+    rotate: 90deg;
+  }
+  .dot {
+    flex: none;
     width: 9px;
     height: 9px;
     border-radius: 50%;
     background: var(--c);
   }
-  .stars {
-    margin-top: 6px;
+  .dir-name {
+    flex: 1;
+    min-width: 0;
   }
-  .stars li {
+  .dir-n {
+    color: var(--mute);
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+  }
+  /* klasörün içi: açılıp kapanırken yüksekliği yumuşakça değişir */
+  .kids {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.45s var(--ease),
+      visibility 0s 0.45s;
+  }
+  .kids > div {
     position: relative;
-    padding: 7px 0 7px 22px;
+    min-height: 0;
+    overflow: hidden;
+    margin-left: 10.5px;
+    padding-left: 21px;
+    border-left: 1px solid var(--line);
+  }
+  .dir.on .kids {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows 0.45s var(--ease);
+  }
+  .note {
+    padding: 4px 0 6px;
+    color: var(--mute);
+    font-style: italic;
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+  .kids li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--row);
+    padding-left: 22px;
   }
   /* her yazı bir yıldız */
-  .stars li::before {
+  .kids li::before {
     content: '';
     position: absolute;
     left: 0;
-    top: 13px;
+    top: calc(var(--row) / 2 - 5.5px);
     width: 11px;
     height: 11px;
     background: var(--star);
     clip-path: var(--mark);
     transition: rotate 0.7s var(--ease);
   }
-  .stars li:hover::before {
+  .kids li:hover::before {
     rotate: 90deg;
   }
-  .stars a {
-    font-size: 16.5px;
-    line-height: 1.4;
+  .kids li.empty,
+  .kids li.all {
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+  .kids li.empty::before,
+  .kids li.all::before {
+    background: var(--mute);
+  }
+  .kids a {
+    padding-block: 5px;
+    line-height: 1.35;
     text-decoration: none;
     transition: color 0.3s;
   }
-  .stars a:hover,
-  .stars a:focus-visible {
+  .kids a:hover,
+  .kids a:focus-visible {
     color: var(--accent);
   }
-  /* betik yoksa: mercek ilk gezegende durur, konular alt alta listelenir */
-  :global(html:not(.js)) .panels {
-    gap: 28px;
+  .gos {
+    display: grid;
+    justify-items: start;
+    margin-top: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
   }
-  :global(html:not(.js)) .panels > li {
-    grid-area: auto;
+  .go {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .go.on {
     visibility: visible;
-    opacity: 1;
-    translate: none;
   }
-  :global(html:not(.js)) h4 {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0 0 8px;
-    overflow: visible;
-    clip-path: none;
-    font: 400 28px/1.15 var(--display);
+  /* betik yoksa: mercek ilk gezegende durur, bütün klasörler açıktır */
+  :global(html:not(.js)) .kids {
+    grid-template-rows: 1fr;
+    visibility: visible;
   }
-  :global(html:not(.js)) .info {
+  :global(html:not(.js)) :is(.info, .gos) {
     display: none;
+  }
+  :global(html:not(.js)) .tree {
+    min-height: 0;
   }
 
   @media (max-width: 820px) {
@@ -514,9 +589,9 @@ const n = rows.length;
       --lens: min(58vw, 280px);
       grid-template-columns: minmax(0, 1fr);
       justify-items: center;
-      gap: 34px;
+      gap: 30px;
     }
-    .panels {
+    .files {
       width: 100%;
     }
     .hint {
@@ -527,8 +602,12 @@ const n = rows.length;
     .ring.snap,
     .glass img,
     .names b,
-    .panels > li {
+    .kids,
+    .dir.on .kids {
       transition: none;
+    }
+    .bar {
+      display: none;
     }
   }
 </style>
