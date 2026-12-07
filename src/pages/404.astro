@@ -754,7 +754,7 @@ import Base from '../layouts/Base.astro';
     align-items: center;
     justify-content: center;
     margin: 0 0 clamp(8px, 2.4svh, 22px);
-    font: 800 var(--size) / 0.92 var(--display);
+    font: 300 var(--size) / 0.92 var(--display);
     letter-spacing: 0;
     color: var(--fg);
     user-select: none;
@@ -796,14 +796,14 @@ import Base from '../layouts/Base.astro';
   }
   .eyebrow {
     margin: 0;
-    font: 600 12px var(--label);
-    letter-spacing: 0.2em;
+    font: 400 12px var(--label);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
   }
   h1 {
     margin: 0;
-    font: 760 clamp(27px, 5.4vw, 44px) / 1.08 var(--display);
+    font: 300 clamp(27px, 5.4vw, 44px) / 1.08 var(--display);
     text-wrap: balance;
   }
   .lead {
@@ -847,35 +847,32 @@ import Base from '../layouts/Base.astro';
     align-items: center;
     min-height: 48px;
     padding: 0 22px;
-    border-radius: 16px;
-    font: 700 16px var(--display);
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    font: 400 16px var(--display);
     text-decoration: none;
     transition:
       translate 0.3s var(--spring),
       border-color 0.3s;
   }
   .btn.primary {
-    color: var(--accent-fg);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent));
-    box-shadow:
-      0 5px 0 -1px color-mix(in srgb, var(--accent) 62%, #20081a),
-      0 18px 26px -14px var(--accent),
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+    color: var(--bg);
+    background: var(--fg);
+    border-color: var(--fg);
   }
   .btn.ghost {
     color: var(--fg);
-    background: var(--chip);
-    border: 1.5px solid var(--line-strong);
-    backdrop-filter: blur(8px);
+    background: none;
   }
-  .btn:hover {
-    translate: 0 -2px;
+  .btn.primary:hover {
+    color: var(--fg);
+    background: none;
   }
   .btn.ghost:hover {
     border-color: var(--accent);
   }
   .btn:active {
-    translate: 0 3px;
+    translate: 0 1px;
   }
   .again {
     display: inline-flex;
@@ -887,7 +884,7 @@ import Base from '../layouts/Base.astro';
     border: 0;
     border-radius: 12px;
     background: none;
-    font: 600 14px var(--label);
+    font: 400 14px var(--label);
     color: var(--muted);
     cursor: pointer;
     transition:

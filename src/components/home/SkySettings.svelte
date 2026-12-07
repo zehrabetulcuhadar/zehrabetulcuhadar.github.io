@@ -140,7 +140,7 @@
 {/if}
 
 {#snippet scene(s: Season)}
-  <svg class="scene s-{s}" viewBox="0 0 120 66" aria-hidden="true">
+  <svg class="scene s-{s}" viewBox="0 0 120 66" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <path class="far" d="M0 66V44h9v-5h8v7h11V36h9v9h7v-5h12v6h9V33l3-5 3 5v13h8v-7h11v7h10V38h8v8h12v20z" />
     {#if s === 'spring'}
       <path class="twig" d="M120 9C104 11 93 17 84 28M103 13l-5-8M94 19l-9-3" />
@@ -175,57 +175,68 @@
   </svg>
 {/snippet}
 
+{#snippet mark()}
+  <svg class="mk" viewBox="-12 -12 24 24" aria-hidden="true">
+    <rect class="box" x="-6.5" y="-6.5" width="13" height="13" />
+    <path class="on" d="M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z" />
+  </svg>
+{/snippet}
+{#snippet arrow()}
+  <svg class="arw" viewBox="0 0 34 12" aria-hidden="true">
+    <path class="arw-l" d="M0 6h22"></path>
+    <path class="arw-s not-day" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path>
+    <path class="arw-b when-day" d="M22 4.5Q25.5 1 28 6.5Q30.5 1 34 4.5"></path>
+  </svg>
+{/snippet}
+
 <div id="sky-panel" popover bind:this={panel}>
+  <i class="c tl" aria-hidden="true"></i><i class="c tr" aria-hidden="true"></i>
+  <i class="c bl" aria-hidden="true"></i><i class="c br" aria-hidden="true"></i>
   <p class="h">{t.label}</p>
 
   <div class="row">
     <p class="k" id="env-season">{t.season}</p>
+    <!-- seçili mevsimin çatı manzarası: tek bir önizleme, seçim değiştikçe o da değişir -->
+    <span class="pic">{#if season}{@render scene(season)}{/if}</span>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="tiles" role="radiogroup" aria-labelledby="env-season" bind:this={group} onkeydown={onKeys}>
+    <div class="opts" role="radiogroup" aria-labelledby="env-season" bind:this={group} onkeydown={onKeys}>
       {#each MODES as m (m)}
-        {@const s = m === 'auto' ? auto : m}
         <button
           type="button"
           role="radio"
-          class="tile"
-          class:wide={m === 'auto'}
+          class="opt"
           data-mode={m}
           aria-checked={mode === m}
           tabindex={mode === m ? 0 : -1}
           onclick={() => pick(m)}
         >
-          <span class="pic">{#if s}{@render scene(s)}{/if}</span>
-          <span class="txt">
-            <b>{m === 'auto' ? t.auto : t.seasons[m]}</b>
-            {#if m === 'auto'}<small>{t.now} {auto ? t.seasons[auto].toLocaleLowerCase(lang) : '…'}</small>{/if}
-          </span>
+          {@render mark()}
+          <b>{m === 'auto' ? t.auto : t.seasons[m]}</b>
+          {#if m === 'auto'}<small>{auto ? t.seasons[auto] : '…'}</small>{/if}
         </button>
       {/each}
     </div>
-    <p class="note">{t.seasonNote}</p>
-    <button type="button" class="switch" role="switch" aria-checked={air} onclick={toggleAir}>
-      <span class="track"><i></i></span>
-      <span class="txt"><b>{t.air}</b><small>{air ? t.airOn : t.airOff}</small></span>
+  </div>
+
+  <div class="row">
+    <button type="button" class="opt switch" role="switch" aria-checked={air} onclick={toggleAir}>
+      {@render mark()}
+      <b>{t.air}</b>
+      <small>{(air ? t.airOn : t.airOff).split(':')[0]}</small>
     </button>
   </div>
 
   <div class="row">
     <p class="k">{live ? t.eclipseLive : t.eclipseNext}</p>
     {#if shown}
-      <p class="v">{t.kinds[`${shown.body}-${shown.kind}`]} · {date(shown.at)}</p>
-      {#if !live}<p class="note">{t.eclipseNote}</p>{/if}
+      <p class="v">{t.kinds[`${shown.body}-${shown.kind}`]}</p>
+      <p class="when">{date(shown.at)}</p>
     {:else}
       <p class="note">{t.eclipseNone}</p>
     {/if}
     <div class="act">
-      <button type="button" class="go" onclick={() => watch('solar')}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><circle class="in" cx="9.6" cy="7" r="4.4" /></svg>
-        {t.watchSolar}
-      </button>
-      <button type="button" class="go" onclick={() => watch('lunar')}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cu" cx="8" cy="8" r="5.5" /></svg>
-        {t.watchLunar}
-      </button>
+      <button type="button" class="link go" onclick={() => watch('solar')}>{t.watchSolar}{@render arrow()}</button>
+      <button type="button" class="link go" onclick={() => watch('lunar')}>{t.watchLunar}{@render arrow()}</button>
     </div>
   </div>
 </div>
@@ -278,18 +289,21 @@
     background: var(--accent);
   }
 
+  /* panel: kart değil, ana sayfadaki vizör çerçevesi (dört köşe işareti) */
   #sky-panel {
     inset: 62px max(var(--gutter), env(safe-area-inset-right)) auto auto;
-    width: min(360px, 100vw - 2 * var(--gutter));
+    width: min(320px, 100vw - 2 * var(--gutter));
     max-height: calc(100dvh - 78px);
     margin: 0;
-    padding: 20px 22px 8px;
+    padding: 26px 26px 10px;
     overflow: auto;
+    scrollbar-width: none;
     color: var(--fg);
     text-shadow: none;
-    border: 1px solid var(--line-2);
-    border-radius: 18px;
-    background: var(--card);
+    border: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(14px);
     opacity: 0;
     translate: 0 -8px;
     transition:
@@ -297,6 +311,33 @@
       translate 0.4s var(--ease),
       display 0.3s allow-discrete,
       overlay 0.3s allow-discrete;
+  }
+  .c {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 0 solid var(--line-2);
+    pointer-events: none;
+  }
+  .c.tl {
+    top: 8px;
+    left: 8px;
+    border-width: 1px 0 0 1px;
+  }
+  .c.tr {
+    top: 8px;
+    right: 8px;
+    border-width: 1px 1px 0 0;
+  }
+  .c.bl {
+    bottom: 8px;
+    left: 8px;
+    border-width: 0 0 1px 1px;
+  }
+  .c.br {
+    right: 8px;
+    bottom: 8px;
+    border-width: 0 1px 1px 0;
   }
   #sky-panel:popover-open {
     opacity: 1;
@@ -334,60 +375,97 @@
     line-height: 1.5;
   }
 
-  /* mevsim seçenekleri: her biri o mevsimin küçük bir çatı manzarası */
-  .tiles {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .when {
+    margin-top: 4px;
+    font: 500 var(--fs-label) / 1.4 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  /* seçenek satırı: ince bir kare; seçilince yıldıza döner (iletişim formundaki onay kutusuyla aynı dil) */
+  .opts {
     margin-top: 12px;
   }
-  .tile {
-    display: grid;
-    gap: 7px;
-    padding: 5px 5px 8px;
-    font: 400 var(--fs-small) / 1.25 var(--text);
+  .opt {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 0;
+    font: 400 var(--fs-small) / 1.3 var(--text);
     text-align: left;
     color: var(--soft);
     background: none;
-    border: 1px solid var(--line);
-    border-radius: 12px;
+    border: 0;
+    border-top: 1px solid var(--line);
     cursor: pointer;
+    transition: color 0.3s;
+  }
+  .opt:hover,
+  .opt[aria-checked='true'] {
+    color: var(--fg);
+  }
+  .opt b {
+    font-weight: 400;
+  }
+  .opt small {
+    margin-left: auto;
+    font: 500 var(--fs-label) / 1.3 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: right;
+    color: var(--mute);
+  }
+  .opt.switch {
+    border-top: 0;
+    min-height: 0;
+    padding: 0;
+  }
+  .mk {
+    flex: none;
+    align-self: center;
+    width: 15px;
+    height: 15px;
+    overflow: visible;
+  }
+  .mk .box {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 1.2;
     transition:
-      color 0.3s,
-      border-color 0.3s;
+      opacity 0.3s,
+      scale 0.4s var(--ease);
+    transform-box: fill-box;
+    transform-origin: center;
   }
-  .tile.wide {
-    grid-column: 1 / -1;
-    grid-template-columns: 46% 1fr;
-    align-items: center;
-    gap: 12px;
-    padding: 5px;
+  .mk .on {
+    fill: var(--accent);
+    opacity: 0;
+    scale: 0.2;
+    rotate: -45deg;
+    transition:
+      opacity 0.3s,
+      scale 0.5s var(--ease),
+      rotate 0.5s var(--ease);
   }
-  .tile:hover {
-    color: var(--fg);
-    border-color: var(--line-2);
+  .opt:hover .box {
+    stroke: var(--fg);
   }
-  .tile[aria-checked='true'] {
-    color: var(--fg);
-    border-color: var(--fg);
+  .opt[aria-checked='true'] .box {
+    opacity: 0;
+    scale: 0.4;
   }
-  .txt {
-    display: grid;
-    gap: 2px;
-    padding-inline: 5px;
-  }
-  .txt b {
-    font-weight: 500;
-  }
-  .txt small {
-    font-size: var(--fs-label);
-    color: var(--soft);
+  .opt[aria-checked='true'] .on {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
   }
   .pic {
     display: block;
-    aspect-ratio: 120 / 66;
+    margin-top: 12px;
+    aspect-ratio: 120 / 50;
     overflow: hidden;
-    border-radius: 8px;
     background: linear-gradient(var(--p-top), var(--p-low));
   }
   .scene {
@@ -397,11 +475,6 @@
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: scale 0.6s var(--ease);
-  }
-  .tile:hover .scene,
-  .tile[aria-checked='true'] .scene {
-    scale: 1.06;
   }
   /* önizlemenin renkleri gökyüzünün saatine uyar */
   #sky-panel {
@@ -428,7 +501,7 @@
     --p-edge: #f4f8fc;
     --p-dot: #ffffff;
   }
-  :global([data-sky='day']) #sky-panel .tile:has(.s-winter) .pic {
+  :global([data-sky='day']) #sky-panel .pic:has(.s-winter) {
     --p-top: #aebbc8;
     --p-low: #e3e8ee;
   }
@@ -497,40 +570,17 @@
   }
 
   .act {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: grid;
+    justify-items: start;
+    gap: 6px;
     margin-top: 12px;
   }
+  /* genel .link stili (styles/home.css) düğmede de aynı görünsün */
   .go {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 13px 7px 9px;
-    font: 400 var(--fs-small) / 1.2 var(--text);
-    color: var(--soft);
-    background: none;
-    border: 1px solid var(--line-2);
-    border-radius: 999px;
+    padding-inline: 0;
+    font: 400 var(--fs-small) / 1.3 var(--text);
+    border: 0;
     cursor: pointer;
-    transition:
-      color 0.3s,
-      border-color 0.3s;
-  }
-  .go:hover {
-    color: var(--fg);
-    border-color: var(--fg);
-  }
-  .go svg {
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-  .go .in {
-    fill: var(--bg);
-  }
-  .go .cu {
-    fill: #c7694a;
   }
 
   /* tutulma sürerken düğmenin altında beliren davet */
@@ -560,65 +610,10 @@
   }
   @media (pointer: coarse) {
     .go {
-      padding-block: 10px;
+      padding-block: 9px;
     }
-  }
-
-  /* havada uçuşanlar: aç / kapat anahtarı */
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    margin-top: 14px;
-    padding: 6px 0;
-    color: var(--fg);
-    font: inherit;
-    text-align: left;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  .track {
-    flex: none;
-    width: 42px;
-    height: 24px;
-    padding: 2px;
-    border: 1px solid var(--line-2);
-    border-radius: 999px;
-    transition:
-      background 0.3s,
-      border-color 0.3s;
-  }
-  .track i {
-    display: block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--mute);
-    transition:
-      translate 0.35s var(--ease),
-      background 0.3s;
-  }
-  .switch[aria-checked='true'] .track {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-  .switch[aria-checked='true'] .track i {
-    translate: 18px 0;
-    background: var(--accent);
-  }
-  .switch .txt {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .switch b {
-    font: 400 var(--fs-small) / 1.25 var(--text);
-  }
-  .switch small {
-    font-size: var(--fs-label);
-    line-height: 1.35;
-    color: var(--mute);
+    .opt {
+      min-height: 44px;
+    }
   }
 </style>

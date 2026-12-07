@@ -11,6 +11,10 @@ import { sections } from '../data/site';
 import { loadNeighbors } from '../data/neighbors';
 import { loadSky, skyIndex } from '../data/sky';
 import { galaxyLd } from '../data/seo';
+import nbGarage from '../assets/galaxy/nb-garage.webp';
+import nbGlobe from '../assets/galaxy/nb-globe.webp';
+import nbOffice from '../assets/galaxy/nb-office.webp';
+import '../styles/galaxy-skin.css';
 
 /*
   Galaksi deneyiminin tamamı (3B sahne, kedi-ay, gezegenler, teleskop, okuyucu).
@@ -30,6 +34,9 @@ const nbJson = JSON.stringify(nbs.map(({ id, url, host, title }) => ({ id, url, 
   /</g,
   '\\u003c',
 );
+
+/** Komşu listesindeki küçük görüntüler: gözlemevinden çekilmiş gerçek gezegen kareleri */
+const nbIcons: Record<string, ImageMetadata> = { garage: nbGarage, globe: nbGlobe, office: nbOffice };
 
 const scopeTargets = sections.slice(1);
 /** Her bölümün kendi rengi: o bölümün gezegeninden gelir, sadece küçük vurgularda kullanılır. */
@@ -54,11 +61,11 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
 
   <header class="top">
     <a class="brand" href="#giris" data-goto="0"
-      >Learning <span>Galaxy</span> <em class="nick" title="Lakabım">by Zero</em></a
+      >Learning <span>Galaxy</span> <em class="nick" data-tip="Lakabım">by Zero</em></a
     >
     <div class="top-actions">
       <!-- ana sayfaya (çatıya) dönüş -->
-      <a class="to-home" href="/" aria-label="Ana sayfa / Home" title="Ana sayfa / Home">
+      <a class="to-home" href="/" aria-label="Ana sayfa" data-tip="Ana sayfa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v8.5h11V10"></path></svg>
       </a>
       <button class="lang" id="lang" type="button" aria-label="TR EN: dili değiştir / switch language">
@@ -67,6 +74,10 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       </button>
       <button class="theme" id="theme" type="button" aria-label="Gece ve gündüz arasında geç">
         <span class="ts-scene" id="theme-scene" aria-hidden="true"></span>
+        <span class="th-dial" aria-hidden="true">
+          <i class="th-n"><svg viewBox="0 0 20 20"><path d="M15.6 12.2A6.4 6.4 0 0 1 7.8 4.4a6.4 6.4 0 1 0 7.8 7.8z"></path></svg></i>
+          <i class="th-d"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"></circle><path d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"></path></svg></i>
+        </span>
       </button>
     </div>
   </header>
@@ -81,32 +92,35 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     aria-controls="scope"
     aria-label="Gözlemevi: teleskoptan bak"
   >
+    <!-- ana sayfadaki çatıda duran teleskobun aynısı: mercekli (refraktör) teleskop, üç ayak üstünde -->
     <svg viewBox="0 0 120 120" aria-hidden="true">
-      <defs>
-        <linearGradient id="tl-tube" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style="stop-color: var(--tl-a)"></stop>
-          <stop offset="1" style="stop-color: var(--tl-b)"></stop>
-        </linearGradient>
-      </defs>
-      <path class="tl-legs" d="M60 70 L30 114 M60 70 L90 114 M60 70 L60 117"></path>
-      <path class="tl-tray" d="M44 94 L76 94"></path>
+      <path class="tl-legs" d="M60 71 L38 113 M60 71 L61 114 M60 71 L82 113"></path>
+      <path class="tl-tray" d="M49 95 l12 6 l10 -6 M61 101 v-10"></path>
+      <path class="tl-foot" d="M35 113h6 M58 114h6 M79 113h6"></path>
       <g class="tl-aim">
         <g class="tl-sway">
-          <g class="tl-turn">
-            <rect x="40" y="43" width="22" height="6" rx="3" class="tl-finder"></rect>
-            <rect x="20" y="50" width="70" height="17" rx="8.5" fill="url(#tl-tube)"></rect>
-            <rect x="34" y="50" width="5" height="17" class="tl-band"></rect>
-            <rect x="84" y="46" width="17" height="25" rx="5" class="tl-shield"></rect>
-            <ellipse cx="101" cy="58.5" rx="2.6" ry="10" class="tl-glass"></ellipse>
-            <rect x="9" y="53.5" width="13" height="10" rx="3" class="tl-eyepiece"></rect>
-          </g>
-          <circle cx="9" cy="58.5" r="7.5" class="tl-rim"></circle>
-          <circle cx="9" cy="58.5" r="4.6" class="tl-glassy"></circle>
-          <circle cx="9" cy="58.5" r="2.4" class="tl-eye" id="tl-eye"></circle>
+          <rect class="tl-tube" x="26" y="58" width="56" height="11" rx="1.5"></rect>
+          <rect class="tl-shade" x="26" y="66" width="56" height="3" rx="1.5"></rect>
+          <rect class="tl-tube" x="80" y="56" width="20" height="15" rx="1.5"></rect>
+          <rect class="tl-shade" x="80" y="67" width="20" height="4" rx="1.5"></rect>
+          <rect class="tl-band" x="77.5" y="57" width="2" height="13"></rect>
+          <rect class="tl-dark" x="97" y="55.5" width="4" height="16" rx="1"></rect>
+          <ellipse class="tl-glass" cx="101" cy="63.5" rx="2.2" ry="7"></ellipse>
+          <circle class="tl-ping" cx="101" cy="63.5" r="7"></circle>
+          <rect class="tl-dark" x="40" y="57" width="4" height="13" rx="1"></rect>
+          <rect class="tl-dark" x="62" y="57" width="4" height="13" rx="1"></rect>
+          <path class="tl-ink" d="M46 54v4 M60 54v4"></path>
+          <rect class="tl-tube" x="42" y="49.5" width="24" height="4.5" rx="1.5"></rect>
+          <rect class="tl-dark" x="64" y="48.5" width="4" height="6.5" rx="1"></rect>
+          <rect class="tl-dark" x="17" y="60" width="10" height="7.5" rx="1"></rect>
+          <path class="tl-dark" d="M10 67h9v-11h-5.5z"></path>
+          <rect class="tl-tube" x="11" y="49" width="5.5" height="7.5" rx="1"></rect>
+          <rect class="tl-dark" x="10" y="45.5" width="7.5" height="4.5" rx="1"></rect>
         </g>
       </g>
-      <circle cx="60" cy="68" r="5" class="tl-mount"></circle>
-      <path class="tl-spark" d="M108 22 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2 z"></path>
+      <path class="tl-mount" d="M56.5 67h7v9h-7z"></path>
+      <circle class="tl-mount" cx="60" cy="65.5" r="5.2"></circle>
+      <circle class="tl-mount-hi" cx="60" cy="65.5" r="1.7"></circle>
     </svg>
     <span>Gözlemevi</span>
   </button>
@@ -124,9 +138,19 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       <small id="scope-kind">Gezegen</small>
       <b id="scope-name" aria-live="polite">Hakkımda</b>
       <div class="scope-acts">
-        <button type="button" id="scope-prev" aria-label="Önceki gezegen">‹</button>
-        <button type="button" id="scope-go" class="scope-go">Yakından incele</button>
-        <button type="button" id="scope-next" aria-label="Sonraki gezegen">›</button>
+        <button type="button" id="scope-prev" class="scope-step" aria-label="Önceki gezegen">
+          <svg class="arw prev" viewBox="0 0 34 12" aria-hidden="true">
+            <path class="arw-l" d="M34 6H12"></path>
+            <path class="arw-s" d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path>
+          </svg>
+        </button>
+        <button type="button" id="scope-go" class="scope-go"><span>Yakından incele</span><svg class="arw" viewBox="0 0 34 12" aria-hidden="true"><path class="arw-l" d="M0 6h22"></path><path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg></button>
+        <button type="button" id="scope-next" class="scope-step" aria-label="Sonraki gezegen">
+          <svg class="arw" viewBox="0 0 34 12" aria-hidden="true">
+            <path class="arw-l" d="M0 6h22"></path>
+            <path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path>
+          </svg>
+        </button>
       </div>
       <button type="button" id="scope-nb" class="scope-nb">Komşuları gözetle</button>
       <p class="scope-hint">
@@ -134,7 +158,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         <span class="touch">Halkayı parmağınla çevir, gezegenler arasında dolaş</span>
       </p>
     </div>
-    <button type="button" class="scope-x" id="scope-x" aria-label="Gözlemevini kapat">×</button>
+    <button type="button" class="scope-x" id="scope-x" aria-label="Gözlemevini kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
   </div>
 
   <main id="main">
@@ -147,7 +171,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         <p class="sub">Galaksime hoş geldin.</p>
         <div class="hero-row">
           <button class="cta" type="button" data-scope
-            >Keşfet <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"></path></svg></button
+            >Keşfet <svg class="arw" viewBox="0 0 34 12" aria-hidden="true"><path class="arw-l" d="M0 6h22"></path><path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg></button
           >
           <button class="cta ghost" type="button" data-explore
             ><svg viewBox="0 0 24 24" aria-hidden="true"
@@ -163,48 +187,60 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     </section>
   </main>
 
-  <!-- Alt şerit: kaydırma yok; komşular, açılışı yeniden izleme ve telif burada -->
+  <!-- Alt şerit: komşular, tüm yazılar, açılışı yeniden izleme ve telif -->
   <footer class="gfoot">
     <button type="button" class="gf-btn" popovertarget="nb-pop">Komşularım</button>
-    <a class="gf-btn" id="sky-all" href="/yazilar/">Tüm yazılar →</a>
-    <span class="gf-replay"
-      >Açılışı yeniden izle:
-      <button type="button" data-replay="ide">kod</button>
-      <button type="button" data-replay="term">terminal</button>
-      <button type="button" data-replay="bomb">bomba</button></span
-    >
+    <a class="gf-btn" id="sky-all" href="/yazilar/">Tüm yazılar</a>
+    <button type="button" class="gf-btn gf-replay" data-replay="ide">Açılışı yeniden izle</button>
     <small class="gf-copy">© 2026 Zehra Betül Çuhadar</small>
     <div class="neighbors" id="nb-pop" popover aria-labelledby="h-nb">
       <p class="nb-title" id="h-nb">Komşularım</p>
-      {
-        nbs.map((n) => (
-          <div class="nb-row" style={`--c:${n.color}`}>
-            <a href={n.url} target="_blank" rel="noopener">
-              <i aria-hidden="true" class={`nb-ico nb-${n.char}`} />
-              <b>{n.name}</b> <span>{n.host}</span>
-              <em aria-hidden="true">↗</em>
-            </a>
-            <button
-              type="button"
-              class="nb-show"
-              data-nb={n.id}
-              title="Gözlemevinde gözetle"
-              aria-label="Gözlemevinde gözetle"
-            />
-          </div>
-        ))
-      }
+      <ul>
+        {
+          nbs.map((n) => (
+            <li class="nb-row" style={`--c:${n.color}`}>
+              <img class="nb-ico" src={nbIcons[n.char]?.src} width="44" height="44" alt="" loading="lazy" decoding="async" />
+              <a href={n.url} target="_blank" rel="noopener">
+                <b>{n.name}</b>
+                <span>{n.host}</span>
+              </a>
+              <button type="button" class="nb-show" data-nb={n.id} data-tip="Gözlemevinde gözetle" aria-label="Gözlemevinde gözetle">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4.5 13.5 15 7.5l2.2 3.8-10.5 6z" />
+                  <path d="M15 7.5l2.6-1.5 2.2 3.8-2.6 1.5M9.5 16l-2.5 5M10.5 15.5l3.5 5.5" />
+                </svg>
+              </button>
+              <a class="nb-out" href={n.url} target="_blank" rel="noopener" data-tip="Siteyi aç" aria-label="Siteyi aç">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16.5 7.5M9.5 7.5h7v7" /></svg>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
     </div>
   </footer>
 
   <aside class="drawer" id="drawer" aria-live="polite" aria-label="Gezegenin yazıları">
-    <button class="close" id="drawer-close" type="button" aria-label="Kapat">✕</button>
+    <button class="close" id="drawer-close" type="button" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
     <div id="drawer-body"></div>
     <div class="insp-nav">
-      <button type="button" id="insp-prev" aria-label="Önceki gezegen">‹</button>
+      <button type="button" id="insp-prev" class="insp-step" aria-label="Önceki gezegen" data-tip="Önceki gezegen">
+        <svg class="arw prev" viewBox="0 0 34 12" aria-hidden="true">
+          <path class="arw-l" d="M34 6H12"></path>
+          <path class="arw-s" d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path>
+        </svg>
+      </button>
       <span id="insp-count" aria-live="polite">1 / 15</span>
-      <button type="button" id="insp-next" aria-label="Sonraki gezegen">›</button>
-      <button type="button" id="insp-poke" class="poke">Canlandır ✦</button>
+      <button type="button" id="insp-next" class="insp-step" aria-label="Sonraki gezegen" data-tip="Sonraki gezegen">
+        <svg class="arw" viewBox="0 0 34 12" aria-hidden="true">
+          <path class="arw-l" d="M0 6h22"></path>
+          <path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path>
+        </svg>
+      </button>
+      <button type="button" id="insp-poke" class="poke">
+        <span>Canlandır</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path></svg>
+      </button>
     </div>
     <p class="insp-hint">
       <span class="mouse">sürükle: çevir · tekerlek: yakınlaş · ← →: sıradaki</span>
@@ -286,44 +322,43 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     justify-content: space-between;
     gap: 12px;
   }
+  /* marka: çerçevesiz düz yazı; lakap ince ve eğik */
   .brand {
-    font-family: var(--display);
-    font-weight: 700;
-    font-size: 18px;
-    font-variation-settings: 'wdth' 85;
+    padding: 8px 2px;
+    font: 400 18px/1.2 var(--display);
+    font-size-adjust: none;
+    letter-spacing: 0.01em;
     text-decoration: none;
-    padding: 8px 14px 8px 12px;
-    border-radius: 999px;
-    background: var(--chip);
-    border: 1px solid var(--edge);
-    box-shadow: var(--clay-sm);
-    backdrop-filter: blur(12px);
+    color: var(--fg);
+    white-space: nowrap;
   }
   .brand span {
     color: var(--accent);
   }
   .nick {
-    display: inline-block;
-    margin-left: 4px;
-    font: 600 21px/1 var(--hand);
-    font-size-adjust: 0.42;
-    font-style: normal;
-    color: var(--star);
-    transform: rotate(-6deg) translateY(-1px);
-    transition: transform 0.45s var(--spring);
+    margin-left: 6px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--muted);
+    transition: color 0.3s;
   }
   .brand:hover .nick {
-    transform: rotate(4deg) translateY(-3px) scale(1.12);
+    color: var(--fg);
   }
   .top-actions {
     display: flex;
     gap: 8px;
     align-items: center;
   }
-  /* gözlemevi: sağ alttaki teleskop */
+  /*
+    gözlemevi: sağ alttaki teleskop. Ana sayfadaki çatıda duran teleskobun aynısı (beyaz tüplü mercekli teleskop,
+    koyu ayaklar, tek vurgu renginde halka); gece açık, gündüz lacivert çizilir.
+  */
   .telescope {
-    --tl-a: #e48aae;
-    --tl-b: #b84d76;
+    --tl-tube: #fbfcfd;
+    --tl-dark: #2b3550;
+    --tl-leg: #2b3550;
+    --tl-edge: rgb(16 26 44 / 0.35);
     position: fixed;
     z-index: 10;
     right: max(18px, env(safe-area-inset-right, 0px));
@@ -338,81 +373,106 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     justify-items: center;
   }
   :global([data-theme='night']) .telescope {
-    --tl-a: #f7a8cf;
-    --tl-b: #d9649b;
+    --tl-tube: #e4e8f1;
+    --tl-dark: #7f8aa6;
+    --tl-leg: #9aa2b3;
+    --tl-edge: transparent;
   }
   .telescope svg {
     width: 116px;
     height: 116px;
     overflow: visible;
-    filter: drop-shadow(0 10px 14px rgba(60, 30, 80, 0.25));
   }
   .telescope span {
-    font: 600 12px/1.2 var(--label);
-    font-size-adjust: 0.54;
-    letter-spacing: 0.02em;
+    font: 500 12px/1.2 var(--label);
+    font-size-adjust: none;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--muted);
     margin-top: 2px;
-    transition: color 0.2s;
+    transition: color 0.3s;
   }
   .telescope:hover span,
   .telescope:focus-visible span {
-    color: var(--accent);
+    color: var(--fg);
   }
   .tl-legs,
-  .tl-tray {
-    stroke: var(--fg);
-    stroke-width: 3;
-    stroke-linecap: round;
+  .tl-tray,
+  .tl-foot,
+  .tl-ink {
     fill: none;
-    opacity: 0.8;
+    stroke: var(--tl-leg);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .tl-tray {
+  .tl-tray,
+  .tl-ink {
+    stroke-width: 1.3;
+  }
+  .tl-foot {
     stroke-width: 2;
-    opacity: 0.45;
   }
-  .tl-mount,
-  .tl-finder,
-  .tl-eyepiece {
-    fill: var(--fg);
+  .tl-tube {
+    fill: var(--tl-tube);
+    stroke: var(--tl-edge);
+    stroke-width: 0.6;
+    transition: fill 0.3s;
   }
-  .tl-finder,
-  .tl-eyepiece {
+  .tl-shade {
+    fill: #0b1024;
+    opacity: 0.16;
+  }
+  .tl-dark,
+  .tl-mount {
+    fill: var(--tl-dark);
+  }
+  .tl-mount-hi {
+    fill: var(--tl-tube);
+  }
+  .tl-band {
+    fill: var(--accent);
     opacity: 0.85;
   }
-  .tl-band,
-  .tl-shield,
-  .tl-eye {
-    fill: var(--star);
-  }
   .tl-glass {
-    fill: #bff3ff;
-    opacity: 0.9;
+    fill: #0a1030;
   }
-  .tl-spark {
-    fill: var(--star);
+  /* merceğin ucundaki halka: ana sayfadaki gibi ara ara genişleyip söner */
+  .tl-ping {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1;
     transform-box: fill-box;
     transform-origin: center;
-    animation: twinkle 2.6s ease-in-out infinite;
+    opacity: 0;
   }
-  @keyframes twinkle {
-    0%,
+  @media (prefers-reduced-motion: no-preference) {
+    .tl-ping {
+      animation: tl-ping 3.2s var(--soft) infinite;
+    }
+  }
+  @keyframes tl-ping {
+    0% {
+      scale: 1;
+      opacity: 0.9;
+    }
+    70%,
     100% {
-      scale: 0.6;
-      opacity: 0.4;
+      scale: 3;
+      opacity: 0;
     }
-    50% {
-      scale: 1.1;
-      opacity: 1;
-    }
+  }
+  .telescope:hover .tl-tube,
+  .telescope:focus-visible .tl-tube {
+    fill: #fff;
   }
   .tl-aim {
-    transform-origin: 60px 64px;
-    rotate: -26deg;
+    transform-origin: 60px 65.5px;
+    rotate: -32deg;
     transition: rotate 0.55s cubic-bezier(0.5, 1.5, 0.45, 1);
   }
   .tl-sway {
-    transform-origin: 60px 64px;
+    transform-origin: 60px 65.5px;
     animation: sway 6s ease-in-out infinite;
   }
   @keyframes sway {
@@ -425,12 +485,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     }
   }
   .telescope:hover .tl-aim {
-    rotate: -34deg;
-  }
-  /* göz merceği: açılış buradan başlar */
-  .tl-rim,
-  .tl-glassy {
-    display: none;
+    rotate: -40deg;
   }
   :global(.scoping) .telescope,
   :global(.inspecting) .telescope {
@@ -1441,13 +1496,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     }
     /* logo tek satır: altındaki "Serbest gezinti" çubuğunu ve bölüm başlığını örtmesin */
     .brand {
-      font-size: 12.5px;
-      padding: 9px 10px 9px 10px;
-      white-space: nowrap;
-    }
-    .nick {
-      font-size: 14px;
-      margin-left: 1px;
+      font-size: 15px;
     }
     .rail {
       display: none;
@@ -1588,68 +1637,110 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
     }
   }
 
-  /* alt şerit: tek ekran galaksinin altındaki küçük, sakin satır */
+  /*
+    alt şerit: galaksinin altındaki tek satır. Bağlantılar ve telif aynı yükseklikte, aynı satır yüksekliğiyle
+    dizilir (hepsi şeridin tam ortasında durur); telif, ince bir çizgiyle ayrılır.
+  */
   .gfoot {
     position: fixed;
     z-index: 9;
     left: 50%;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
     transform: translateX(-50%);
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px 14px;
+    align-items: stretch;
+    gap: 22px;
+    height: 38px;
+    padding: 0 20px;
     max-width: calc(100vw - 300px);
-    padding: 6px 14px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    background: var(--chip);
+    background: color-mix(in srgb, var(--card-solid) 72%, transparent);
     backdrop-filter: blur(10px);
     color: var(--muted);
-    font-size: 12.5px;
-    line-height: 1.3;
+    font: 400 13px / 1 var(--label);
+    font-size-adjust: none;
+    white-space: nowrap;
   }
   .gf-btn,
-  .gf-replay button {
-    padding: 4px 2px;
+  .gf-copy {
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    line-height: 1;
+  }
+  .gf-btn {
+    position: relative;
     border: 0;
     background: none;
     color: var(--fg);
-    font: inherit;
     text-decoration: none;
     cursor: pointer;
+    transition: color 0.3s;
+  }
+  /* üzerine gelince altından ince bir yıldız izi geçer (ana sayfadaki bağlantılar gibi) */
+  .gf-btn::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent));
+    scale: 0 1;
+    transform-origin: 0 50%;
+    transition: scale 0.5s var(--soft);
   }
   .gf-btn:hover,
-  .gf-replay button:hover,
-  .gf-btn:focus-visible,
-  .gf-replay button:focus-visible {
+  .gf-btn:focus-visible {
     color: var(--accent);
   }
-  .gf-replay button + button::before {
-    content: '·';
-    margin-right: 6px;
-    color: var(--muted);
+  .gf-btn:hover::after,
+  .gf-btn:focus-visible::after {
+    scale: 1 1;
   }
   .gf-copy {
-    font-size: inherit;
-    opacity: 0.8;
+    gap: 22px;
+    color: var(--muted);
+  }
+  .gf-copy::before {
+    content: '';
+    width: 1px;
+    height: 14px;
+    background: var(--line-strong);
   }
   .gfoot .neighbors {
     position: fixed;
-    inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 64px) 50%;
+    inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 66px) 50%;
     transform: translateX(-50%);
-    width: min(360px, calc(100vw - 32px));
+    width: min(400px, calc(100vw - 32px));
     margin: 0;
-    padding: 14px;
+    padding: 18px 20px 6px;
     border: 1px solid var(--line-strong);
-    border-radius: 18px;
+    border-radius: 12px;
     background: var(--card-solid);
     color: var(--fg);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    white-space: normal;
+    box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.6);
+    overflow: visible;
   }
   .gfoot .neighbors:not(:popover-open) {
     display: none;
+  }
+  /* açılırken alttan hafifçe yükselir */
+  @media (prefers-reduced-motion: no-preference) {
+    .gfoot .neighbors:popover-open {
+      animation: nb-rise 0.35s var(--soft);
+    }
+  }
+  @keyframes nb-rise {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
   }
   :global(.inspecting) .gfoot,
   :global(.exploring) .gfoot,
@@ -1669,7 +1760,6 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       right: 150px;
       transform: none;
       max-width: none;
-      flex-wrap: nowrap;
     }
     .gf-copy {
       display: none;
@@ -1678,15 +1768,13 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   @media (max-width: 760px) {
     .gfoot {
       left: 12px;
-      right: 12px;
+      right: auto;
       transform: none;
-      max-width: none;
-      justify-content: flex-start;
-      border-radius: 16px;
-      font-size: 12px;
-      gap: 2px 12px;
+      max-width: calc(100vw - 150px);
+      gap: 16px;
+      padding: 0 16px;
     }
-    .gf-replay {
+    .gf-copy {
       display: none;
     }
   }

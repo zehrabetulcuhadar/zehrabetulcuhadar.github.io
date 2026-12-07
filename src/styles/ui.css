@@ -174,13 +174,6 @@
 :root:root .rd-meta .rd-lang:hover {
   translate: 0 -2px;
 }
-.rd-toc {
-  padding: 16px 16px 12px;
-  border-radius: 22px;
-  background: var(--card);
-  border: 1.5px solid var(--edge);
-  box-shadow: var(--clay-sm);
-}
 :root:root .rd-next button {
   border-radius: 22px;
 }

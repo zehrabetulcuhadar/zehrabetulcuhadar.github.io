@@ -42,7 +42,7 @@ export class ScopeIntro {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene.add(new THREE.HemisphereLight('#FFF6EE', '#B9A6D6', 1.5));
+    this.scene.add(new THREE.HemisphereLight('#FFF6EE', '#A9B4D6', 1.5));
     const key = new THREE.DirectionalLight('#FFFFFF', 2.1);
     key.position.set(-4, 6, 8);
     this.scene.add(key);
@@ -54,10 +54,10 @@ export class ScopeIntro {
         emissive: color,
         emissiveIntensity: 0.08,
       }));
-    const tube = mat('tube', '#E48AAE');
-    const gold = mat('gold', '#E9B44C', 0.6);
-    const ink = mat('ink', '#4A2A46');
-    const rim = mat('rim', '#C4618A');
+    const tube = mat('tube', '#E4E8F1');
+    const gold = mat('gold', '#B9C6FF', 0.6);
+    const ink = mat('ink', '#343C53');
+    const rim = mat('rim', '#5B6FCF');
     const cyl = (r1: number, r2: number, len: number, z: number, m: THREE.Material, open = false) => {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 40, 1, open), m);
       c.rotation.x = Math.PI / 2; // eksen Z boyunca; r1 +Z ucunda
@@ -99,7 +99,7 @@ export class ScopeIntro {
     // göz merceğinin camı: önce koyu cam, yaklaşınca saydamlaşır
     this.glass = new THREE.Mesh(
       new THREE.CircleGeometry(GLASS_R, 48),
-      new THREE.MeshBasicMaterial({ color: '#2A2140', transparent: true, opacity: 1, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#0B0E17', transparent: true, opacity: 1, depthWrite: false }),
     );
     this.glass.position.z = EYE_Z + 0.012;
     this.glass.renderOrder = 5;
@@ -153,9 +153,9 @@ export class ScopeIntro {
     // mercek ekranın tam ortasında değil: görüş merkezini oraya kaydır
     this.camera.setViewOffset(w, h, w / 2 - o.lens.x, h / 2 - o.lens.y, w, h);
     this.camera.updateProjectionMatrix();
-    this.mats.ink.color.set(o.night ? '#CFC6E6' : '#4A2A46');
-    this.mats.ink.emissive.set(o.night ? '#CFC6E6' : '#4A2A46');
-    this.mats.tube.color.set(o.night ? '#F7A8CF' : '#E48AAE');
+    this.mats.ink.color.set(o.night ? '#AEB6C8' : '#343C53');
+    this.mats.ink.emissive.set(o.night ? '#AEB6C8' : '#343C53');
+    this.mats.tube.color.set(o.night ? '#EEF0F5' : '#FBFCFD');
     this.canvas.style.opacity = '1';
 
     const camA = new THREE.Vector3(0, -0.9, 11.5),

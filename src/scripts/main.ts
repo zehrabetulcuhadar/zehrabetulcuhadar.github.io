@@ -67,7 +67,9 @@ const swap = (() => {
     return null;
   }
 })();
-const shortIntro = !booting && !reduce && !swap && scrollY < innerHeight * 0.5;
+// yazı sayfasından dönüldüyse (html.no-intro, bkz. Intro.astro) galaksi açılış oynatmadan görünür
+const shortIntro =
+  !booting && !reduce && !swap && !root.classList.contains('no-intro') && scrollY < innerHeight * 0.5;
 if (!booting) document.getElementById('intro')?.remove();
 if (shortIntro) {
   root.classList.add('intro');
@@ -134,8 +136,11 @@ document.querySelectorAll<HTMLElement>('main > section .panel').forEach((panel) 
 });
 
 /* ---------- kartlardaki "Devamı ana sayfada" bağlantıları: İngilizcede /en/ ana sayfasına ---------- */
-if (lang === 'en')
+if (lang === 'en') {
   document.querySelectorAll<HTMLAnchorElement>('a[data-home]').forEach((a) => (a.href = `/en/#${a.dataset.home}`));
+  // üst köşedeki ev de İngilizce ana sayfaya gider
+  document.querySelectorAll<HTMLAnchorElement>('a.to-home').forEach((a) => (a.href = '/en/'));
+}
 
 /* ---------- galaksi ---------- */
 let galaxy: Galaxy | null = null;
@@ -763,8 +768,7 @@ function neighborCard(b: PlanetBody) {
   const n = nbInfo.find((x) => x.id === base.id) ?? { url: base.url, host: new URL(base.url).host, title: '' };
   return (
     (n.title ? `<p class="nb-role">${esc(n.title)}</p>` : '') +
-    `<p class="lead">${L('Başka bir galaksiden komşu bir gezegen. Neler yaptığını en güncel hâliyle kendi sitesinde bulabilirsin.')}</p>` +
-    `<a class="go nb-visit" href="${encodeURI(n.url)}" target="_blank" rel="noopener">${L('Komşu gezegeni ziyaret et')} <span aria-hidden="true">↗</span></a>` +
+    `<a class="go nb-visit" href="${encodeURI(n.url)}" target="_blank" rel="noopener">${L('Komşu gezegeni ziyaret et')}${ARW_OUT}</a>` +
     `<p class="nb-host">${esc(n.host)}</p>`
   );
 }
@@ -788,6 +792,13 @@ const ROOMS = new Set([
   'contact',
 ]);
 
+/** Bağlantıların sonundaki ok: ince bir çizgi ve ucunda küçük bir yıldız (ana sayfadaki Arrow.astro ile aynı) */
+const ARW =
+  '<svg class="arw" viewBox="0 0 34 12" aria-hidden="true"><path class="arw-l" d="M0 6h22"/><path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"/></svg>';
+/** Başka bir siteye açılan bağlantının oku */
+const ARW_OUT =
+  '<svg class="arw-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16.5 7.5M9.5 7.5h7v7"/></svg>';
+
 function showInspect(b: PlanetBody | null, i: number, n: number) {
   inspBody = b;
   if (!b) {
@@ -801,24 +812,28 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
   const sec = SECTION_OF[b.opts.key];
   drawer.classList.remove('open');
   drawer.style.setProperty('--tone', b.opts.color);
+  const kind = L(KIND[b.opts.key] ?? 'Gezegen');
+  // yazı sayısı ayrı bir cümle değil: türün yanında küçük bir not
+  const count = list.length
+    ? ` · ${list.length} ${lang === 'en' ? (list.length === 1 ? 'star' : 'stars') : 'yıldız'}`
+    : '';
   $('drawer-body').innerHTML =
-    `<p class="eyebrow">${L(KIND[b.opts.key] ?? 'Gezegen')}</p><h3>${b.opts.name}</h3>` +
+    `<p class="eyebrow"><i aria-hidden="true"></i>${kind}${count}</p><h3>${b.opts.name}</h3>` +
     (b.opts.char && ROOMS.has(b.opts.char)
-      ? `<a class="go room-go" href="/odalar/?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room ✦' : 'İn ve odasına gir ✦'}</a>`
+      ? `<a class="go room-go" href="/odalar/index.html?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room' : 'İn ve odasına gir'}${ARW}</a>`
       : '') +
     (list.length
-      ? `<p class="lead">${lang === 'en' ? `${list.length} ${list.length === 1 ? 'star' : 'stars'}. Touch one to read it.` : `${list.length} yıldız. Okumak için birine dokun.`}</p>` +
-        (list.length > 10
+      ? (list.length > 10
           ? `<input class="post-filter" type="search" placeholder="${lang === 'en' ? 'Search these posts' : 'Bu yazılarda ara'}" aria-label="${lang === 'en' ? 'Search these posts' : 'Bu yazılarda ara'}" />`
           : '') +
         plist
           .map(
             (p, k) =>
-              `<button type="button" class="post" data-read="${k}" style="--k:${Math.min(k, 10)}"><small>${postMeta(p)}</small>${esc(p.title)}</button>`,
+              `<button type="button" class="post" data-read="${k}" style="--k:${Math.min(k, 10)}"><small>${postMeta(p)}</small><b>${esc(p.title)}</b></button>`,
           )
           .join('')
       : sec
-        ? `<p class="lead">${L('Bu konu ana sayfada anlatılıyor.')}</p><a class="go" href="${lang === 'en' ? '/en/' : '/'}#${HOME_ANCHOR[b.opts.key]}">${L('Devamı ana sayfada →')}</a>`
+        ? `<a class="go" href="${lang === 'en' ? '/en/' : '/'}#${HOME_ANCHOR[b.opts.key]}">${L('Devamı ana sayfada')}${ARW}</a>`
         : b.opts.key === 'neighbor'
           ? neighborCard(b)
           : b.opts.key === 'topic'
@@ -826,8 +841,7 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
             : b.opts.char === 'music' && playlists.length
               ? musicShelf()
               : b.opts.char === 'art'
-                ? `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>` +
-                  `<div class="vangogh" aria-hidden="true"><i></i><i></i><i></i><b></b></div>` +
+                ? `<div class="vangogh" aria-hidden="true"><i></i><i></i><i></i><b></b></div>` +
                   `<p class="vg-cap">${lang === 'en' ? 'My favourite painter is Van Gogh. The swirls of The Starry Night suit this galaxy too.' : 'Favori ressamım Van Gogh. Yıldızlı Gece’nin girdapları bu galaksiye de yakışıyor.'}</p>`
                 : `<p class="lead">${L('İş dışında beni oyalayan şeylerden biri.')}</p>`);
   if (b.opts.char === 'music' && playlists.length) {
