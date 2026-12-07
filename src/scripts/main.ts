@@ -201,7 +201,9 @@ introMod
 /* ---------- gökyüzüm: son yıldızlar ve konu sayıları ---------- */
 {
   const real = posts.filter((p) => !p.demo);
-  if (real.length) {
+  if (lang === 'en') ($('sky-all') as HTMLAnchorElement | null)?.setAttribute('href', '/en/posts/');
+  // galaksi artık tek ekran: "Gökyüzüm" bölümü yoksa bu blok hiçbir şey yapmaz
+  if (real.length && $('sky-latest-list')) {
     $('sky-latest-list').innerHTML = real
       .slice(0, 3)
       .map((p) => {
@@ -210,7 +212,6 @@ introMod
       })
       .join('');
     $('sky-latest').hidden = false;
-    if (lang === 'en') ($('sky-all') as HTMLAnchorElement).href = '/en/posts/';
     $('sky-topics').innerHTML = topics
       .map((t) => {
         const n = real.filter((p) => p.planet === t.id).length;
@@ -287,11 +288,13 @@ const KIND: Record<string, string> = {
   topic: 'Konu gezegeni',
   hobby: 'Hobilerim',
   neighbor: 'Komşu galaksi',
-  about: 'Bölüm',
-  growth: 'Bölüm',
-  contact: 'Bölüm',
+  about: 'Gezegen',
+  growth: 'Gezegen',
+  contact: 'Gezegen',
 };
 const SECTION_OF: Record<string, number> = { about: 1, growth: 2, contact: 4 };
+/** Bu üç gezegenin konusu ana sayfada: çekmecede oraya bağlantı verilir. */
+const HOME_ANCHOR: Record<string, string> = { about: 'hakkimda', growth: 'gelisim', contact: 'iletisim' };
 let inspBody: PlanetBody | null = null;
 /** Müzik gezegeni: Spotify çalma listeleri plak rafı olarak; seçilen plak aşağıdaki oynatıcıda açılır. */
 const VINYL = ['#F28AC0', '#F7C548', '#7C8CF2', '#4FC7B8', '#F2766B', '#B79BF5', '#8FD694', '#F9A65A', '#6CC5EE'];
@@ -815,7 +818,7 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
           )
           .join('')
       : sec
-        ? `<p class="lead">${L('Bu gezegen sitenin bir bölümünü taşıyor.')}</p><button type="button" class="go" data-go="${sec}">${L('Bölüme git →')}</button>`
+        ? `<p class="lead">${L('Bu konu ana sayfada anlatılıyor.')}</p><a class="go" href="${lang === 'en' ? '/en/' : '/'}#${HOME_ANCHOR[b.opts.key]}">${L('Devamı ana sayfada →')}</a>`
         : b.opts.key === 'neighbor'
           ? neighborCard(b)
           : b.opts.key === 'topic'
@@ -985,6 +988,8 @@ if (!reduce) {
 
 /* ---------- bölüme git: kamera doğrudan uçar, yazılar uçuş sırasında saklanır ---------- */
 const goTo = (i: number) => {
+  // galaksi tek ekran (kaydırma yok): yalnızca açılış görünümüne dönülebilir
+  if (i < 0 || i >= secEls.length) return;
   const y = i * innerHeight;
   if (!galaxy || reduce) {
     if (lenis) lenis.scrollTo(y, { duration: 1.4 });
@@ -1118,7 +1123,7 @@ const setScopeIdx = (i: number) => {
   galaxy?.setScopeTarget(i);
   scopeName.textContent = b.opts.name;
   scopeKind.textContent = `${L(KIND[b.opts.key] ?? 'Gezegen')} · ${i + 1} / ${N}`;
-  scopeGo.textContent = L(SECTION_OF[b.opts.key] ? 'Bölüme git' : 'Yakından incele');
+  scopeGo.textContent = L('Yakından incele');
   scope.style.setProperty('--accent-planet', b.opts.color);
   beads.forEach((el, k) => el.classList.toggle('on', k === i));
   if (changed && !reduce) {
@@ -1239,8 +1244,7 @@ $('scope-next').addEventListener('click', () => scopeTo(scopeIdx + 1));
 scopeGo.addEventListener('click', () => {
   const b = bodies[scopeIdx];
   if (!b) return;
-  const sec = SECTION_OF[b.opts.key];
-  closeScope(() => (sec ? goTo(sec) : galaxy?.inspect(b)));
+  closeScope(() => galaxy?.inspect(b));
 });
 // halkayı (ya da merceği) parmakla / fareyle çevirme
 {
@@ -1557,7 +1561,7 @@ reader.addEventListener('click', (e) => {
 });
 
 /* ---------- sayfanın kaydırma çubuğu: bölümler arasında gezen küçük gezegen ---------- */
-{
+if ($('pagebar')) {
   const bar = $('pagebar');
   const thumb = $('pb-thumb');
   const last = secEls.length - 1;
@@ -1687,6 +1691,10 @@ addEventListener('keydown', (e) => {
   }
 });
 
+// açılıştaki "Keşfet": gözlemevini açar (teleskopla aynı)
+document
+  .querySelectorAll<HTMLElement>('[data-scope]')
+  .forEach((el) => el.addEventListener('click', () => $('telescope').click()));
 document.querySelectorAll<HTMLElement>('[data-goto]').forEach((el) => {
   el.addEventListener('click', (e) => {
     e.preventDefault();

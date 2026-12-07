@@ -126,6 +126,7 @@ const EN: Record<string, string> = {
   'sürükle: kaydır · iki parmak: yakınlaş · gezegene ya da yıldıza dokun':
     'drag: pan · two fingers: zoom · touch a planet or a star',
   'Bu gezegen sitenin bir bölümünü taşıyor.': 'This planet carries one section of the site.',
+  'Bu konu ana sayfada anlatılıyor.': 'This topic lives on the home page.',
   'Bu gezegenin yıldızları yolda. İlk yazı geldiğinde burada görünecek.':
     "This planet's stars are on their way. The first post will appear here.",
   'İş dışında beni oyalayan şeylerden biri.': 'One of the things that keep me busy outside work.',
