@@ -254,7 +254,7 @@ export const home: Record<Lang, HomeCopy> = {
       keyLink: 'Birbiriyle ilgili',
       why: {
         h: 'Neden?',
-        p: 'Yapay zekâ artık kodun büyük kısmını yazabiliyor. Bu yüzden doğru soruyu sormak ve cevabı denetleyebilmek her zamankinden daha değerli; bu da işin altındakini ne kadar iyi bildiğime bağlı. Ben de bu alanı kişisel oyun parkım gibi kullanmaya karar verdim.',
+        p: 'Yapay zekâ artık kodun büyük kısmını yazabiliyor. Bu yüzden doğru soruyu sormak ve cevabı denetleyebilmek her zamankinden daha değerli; bu da işin altındakini ne kadar iyi bildiğime bağlı. Ben de bu alanı kişisel çalışma alanım olarak kullanmaya karar verdim.',
       },
       how: {
         h: 'Nasıl?',
@@ -291,7 +291,7 @@ export const home: Record<Lang, HomeCopy> = {
       ],
     },
     contact: {
-      title: 'Bana ulaşın',
+      title: 'Bana ulaş',
       lead: 'Merhaba demek ister misin?',
       body: 'Bir yazı hakkında söylemek istediğin bir şey mi var, ya da sadece merhaba mı demek istiyorsun? Buradayım. Gelişim önerilerine de her zaman açığım.',
       elsewhere: 'Başka yerlerde',
@@ -433,7 +433,7 @@ export const home: Record<Lang, HomeCopy> = {
       keyLink: 'Related',
       why: {
         h: 'Why?',
-        p: 'AI can now write most of the code. That makes asking the right question and being able to check the answer more valuable than ever, and that depends on how well I know what is underneath. So I decided to use this space as my personal playground.',
+        p: 'AI can now write most of the code. That makes asking the right question and being able to check the answer more valuable than ever, and that depends on how well I know what is underneath. So I decided to use this space as my personal workspace.',
       },
       how: {
         h: 'How?',
