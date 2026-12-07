@@ -5,6 +5,11 @@
   - Altın (--star): sadece yıldızlar ve takımyıldızları.
   - Gezegen renkleri: sadece gezegenlerde ve onlarla ilgili badge'lerde.
 */
+/* Sayfalar arası geçiş: ana sayfa, yazılar ve galaksi arasında gezinirken sayfa yumuşakça değişir (View Transitions) */
+@view-transition {
+  navigation: auto;
+}
+
 :root {
   color-scheme: light;
   /* gündüz: sıcak krem kil zemin, üstünde pastel lekeler */
@@ -42,13 +47,13 @@
   --shadow: var(--clay);
   --badge-border: #ffffff;
 
-  --display: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --body: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
+  --body: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
   /* küçük etiketler (gezegen adları, rozetler, düğme yazıları): yumuşak, yuvarlak */
-  --label: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --label: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
   /* --mono yalnızca gerçek kod için (kod blokları, terminal girişi) */
   --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  --hand: 'Winky Sans', 'Winky Sans Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hand: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
 
   /* hareket: hafif yaylanan ve yumuşak duran iki eğri, her yerde aynısı */
   --spring: cubic-bezier(0.34, 1.56, 0.5, 1);
@@ -405,6 +410,18 @@ a {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+/* ana sayfadaki teleskoptan gelindiyse galaksi, merceğin olduğu yerden daire olarak açılır (bkz. layouts/Base.astro) */
+:root.from-roof::view-transition-new(root) {
+  animation: lens-open 0.95s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes lens-open {
+  from {
+    clip-path: circle(0 at var(--lens-x, 50%) var(--lens-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--lens-x, 50%) var(--lens-y, 50%));
+  }
 }
 :root.vt *,
 :root.vt body {

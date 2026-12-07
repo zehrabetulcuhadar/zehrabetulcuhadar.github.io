@@ -1,0 +1,19 @@
+---
+/*
+  Bölüm başlığı: gökyüzünde takımyıldız olarak yazılır.
+  Gerçek <h2> sayfadadır (ekran okuyucu ve arama motoru onu okur); görünen şekil süs sayılır.
+*/
+import Constellation from './Constellation.astro';
+
+interface Props {
+  id: string;
+  text: string;
+  lang: 'tr' | 'en';
+}
+const { id, text, lang } = Astro.props;
+---
+
+<h2 class="star-title" id={id}>
+  <span class="sr">{text}</span>
+  <Constellation {text} {lang} />
+</h2>

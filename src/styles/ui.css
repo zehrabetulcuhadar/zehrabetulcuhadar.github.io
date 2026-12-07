@@ -174,13 +174,6 @@
 :root:root .rd-meta .rd-lang:hover {
   translate: 0 -2px;
 }
-.rd-toc {
-  padding: 16px 16px 12px;
-  border-radius: 22px;
-  background: var(--card);
-  border: 1.5px solid var(--edge);
-  box-shadow: var(--clay-sm);
-}
 :root:root .rd-next button {
   border-radius: 22px;
 }
@@ -1131,4 +1124,34 @@ html.rk-on canvas {
     position: absolute;
     inset: -4px -1px;
   }
+}
+
+/* galaksiden ana sayfaya dönüş düğmesi (üst çubukta, dil düğmesinin solunda) */
+.to-home {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--fg);
+  background: var(--chip);
+  border: 1px solid var(--edge);
+  box-shadow: var(--clay-sm);
+  transition: translate 0.3s var(--spring);
+}
+.to-home:hover {
+  translate: 0 -2px;
+}
+.to-home svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root.intro .to-home {
+  visibility: hidden;
 }

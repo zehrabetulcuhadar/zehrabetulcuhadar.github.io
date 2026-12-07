@@ -1,0 +1,52 @@
+/*
+  İpucu balonu (scripts/tooltip.ts): tarayıcının kendi `title` balonunun yerine geçer.
+  Ana sayfanın dili: düz zemin, ince çizgi, küçük büyük harfli etiket. Hem ana sayfada hem galaksi tarafında
+  aynı görünür; iki tarafın renk değişkenleri farklı adlandırıldığı için ikisine de bakılır.
+*/
+.ztip {
+  position: fixed;
+  z-index: 2147483000;
+  left: 0;
+  top: 0;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 7px 11px 6px;
+  border: 1px solid var(--line-2, var(--line-strong, rgb(255 255 255 / 0.22)));
+  border-radius: 6px;
+  background: var(--card-solid, var(--card, #0b0e17));
+  color: var(--fg, #eef0f5);
+  font: 500 11.5px / 1.35 var(--display, 'Texturina', Georgia, serif);
+  font-size-adjust: none;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: none;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.55);
+}
+.ztip.on {
+  opacity: 1;
+}
+/* öğeyi gösteren küçük dört köşeli yıldız */
+.ztip::after {
+  content: '';
+  position: absolute;
+  left: var(--tip-x, 50%);
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: var(--accent, #b9c6ff);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+}
+.ztip[data-side='top']::after {
+  bottom: -8px;
+}
+.ztip[data-side='bottom']::after {
+  top: -8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ztip {
+    transition: none;
+  }
+}

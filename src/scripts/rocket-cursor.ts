@@ -23,19 +23,19 @@ const FOOT = 17; // ayak ucu, gövde merkezinin bu kadar altında (roket birimin
 /** Gündüz açık zeminde ışık toplama (lighter) görünmez: koyu tonlar ve normal karışım kullanılır. */
 const PAL = {
   night: {
-    ring: '255,190,220',
-    dot: '200,185,255',
-    gold: '255,214,140',
-    sweep: '255,170,205',
-    dust: ['236,214,232', '214,196,232', '255,226,208'],
+    ring: '185,198,255',
+    dot: '223,229,255',
+    gold: '255,255,255',
+    sweep: '185,198,255',
+    dust: ['226,230,245', '200,208,240', '238,240,245'],
     mix: 'lighter' as GlobalCompositeOperation,
   },
   day: {
-    ring: '196,84,134',
-    dot: '120,98,190',
-    gold: '214,146,34',
-    sweep: '214,96,150',
-    dust: ['205,170,196', '186,166,214', '226,186,160'],
+    ring: '31,58,168',
+    dot: '61,78,104',
+    gold: '27,47,110',
+    sweep: '31,58,168',
+    dust: ['150,165,200', '120,140,190', '170,180,205'],
     mix: 'source-over' as GlobalCompositeOperation,
   },
 };
@@ -171,9 +171,9 @@ export function startRocketCursor(src: Source) {
       ctx.globalCompositeOperation = C.mix;
       const fl = (14 + Math.sin(t * 47) * 2 + Math.random() * 2.5) * flame;
       let g = ctx.createLinearGradient(0, 14, 0, 14 + fl * 1.5);
-      g.addColorStop(0, 'rgba(255,200,140,.95)');
-      g.addColorStop(0.5, 'rgba(255,120,150,.6)');
-      g.addColorStop(1, 'rgba(180,90,255,0)');
+      g.addColorStop(0, 'rgba(223,229,255,.95)');
+      g.addColorStop(0.5, 'rgba(142,162,255,.6)');
+      g.addColorStop(1, 'rgba(90,110,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(-4.6, 14);
@@ -182,14 +182,14 @@ export function startRocketCursor(src: Source) {
       ctx.fill();
       g = ctx.createLinearGradient(0, 14, 0, 14 + fl * 0.8);
       g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.6, 'rgba(255,236,170,.8)');
-      g.addColorStop(1, 'rgba(255,200,120,0)');
+      g.addColorStop(0.6, 'rgba(238,240,255,.85)');
+      g.addColorStop(1, 'rgba(185,198,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(-2.6, 14);
       ctx.quadraticCurveTo(0, 14 + fl * 1.05, 2.6, 14);
       ctx.fill();
-      glow(0, 16, 9 * flame + 3, '255,190,150', 0.5 * flame);
+      glow(0, 16, 9 * flame + 3, '185,198,255', 0.5 * flame);
       ctx.globalCompositeOperation = 'source-over';
     }
     if (legs > 0.01) {
@@ -233,10 +233,10 @@ export function startRocketCursor(src: Source) {
     ctx.fill();
     // yan kanatlar
     g = ctx.createLinearGradient(-12, 0, 12, 0);
-    g.addColorStop(0, '#7a2f55');
-    g.addColorStop(0.3, '#d9709f');
-    g.addColorStop(0.7, '#c75b8a');
-    g.addColorStop(1, '#6a2649');
+    g.addColorStop(0, '#141d3f');
+    g.addColorStop(0.3, '#4a5fb8');
+    g.addColorStop(0.7, '#3a4c9c');
+    g.addColorStop(1, '#101833');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-6.6, -1);
@@ -252,12 +252,12 @@ export function startRocketCursor(src: Source) {
     ctx.fill();
     // gövde: metal silindir
     g = ctx.createLinearGradient(-8, 0, 8, 0);
-    g.addColorStop(0, '#4a4862');
-    g.addColorStop(0.18, '#a9a6c2');
+    g.addColorStop(0, '#3d4a66');
+    g.addColorStop(0.18, '#aab4c8');
     g.addColorStop(0.38, '#ffffff');
-    g.addColorStop(0.62, '#d9d6e8');
-    g.addColorStop(0.85, '#8a87a6');
-    g.addColorStop(1, '#3c3a52');
+    g.addColorStop(0.62, '#dfe4ee');
+    g.addColorStop(0.85, '#8794ab');
+    g.addColorStop(1, '#2e3850');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(0, -25);
@@ -271,19 +271,19 @@ export function startRocketCursor(src: Source) {
     ctx.save();
     ctx.clip();
     g = ctx.createLinearGradient(-8, 0, 8, 0);
-    g.addColorStop(0, '#6e2a4d');
-    g.addColorStop(0.35, '#f4a6c8');
-    g.addColorStop(0.6, '#d76d9c');
-    g.addColorStop(1, '#5e2241');
+    g.addColorStop(0, '#1a2550');
+    g.addColorStop(0.35, '#8ea2ff');
+    g.addColorStop(0.6, '#5b70cf');
+    g.addColorStop(1, '#141c40');
     ctx.fillStyle = g;
     ctx.fillRect(-9, -26, 18, 12.5);
     ctx.fillRect(-9, 4, 18, 2.6);
-    ctx.fillStyle = 'rgba(40,20,50,.35)';
+    ctx.fillStyle = 'rgba(16,26,44,.35)';
     ctx.fillRect(-9, -13.6, 18, 0.8);
-    ctx.fillStyle = 'rgba(40,30,60,.28)';
+    ctx.fillStyle = 'rgba(16,26,44,.28)';
     ctx.fillRect(-9, -0.4, 18, 0.5);
     ctx.fillRect(-9, 8.6, 18, 0.5);
-    ctx.fillStyle = 'rgba(40,30,60,.35)';
+    ctx.fillStyle = 'rgba(16,26,44,.35)';
     for (let i = -5; i <= 5; i += 2.5) {
       ctx.beginPath();
       ctx.arc(i, 1.6, 0.38, 0, 7);
@@ -313,9 +313,9 @@ export function startRocketCursor(src: Source) {
     ctx.stroke();
     // orta kanat (önden ince görünür)
     g = ctx.createLinearGradient(-1.4, 0, 1.4, 0);
-    g.addColorStop(0, '#8d3562');
-    g.addColorStop(0.5, '#e58ab2');
-    g.addColorStop(1, '#7a2c54');
+    g.addColorStop(0, '#1c2756');
+    g.addColorStop(0.5, '#7f93ec');
+    g.addColorStop(1, '#182048');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-1.3, 3);
@@ -594,7 +594,7 @@ export function startRocketCursor(src: Source) {
       ctx.beginPath();
       ctx.arc(w.pl.x, w.pl.y, w.pl.r * 1.16, 0, 7);
       ctx.clip();
-      ctx.strokeStyle = C === PAL.night ? `rgba(255,225,240,${w.a * 0.9})` : `rgba(255,255,255,${w.a})`;
+      ctx.strokeStyle = C === PAL.night ? `rgba(223,229,255,${w.a * 0.9})` : `rgba(255,255,255,${w.a})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(w.x, w.y, w.r, w.r * 0.3, 0, 0, 7);

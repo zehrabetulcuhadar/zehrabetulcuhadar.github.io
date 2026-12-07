@@ -1,0 +1,74 @@
+---
+/*
+  Ana sayfa: gökyüzünden çatıya inen tek sayfa. / (Türkçe) ve /en/ (İngilizce) aynı bileşeni kullanır;
+  her dil derlemede ayrı, hazır HTML olarak üretilir.
+
+  Yapı: sabit gökyüzü (renk katmanı + yıldız tuvali) → üst çubuk → açılış → bölümler → çatı katı (galaksiye açılan teleskop).
+  3B galaksi bu sayfada yüklenmez; /galaksi/ adresinde yaşar.
+*/
+import Home from '../layouts/Home.astro';
+import Nav from './home/Nav.astro';
+import Hero from './home/Hero.astro';
+import SkyBackdrop from './home/SkyBackdrop.astro';
+import About from './home/About.astro';
+import Growth from './home/Growth.astro';
+import Writing from './home/Writing.astro';
+import Soon from './home/Soon.astro';
+import Contact from './home/Contact.astro';
+import Rooftop from './home/Rooftop.astro';
+import ToTop from './home/ToTop.astro';
+import { home } from '../data/home';
+import { homeLd } from '../data/seo';
+import { loadSky, type Lang } from '../data/sky';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = home[lang];
+const posts = await loadSky();
+---
+
+<Home
+  title={t.title}
+  description={t.description}
+  {lang}
+  alternates={[
+    { lang: 'tr', href: '/' },
+    { lang: 'en', href: '/en/' },
+    { lang: 'x-default', href: '/' },
+  ]}
+  jsonld={homeLd}
+  prerender={lang === 'en' ? ['/en/post/*', '/en/posts/'] : ['/yazi/*', '/yazilar/*']}
+  prefetch={['/galaksi/']}
+>
+  <a class="skip" href="#main">{t.skip}</a>
+  <SkyBackdrop />
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <!-- yazı yıldızlarının ışıltısı: tek tanım, bütün yıldızlar kullanır -->
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <radialGradient id="post-halo">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"></stop>
+        <stop offset=".3" stop-color="#fff" stop-opacity=".14"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+  </svg>
+  <Nav {t} {lang} />
+  <div class="page">
+    <main id="main">
+      <Hero {t} {lang} {posts} />
+      <About {t} {lang} />
+      <Growth {t} {lang} {posts} />
+      <Writing {t} {lang} {posts} />
+      <Soon {t} {lang} />
+      <Contact {t} {lang} />
+    </main>
+  </div>
+  <Rooftop {t} {lang} />
+  <ToTop label={t.foot.top} />
+  <script>
+    import '../scripts/home/main.ts';
+  </script>
+</Home>

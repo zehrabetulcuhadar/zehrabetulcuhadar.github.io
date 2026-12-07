@@ -1,0 +1,461 @@
+---
+/*
+  Gökyüzünün zemini: ekrana sabit, sayfanın en arkasında durur.
+  - İki renk katmanı: sayfanın başındaki gök ve çatıya yaklaşırkenki gök. Aşağı indikçe ikincisi belirir
+    (kaydırmaya bağlı CSS animasyonu; yalnızca saydamlık değişir, tarayıcı bunu ekran kartında yapar).
+  - Bulutlar ve kuş sürüsü. Gün batımında bulutların altı, aşağı indikçe (güneş battıkça) kızarır.
+  - Gündüz güneşi: kış dışında görünür (kışın gök kapalıdır; html[data-season]).
+  - Tutulma (html[data-eclipse]): sayfanın kendi gökyüzünde yaşanır. Güneş o an olduğu kadar tutulmuş görünür
+    ve gök kararır; tam tutulmada sayfa geceye döner, güneşin yerinde taç kalır. Ay tutulmasında gece göğünde
+    dolunay belirir ve bakıra döner. Ayın yeri --ecl değişkeninden gelir (bkz. scripts/home/eclipse.ts).
+  Yıldızlar ve mevsimin havada uçuşanları ayrı bir tuvaldedir (#sky; bkz. scripts/home/sky-core.ts).
+*/
+const clouds = [
+  { x: 6, y: 13, s: 1.5, d: 150, o: 0.95 },
+  { x: 58, y: 8, s: 1.05, d: 190, o: 0.8 },
+  { x: 80, y: 27, s: 1.9, d: 130, o: 0.95 },
+  { x: 28, y: 39, s: 0.9, d: 210, o: 0.7 },
+  { x: 66, y: 55, s: 1.35, d: 170, o: 0.85 },
+  { x: 2, y: 66, s: 1.1, d: 200, o: 0.75 },
+];
+const birds = [
+  [0, 0, 1],
+  [26, 12, 0.85],
+  [-22, 16, 0.8],
+  [52, 30, 0.7],
+  [-50, 34, 0.75],
+  [14, 44, 0.6],
+];
+const PUFF = 'M20 60Q0 60 2 45Q4 31 22 33Q26 13 50 15Q66 3 84 17Q108 11 112 33Q134 31 136 47Q138 60 118 60Z';
+---
+
+<div class="sky-bg" aria-hidden="true">
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="cl-day" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0.55" stop-color="#fff"></stop>
+        <stop offset="1" stop-color="#dbe7f3"></stop>
+      </linearGradient>
+      <linearGradient id="cl-grey" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0.3" stop-color="#f1f4f7"></stop>
+        <stop offset="1" stop-color="#b4c0cd"></stop>
+      </linearGradient>
+      <!-- akşamüstü: üstü gölgede, altı hafif ışıklı -->
+      <linearGradient id="cl-eve" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8fa3c8"></stop>
+        <stop offset="0.6" stop-color="#b9b3c6"></stop>
+        <stop offset="1" stop-color="#f1cdb4"></stop>
+      </linearGradient>
+      <!-- gün batımı: bulutun altı alev alır -->
+      <linearGradient id="cl-set" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3f4468"></stop>
+        <stop offset="0.5" stop-color="#9a5a66"></stop>
+        <stop offset="0.82" stop-color="#f08a55"></stop>
+        <stop offset="1" stop-color="#ffc98a"></stop>
+      </linearGradient>
+    </defs>
+  </svg>
+  <div class="sky-a"></div>
+  <div class="sky-b"></div>
+  <div class="sun-day">
+    <i class="halo"></i>
+    <span class="disc"><i class="core"></i><i class="shadow"></i></span>
+  </div>
+  <div class="moon-ecl"><i class="shadow"></i></div>
+  <div class="clouds">
+    {
+      clouds.map((c, i) => (
+        <svg
+          viewBox="0 0 140 64"
+          preserveAspectRatio="none"
+          style={`left:${c.x}%;top:${c.y}%;--s:${c.s};--d:${c.d}s;--o:${c.o};--k:${-((i * 37) % 100)}s`}
+        >
+          <path class="puff" d={PUFF} />
+          <path class="puff set" d={PUFF} />
+        </svg>
+      ))
+    }
+  </div>
+  <svg class="birds" viewBox="-70 -10 140 70">
+    {
+      birds.map(([x, y, s], i) => (
+        <g transform={`translate(${x} ${y}) scale(${s})`}>
+          <path d="M-7 0Q-3.5-4.5 0 0Q3.5-4.5 7 0" style={`--k:${-(i * 0.17).toFixed(2)}s`} />
+        </g>
+      ))
+    }
+  </svg>
+  <div class="sky-dim"></div>
+</div>
+
+<style>
+  .sky-bg,
+  .sky-a,
+  .sky-b,
+  .sky-dim {
+    position: fixed;
+    inset: 0;
+    height: 100lvh;
+    pointer-events: none;
+  }
+  .sky-bg {
+    z-index: -2;
+    overflow: hidden;
+  }
+  .sky-a {
+    background: var(--sky-a);
+  }
+  .sky-b,
+  .set {
+    opacity: var(--sky-p, 0);
+  }
+  .sky-b {
+    background: var(--sky-b);
+  }
+  @supports (animation-timeline: scroll()) {
+    .sky-b,
+    .set {
+      animation: sky-down linear both;
+    }
+    /* zaman çizgisi ayrı kuralda durur: küçültücü ikisini tek `animation` kısaltmasında birleştirince tarayıcı kuralı tanımıyor */
+    .sky-bg .sky-b,
+    .sky-bg .set {
+      animation-timeline: scroll(root);
+    }
+    @keyframes sky-down {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+  }
+
+  /* bulutlar */
+  .clouds {
+    display: none;
+  }
+  :global([data-sky='day']) .clouds,
+  :global([data-sky='dusk']) .clouds {
+    display: block;
+  }
+  .clouds svg {
+    position: absolute;
+    width: calc(150px * var(--s));
+    opacity: var(--o);
+    overflow: visible;
+  }
+  .puff {
+    fill: url(#cl-day);
+  }
+  .set {
+    display: none;
+  }
+  /* gündüz: ilkbahar ve yazın tek tük bulut; kışın iri, gri bulutlar */
+  :global([data-sky='day']:is([data-season='spring'], [data-season='summer'])) .clouds svg:nth-child(even) {
+    display: none;
+  }
+  :global([data-sky='day'][data-season='winter']) .clouds svg {
+    width: calc(240px * var(--s));
+    opacity: 0.9;
+  }
+  :global([data-sky='day'][data-season='winter']) .puff {
+    fill: url(#cl-grey);
+  }
+  /* gün batımı: yayvan bulutlar; sayfanın başında akşamüstü renginde, aşağı indikçe altları kızarır */
+  :global([data-sky='dusk']) .clouds svg {
+    width: calc(250px * var(--s));
+    height: calc(58px * var(--s));
+    opacity: calc(var(--o) * 0.92);
+  }
+  :global([data-sky='dusk']) .puff {
+    fill: url(#cl-eve);
+    opacity: 0.6;
+  }
+  :global([data-sky='dusk']) .set {
+    display: block;
+    fill: url(#cl-set);
+  }
+  /* dar ekranda bulutlar küçülür: yazıların ve ZBÇ'nin arkasını kaplamasınlar */
+  @media (max-width: 700px) {
+    .clouds svg {
+      width: calc(88px * var(--s));
+    }
+    :global([data-sky='day'][data-season='winter']) .clouds svg {
+      width: calc(124px * var(--s));
+      opacity: 0.8;
+    }
+    :global([data-sky='dusk']) .clouds svg {
+      width: calc(150px * var(--s));
+      height: calc(35px * var(--s));
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .clouds svg {
+      animation: drift var(--d) linear var(--k) infinite alternate;
+    }
+  }
+  @keyframes drift {
+    from {
+      translate: -6vw 0;
+    }
+    to {
+      translate: 10vw 0;
+    }
+  }
+
+  /* gündüz güneşi: kış dışında görünür */
+  .sun-day {
+    --sz: clamp(58px, 7.4vw, 104px);
+    position: absolute;
+    top: 13vh;
+    right: 11vw;
+    width: var(--sz);
+    height: var(--sz);
+    opacity: 0;
+    transition: opacity 1.6s;
+  }
+  :global([data-sky='day']:not([data-season='winter'])) .sun-day,
+  /* tutulma günü, kış olsa da güneş gösterilir */
+  :global([data-sky='day'][data-eclipse='solar']) .sun-day {
+    opacity: 1;
+  }
+  /* yazın güneş daha yüksekte ve iri */
+  :global([data-season='summer']) .sun-day {
+    top: 9vh;
+    --sz: clamp(66px, 8.4vw, 118px);
+  }
+  .sun-day i,
+  .disc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+  .halo {
+    background: radial-gradient(closest-side, rgb(255 251 235 / 0.9), rgb(255 246 214 / 0.34) 46%, transparent);
+    scale: 3.4;
+  }
+  .disc {
+    overflow: hidden;
+  }
+  .core {
+    background: radial-gradient(circle, #fffef8 55%, #fff3cf);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .halo {
+      animation: sun-breathe 7s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes sun-breathe {
+    to {
+      scale: 3.9;
+    }
+  }
+
+  /*
+    Tutulma. --ecl: -1 (başlıyor) → 0 (en büyük an) → 1 (bitiyor); değer eclipse.ts'ten gelir
+    (gerçek tutulmada o anki değer, canlandırmada akan değer).
+    Güneş tutulması: ayın karanlık diski güneşin önünden geçer. Tam tutulmada güneşi bütünüyle örter,
+    halkalıda biraz küçük kalır, parçalıda yukarıdan geçer. Gök, tutulma derinleştikçe kararır.
+  */
+  .shadow {
+    display: none;
+    background: #1c2740;
+    translate: calc(var(--ecl) * 104%) var(--ecl-y, 0%);
+    scale: var(--ecl-s, 1.04);
+  }
+  :global([data-eclipse='solar']) .sun-day .shadow {
+    display: block;
+  }
+  :global([data-eclipse-kind='annular']) .sky-bg {
+    --ecl-s: 0.92;
+    --ecl-dark: 0.3;
+  }
+  :global([data-eclipse-kind='partial']) .sky-bg {
+    --ecl-y: -46%;
+    --ecl-dark: 0.16;
+  }
+  .sky-dim {
+    display: none;
+    background: #0a1230;
+    opacity: calc(max(0, 1 - max(var(--ecl), -1 * var(--ecl)) * 1.25) * var(--ecl-dark, 0.5));
+  }
+  :global([data-eclipse='solar']:is([data-sky='day'], [data-sky='dusk'])) .sky-dim {
+    display: block;
+  }
+  /* hale, tutulma derinleştikçe söner */
+  :global([data-eclipse='solar'][data-sky='day']) .halo {
+    opacity: calc(0.25 + min(1, max(var(--ecl), -1 * var(--ecl)) * 1.4) * 0.75);
+  }
+  /*
+    Tam tutulma: sayfa geceye dönmüştür (eclipse.ts gökyüzünün saatini ödünç alır). Güneşin yerinde
+    kapkara ay diski ve çevresinde taç durur.
+  */
+  :global([data-ecl-total][data-eclipse='solar']) .sun-day {
+    opacity: 1;
+  }
+  :global([data-ecl-total][data-eclipse='solar']) .shadow {
+    background: #020308;
+  }
+  :global([data-ecl-total][data-eclipse='solar']) .core {
+    background: #020308;
+  }
+  :global([data-ecl-total][data-eclipse='solar']) .halo {
+    opacity: 1;
+    scale: 2.7;
+    background:
+      radial-gradient(
+        closest-side,
+        transparent 36%,
+        #fff 37.5%,
+        rgb(214 226 255 / 0.55) 43%,
+        rgb(160 185 255 / 0.16) 62%,
+        transparent
+      ),
+      conic-gradient(
+        from 20deg,
+        transparent,
+        rgb(255 255 255 / 0.2) 8%,
+        transparent 17%,
+        rgb(255 255 255 / 0.14) 31%,
+        transparent 42%,
+        rgb(255 255 255 / 0.22) 55%,
+        transparent 66%,
+        rgb(255 255 255 / 0.12) 80%,
+        transparent 92%
+      );
+    mask-image: radial-gradient(closest-side, #000 40%, transparent);
+    animation: none;
+  }
+  /* son ışık ve ilk ışık: ayın kenarında tek bir parlak nokta (elmas yüzük) */
+  .sun-day::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 22%;
+    aspect-ratio: 1;
+    translate: -40% -50%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 30%, rgb(255 255 255 / 0.5) 45%, transparent);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  :global([data-ecl-bead]) .sun-day::after {
+    opacity: 1;
+  }
+  /* ilk ışık karşı kenarda belirir */
+  :global([data-ecl-bead='out']) .sun-day::after {
+    left: auto;
+    right: 0;
+    translate: 40% -50%;
+  }
+
+  /*
+    Ay tutulması: gece göğünde dolunay belirir, Dünya'nın gölgesi üstünden geçer. Gölgenin içi önce karanlıktır;
+    tam tutulmada ay bakır rengine döner ve çevresine bakır bir ışık yayılır.
+  */
+  .moon-ecl {
+    --sz: clamp(54px, 6.4vw, 92px);
+    display: none;
+    position: absolute;
+    top: 14vh;
+    right: 12vw;
+    width: var(--sz);
+    height: var(--sz);
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 62% 30%, rgb(190 186 176 / 0.55) 0 7%, transparent 8%),
+      radial-gradient(circle at 34% 58%, rgb(190 186 176 / 0.5) 0 10%, transparent 11%),
+      radial-gradient(circle at 66% 68%, rgb(190 186 176 / 0.4) 0 6%, transparent 7%),
+      radial-gradient(circle at 40% 38%, #f6f3ea, #d9d6cf);
+    box-shadow: 0 0 46px rgb(240 236 224 / 0.3);
+    animation: moon-in 1.6s both;
+    transition: box-shadow 1.2s;
+  }
+  @keyframes moon-in {
+    from {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
+  :global([data-eclipse='lunar']:is([data-sky='night'], [data-sky='dusk'])) .moon-ecl {
+    display: block;
+  }
+  /* gölge ayın diskiyle kırpılır (dış ışıltı kırpılmasın diye kırpma gölgenin kendisindedir) */
+  .moon-ecl .shadow {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    clip-path: circle(50%);
+    background: none;
+    translate: none;
+    scale: none;
+  }
+  .moon-ecl .shadow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, #3a1a14, #1c0c0a);
+    translate: calc(var(--ecl) * 92%) var(--ecl-y, 0%);
+    scale: 1.14;
+    transition: background 1.2s;
+  }
+  :global([data-ecl-total]) .moon-ecl .shadow::before {
+    background: radial-gradient(circle at 42% 40%, #d0703f, #7c2f1d);
+  }
+  :global([data-ecl-total]) .moon-ecl {
+    box-shadow: 0 0 70px 6px rgb(208 112 63 / 0.38);
+  }
+
+  /* kuş sürüsü: arada bir ekranı boydan boya geçer */
+  .birds {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 16%;
+    width: clamp(110px, 12vw, 170px);
+    overflow: visible;
+    translate: -30vw 0;
+  }
+  .birds path {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.7;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-sky='day']) .birds,
+    :global([data-sky='dusk']) .birds {
+      display: block;
+      animation: fly 38s linear 3s infinite;
+    }
+    .birds path {
+      animation: flap 0.62s ease-in-out var(--k) infinite alternate;
+    }
+  }
+  @keyframes fly {
+    0% {
+      translate: -30vw 6vh;
+    }
+    55%,
+    100% {
+      translate: 115vw -8vh;
+    }
+  }
+  @keyframes flap {
+    from {
+      scale: 1 1;
+    }
+    to {
+      scale: 0.86 -0.5;
+    }
+  }
+</style>
