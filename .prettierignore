@@ -7,3 +7,5 @@ design
 src/data/real-sky.ts
 # derlenmiş oda sayfası (site-rooms çıktısı)
 public/odalar
+# iletişim sunucusunun yerel çıktıları
+worker/.wrangler

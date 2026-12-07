@@ -1,12 +1,14 @@
 ---
 /*
   Bana ulaşın: kısa bir not formu ve diğer adresler.
-  Form bir not kâğıdıdır: opak zemini vardır (arkadaki yıldızlar yazıya karışmaz). Her alanın sağ ucunda küçük
-  bir yıldız durur; alan geçerli biçimde doldurulunca yanar. Gönderilince not, kayan bir yıldız olup gökyüzüne çıkar.
+  Form, sayfadaki öne çıkan yazıyla aynı dildedir: kutu ya da kart yok, dört köşesinde ince vizör işaretleri var
+  (alanlardan birine girilince köşeler içeri kapanır). Her alanın sağ ucunda küçük bir yıldız durur; alan geçerli
+  biçimde doldurulunca yanar. Onay kutusu işaretlenince yıldıza döner. Gönderilince not, kayan bir yıldız olup göğe çıkar.
   Gökyüzünün saatine uyar: gün batımında yıldızlar ve düğme batan güneşin renginde, gündüz işaretler kuş.
   Doğrulama, bot ve tekrar gönderim önlemleri: scripts/home/form.ts.
-  Mesajı Web3Forms iletir (bkz. data/home.ts → contactForm). Betik yoksa form olağan yolla gönderilir.
-  Anahtar girilmemişse form çizilmez; PUBLIC_FORM_DEMO=1 ile derlenen önizlemede form gösterilir ama göndermez.
+  Mesajı sitenin kendi sunucusu (worker/) denetleyip iletir; bot doğrulaması Cloudflare Turnstile ile yapılır
+  (bkz. data/home.ts → contactForm). Form betikle gönderilir: Turnstile ve sunucu JSON bekler.
+  Adres ve site anahtarı girilmemişse form çizilmez; PUBLIC_FORM_DEMO=1 ile derlenen önizlemede gösterilir ama göndermez.
 */
 import Arrow from './Arrow.astro';
 import StarTitle from './StarTitle.astro';
@@ -18,8 +20,9 @@ interface Props {
 }
 const { t, lang } = Astro.props;
 const f = t.contact.form;
-const demo = !contactForm.key && import.meta.env.PUBLIC_FORM_DEMO === '1';
-const showForm = !!contactForm.key || demo;
+const live = !!(contactForm.endpoint && contactForm.siteKey);
+const demo = !live && import.meta.env.PUBLIC_FORM_DEMO === '1';
+const showForm = live || demo;
 const copy = JSON.stringify({
   sending: f.sending,
   sent: f.sent,
@@ -27,6 +30,7 @@ const copy = JSON.stringify({
   fix: f.fix,
   wait: f.wait,
   limit: f.limit,
+  busy: f.busy,
   captcha: f.captcha,
 });
 ---
@@ -65,12 +69,15 @@ const copy = JSON.stringify({
           method="post"
           data-note
           data-demo={demo ? '' : undefined}
-          data-captcha={contactForm.captcha ? '' : undefined}
+          data-sitekey={contactForm.siteKey || undefined}
+          data-lang={lang}
           data-copy={copy}
         >
-          <input type="hidden" name="access_key" value={contactForm.key} />
-          <input type="hidden" name="subject" value={f.subject} />
-          <input type="hidden" name="from_name" value="zehrabetulcuhadar.github.io" />
+          <i class="c tl" aria-hidden="true" />
+          <i class="c tr" aria-hidden="true" />
+          <i class="c bl" aria-hidden="true" />
+          <i class="c br" aria-hidden="true" />
+          <input type="hidden" name="lang" value={lang} />
           {/* gizli kutu: insanlar görmez, botlar işaretler (bkz. scripts/home/form.ts) */}
           <input type="checkbox" name="botcheck" class="sr" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <div class="f">
@@ -116,7 +123,7 @@ const copy = JSON.stringify({
               name="message"
               rows="4"
               required
-              minlength="5"
+              minlength="10"
               maxlength="3000"
               placeholder=" "
               aria-describedby="e-message"
@@ -127,13 +134,27 @@ const copy = JSON.stringify({
             <i class="lit" aria-hidden="true" />
             <p class="err" id="e-message" aria-live="polite" />
           </div>
-          {contactForm.captcha && <div class="h-captcha" data-captcha="true" data-theme="dark" />}
+          <div class="f consent">
+            <input
+              id="f-consent"
+              name="consent"
+              type="checkbox"
+              required
+              aria-describedby="e-consent"
+              data-field
+              data-required={f.consentError}
+            />
+            <label for="f-consent">{f.consent}</label>
+            <p class="err" id="e-consent" aria-live="polite" />
+          </div>
+          {/* Turnstile kutusu: çoğu ziyaretçide hiç görünmez; yalnızca şüphe olursa tek tık ister */}
+          <div class="ts" data-turnstile />
           <div class="send">
             <button type="submit">
               <span>{f.send}</span>
               <Arrow />
             </button>
-            <p class="privacy">{f.privacy}</p>
+            {f.privacy && <p class="privacy">{f.privacy}</p>}
           </div>
           <p class="status" role="status" aria-live="polite" />
           <i class="meteor" aria-hidden="true" />
@@ -168,7 +189,7 @@ const copy = JSON.stringify({
     text-decoration: none;
   }
   .way {
-    font: 300 clamp(21px, 2.2vw, 26px) / 1.1 var(--display);
+    font: 300 var(--fs-h3) / 1.1 var(--display);
     transition: color 0.3s;
   }
   a:hover .way {
@@ -176,7 +197,7 @@ const copy = JSON.stringify({
   }
   .handle {
     color: var(--mute);
-    font-size: 14px;
+    font-size: var(--fs-small);
   }
   .ways svg {
     width: 16px;
@@ -198,23 +219,64 @@ const copy = JSON.stringify({
   }
   /* form yokken adresler büyük dizilir */
   .no-form .way {
-    font-size: clamp(28px, 3.4vw, 42px);
+    font-size: var(--fs-big);
   }
   .no-form .ways a {
     padding-block: 22px;
   }
 
-  /* not formu: opak zeminli bir not kâğıdı */
+  /* not formu: kart değil; köşeleri işaretli bir çerçeve (öne çıkan yazıyla aynı) */
   .note {
     position: relative;
     display: grid;
     gap: 4px;
-    padding: clamp(22px, 3vw, 38px);
-    text-shadow: none;
-    background: color-mix(in srgb, var(--card) 88%, transparent);
-    border: 1px solid var(--line);
-    border-radius: 22px;
+    padding: clamp(26px, 3.4vw, 44px);
     --warn: #ffb3a6;
+  }
+  .c {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 0 solid var(--line-2);
+    pointer-events: none;
+    transition:
+      translate 0.5s var(--ease),
+      border-color 0.3s;
+  }
+  .tl {
+    left: 0;
+    top: 0;
+    border-width: 1px 0 0 1px;
+  }
+  .tr {
+    right: 0;
+    top: 0;
+    border-width: 1px 1px 0 0;
+  }
+  .bl {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1px 1px;
+  }
+  .br {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1px 1px 0;
+  }
+  .note:focus-within .c {
+    border-color: var(--accent);
+  }
+  .note:focus-within .tl {
+    translate: 8px 8px;
+  }
+  .note:focus-within .tr {
+    translate: -8px 8px;
+  }
+  .note:focus-within .bl {
+    translate: 8px -8px;
+  }
+  .note:focus-within .br {
+    translate: -8px -8px;
   }
   :global([data-sky='dusk']) .note {
     --warn: #ffd2b8;
@@ -233,8 +295,8 @@ const copy = JSON.stringify({
   .f label {
     display: block;
     width: fit-content;
-    font: 500 11.5px/1.4 var(--text);
-    letter-spacing: 0.16em;
+    font: 500 var(--fs-label) / 1.4 var(--text);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--mute);
     transition: color 0.3s;
@@ -248,7 +310,7 @@ const copy = JSON.stringify({
     width: 100%;
     margin-top: 4px;
     padding: 6px 34px 10px 0;
-    font: 300 clamp(19px, 2vw, 22px) / 1.4 var(--display);
+    font: 300 var(--fs-h4) / 1.4 var(--display);
     color: var(--fg);
     background: var(--trail) no-repeat 0 100% / 0 1.5px;
     border: 0;
@@ -262,13 +324,13 @@ const copy = JSON.stringify({
   .f textarea {
     min-height: 5.4em;
     padding-right: 0;
-    font: 300 17px/1.6 var(--text);
+    font: 300 var(--fs-body) / 1.6 var(--text);
     resize: vertical;
   }
   /* tarayıcının otomatik doldurma rengi kâğıdın rengini bozmasın */
   .f input:autofill {
     -webkit-text-fill-color: var(--fg);
-    box-shadow: 0 0 0 100px var(--card) inset;
+    box-shadow: 0 0 0 100px var(--bg) inset;
     caret-color: var(--fg);
   }
   /* odaklanınca alanın altından soldan sağa bir iz çekilir (gece yıldız izi, gün batımında sıcak ışık) */
@@ -320,8 +382,72 @@ const copy = JSON.stringify({
     min-height: 1.5em;
     margin-top: 5px;
     color: var(--warn);
-    font-size: 13.5px;
+    font-size: var(--fs-small);
     line-height: 1.5;
+  }
+
+  /* onay kutusu: ince çizgili küçük bir kare; işaretlenince yıldıza (gündüz kuşa) döner */
+  .consent {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 14px;
+    align-items: start;
+  }
+  .f.consent input {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--line-2);
+    cursor: pointer;
+    transition:
+      border-color 0.3s,
+      scale 0.5s var(--ease),
+      rotate 0.7s var(--ease);
+  }
+  .f.consent input:hover {
+    border-color: var(--fg);
+  }
+  .f.consent input:checked {
+    border: 0;
+    background: var(--star);
+    clip-path: var(--mark);
+    scale: 1.35;
+    rotate: 90deg;
+  }
+  :global([data-sky='dusk']) .f.consent input:checked {
+    background: #ffc98f;
+  }
+  :global([data-sky='day']) .f.consent input:checked {
+    rotate: none;
+  }
+  .consent input:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .consent input[aria-invalid='true'] {
+    border-color: var(--warn);
+  }
+  .f.consent label {
+    width: auto;
+    font: 400 var(--fs-small) / 1.55 var(--text);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--soft);
+    cursor: pointer;
+  }
+  .consent .err {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  /* Turnstile kutusu yalnızca gerekirse yer kaplar */
+  .ts:empty {
+    display: none;
+  }
+  .ts {
+    margin-top: 6px;
   }
 
   .send {
@@ -329,30 +455,35 @@ const copy = JSON.stringify({
     flex-wrap: wrap;
     align-items: center;
     gap: 14px 28px;
-    margin-top: 10px;
+    margin-top: 14px;
   }
+  /* gönder: dolu düğme değil; sayfadaki diğer bağlantılar gibi altından yıldız izi geçen bir satır */
   button {
     display: inline-flex;
     align-items: center;
     gap: 16px;
-    padding: 14px 22px 14px 26px;
-    font: 500 12.5px/1 var(--text);
-    letter-spacing: 0.16em;
+    padding: 12px 2px;
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--btn-fg);
-    background: var(--btn-bg);
+    color: var(--fg);
+    background: linear-gradient(90deg, transparent, var(--accent)) no-repeat 0 100% / 0 1px;
     border: 0;
-    border-radius: 999px;
+    border-radius: 0;
+    box-shadow: 0 1px 0 var(--line-2);
     cursor: pointer;
     transition:
       opacity 0.3s,
-      scale 0.4s var(--ease);
+      color 0.3s,
+      background-size 0.5s var(--ease);
+  }
+  button:hover,
+  button:focus-visible {
+    color: var(--accent);
+    background-size: 100% 1px;
   }
   button :global(.arw) {
-    font-size: 16px;
-  }
-  button:active {
-    scale: 0.97;
+    font-size: var(--fs-body);
   }
   .note[data-state='sending'] button {
     opacity: 0.55;
@@ -361,14 +492,14 @@ const copy = JSON.stringify({
   .privacy {
     flex: 1 1 200px;
     color: var(--mute);
-    font-size: 13.5px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
   .status {
     min-height: 1.6em;
     margin-top: 14px;
     color: var(--soft);
-    font-size: 15px;
+    font-size: var(--fs-small);
   }
   .note[data-state='invalid'] .status,
   .note[data-state='error'] .status {
@@ -376,7 +507,7 @@ const copy = JSON.stringify({
   }
   .note[data-state='sent'] .status {
     color: var(--fg);
-    font: 300 clamp(20px, 2.2vw, 26px) / 1.35 var(--display);
+    font: 300 var(--fs-h3) / 1.35 var(--display);
   }
   /* gönderilince: alanlar söner, not kayan yıldız olup yukarı çıkar */
   .note[data-state='sent'] .f,

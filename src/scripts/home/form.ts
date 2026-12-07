@@ -9,8 +9,11 @@
  *  - Süre tuzağı: form, sayfa açıldıktan birkaç saniye geçmeden gönderilirse (insan o kadar hızlı yazamaz) gönderilmez.
  *  - Bekleme: aynı tarayıcıdan dakikada en çok bir, saatte en çok üç mesaj.
  *  - Gönderim sürerken ve gönderildikten sonra düğme kilitlenir: art arda tıklama tek mesaj gönderir.
- * Asıl süzgeç sunucu tarafındadır: Web3Forms kendi spam süzgecini uygular; istenirse hCaptcha da açılabilir
- * (bkz. data/home.ts → contactForm).
+ * Bunlar ziyaretçiye hızlı yanıt vermek içindir; asıl koruma sunucudadır (worker/src/index.ts): kaynak denetimi,
+ * Cloudflare Turnstile doğrulaması, kişi başı ve günlük sınır. Sunucunun verdiği hata koduna göre mesaj gösterilir.
+ *
+ * Turnstile betiği sayfa açılırken yüklenmez: form ekrana yaklaşınca ya da forma dokunulunca yüklenir.
+ * "interaction-only" görünümünde kutu çoğu ziyaretçide hiç görünmez; yalnızca şüphe olursa tek tık ister.
  */
 interface Copy {
   sending: string;
@@ -19,18 +22,32 @@ interface Copy {
   fix: string;
   wait: string;
   limit: string;
+  busy: string;
   captcha: string;
 }
 type Field = HTMLInputElement | HTMLTextAreaElement;
+
+interface Turnstile {
+  render(el: HTMLElement, opts: Record<string, unknown>): string;
+  reset(id?: string): void;
+}
+declare global {
+  interface Window {
+    turnstile?: Turnstile;
+  }
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_FILL_MS = 3500;
 const SENT_KEY = 'noteSent';
 const MINUTE = 60 * 1000;
-const CAPTCHA_SRC = 'https://web3forms.com/client/script.js';
+const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+/** Sunucunun hata kodları → gösterilecek metin */
+const SERVER_ERRORS: Record<string, keyof Copy> = { wait: 'wait', limit: 'limit', busy: 'busy', captcha: 'captcha' };
 
 /** Alanın sorunu: yoksa boş metin. Metinler alanın data-* özelliklerinden gelir (sayfanın dilinde). */
 function problem(f: Field): string {
+  if (f instanceof HTMLInputElement && f.type === 'checkbox') return f.checked ? '' : (f.dataset.required ?? '');
   const v = f.value.trim();
   if (!v) return f.dataset.required ?? '';
   if (f.type === 'email' && !EMAIL.test(v)) return f.dataset.invalid ?? '';
@@ -74,17 +91,53 @@ function initForm(form: HTMLFormElement) {
       if (f.hasAttribute('aria-invalid')) show(f, problem(f));
       if (form.dataset.state === 'invalid' || form.dataset.state === 'error') say('', '');
     });
-    f.addEventListener('blur', () => f.value.trim() && show(f, problem(f)));
+    if (f.type !== 'checkbox') f.addEventListener('blur', () => f.value.trim() && show(f, problem(f)));
   });
 
-  // hCaptcha açıksa betiği, forma ilk dokunulduğunda yüklenir (sayfa açılışını yavaşlatmaz)
-  const captcha = form.dataset.captcha !== undefined;
-  if (captcha)
-    form.addEventListener(
-      'focusin',
-      () => document.head.append(Object.assign(document.createElement('script'), { src: CAPTCHA_SRC, async: true })),
-      { once: true },
-    );
+  // Turnstile: form ekrana yaklaşınca (ya da ona dokunulunca) bir kez yüklenir ve kutu çizilir
+  const siteKey = form.dataset.sitekey;
+  const box = form.querySelector<HTMLElement>('[data-turnstile]');
+  let widget: string | undefined;
+  let token = '';
+  const resetToken = () => {
+    token = '';
+    if (widget !== undefined) window.turnstile?.reset(widget);
+  };
+  if (siteKey && box && form.dataset.demo === undefined) {
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      io.disconnect();
+      const draw = () => {
+        if (!window.turnstile) return;
+        const sky = document.documentElement.dataset.sky;
+        widget = window.turnstile.render(box, {
+          sitekey: siteKey,
+          action: 'contact',
+          appearance: 'interaction-only',
+          theme: sky === 'day' ? 'light' : 'dark',
+          language: form.dataset.lang === 'en' ? 'en' : 'tr',
+          callback: (t: string) => {
+            token = t;
+            if (form.dataset.state === 'invalid' && status?.textContent === copy.captcha) say('', '');
+          },
+          'expired-callback': () => (token = ''),
+          'error-callback': () => {
+            token = '';
+            // false: Turnstile kendisi yeniden denesin
+            return false;
+          },
+        });
+      };
+      const script = Object.assign(document.createElement('script'), { src: TURNSTILE_SRC, async: true });
+      script.addEventListener('load', draw, { once: true });
+      document.head.append(script);
+    };
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && start(), { rootMargin: '600px 0px' });
+    io.observe(form);
+    form.addEventListener('focusin', start, { once: true });
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -102,7 +155,7 @@ function initForm(form: HTMLFormElement) {
       return;
     }
 
-    if (captcha && !new FormData(form).get('h-captcha-response')) return say('invalid', copy.captcha);
+    if (siteKey && form.dataset.demo === undefined && !token) return say('invalid', copy.captcha);
 
     const sent = recent();
     if (sent.length >= 3) return say('error', copy.limit);
@@ -117,13 +170,15 @@ function initForm(form: HTMLFormElement) {
     say('sending', copy.sending);
     try {
       if (form.dataset.demo === undefined && !bot) {
+        const body = Object.fromEntries(new FormData(form));
+        body['cf-turnstile-response'] = token;
         const res = await fetch(form.action, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+          body: JSON.stringify(body),
         });
-        const out = (await res.json().catch(() => null)) as { success?: boolean } | null;
-        if (!res.ok || !out?.success) throw new Error('send');
+        const out = (await res.json().catch(() => null)) as { success?: boolean; error?: string } | null;
+        if (!res.ok || !out?.success) throw new Error(out?.error ?? 'send');
       } else await new Promise((r) => setTimeout(r, 700));
       try {
         localStorage.setItem(SENT_KEY, JSON.stringify([...sent, Date.now()]));
@@ -132,8 +187,11 @@ function initForm(form: HTMLFormElement) {
       }
       say('sent', copy.sent);
       form.reset();
-    } catch {
-      say('error', copy.error);
+    } catch (err) {
+      // her jeton bir kez kullanılabilir: yeniden deneme için yenisi alınır
+      resetToken();
+      const key = SERVER_ERRORS[(err as Error).message];
+      say('error', copy[key ?? 'error']);
     }
   });
 }

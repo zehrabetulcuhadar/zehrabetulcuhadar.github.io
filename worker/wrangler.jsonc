@@ -1,0 +1,25 @@
+// İletişim formunun küçük sunucusu (Cloudflare Worker). Ayrıntılar: src/index.ts başındaki açıklama.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "contact",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // istek kayıtları (hata ayıklamak için); mesaj içeriği kaydedilmez
+  "observability": { "enabled": true },
+  "vars": {
+    // formun bulunduğu sayfanın adresi; başka sitelerden gelen istekler reddedilir
+    "ALLOWED_ORIGINS": "https://zehrabetulcuhadar.github.io",
+    // e-postanın "kimden" satırı: alan adı doğrulanmadan Resend yalnızca bu adresten gönderir
+    "MAIL_FROM": "Learning Sky <onboarding@resend.dev>",
+    // bütün site için günde en çok kaç mesaj iletilir (gelen kutunu ve Resend kotasını korur)
+    "DAILY_CAP": "25",
+  },
+  // sayaçlar: kişi başı ve günlük sınır, tek ve kesin bir yerde tutulur (ücretsiz planda SQLite'lı Durable Object)
+  "durable_objects": {
+    "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limiter"] }],
+  // Gizli değerler buraya YAZILMAZ; GitHub Actions'tan `wrangler secret` olarak gelir:
+  //   TURNSTILE_SECRET, RESEND_API_KEY, MAIL_TO
+}
