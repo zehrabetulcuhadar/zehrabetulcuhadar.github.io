@@ -146,7 +146,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         </h1>
         <p class="sub">Galaksime hoş geldin.</p>
         <div class="hero-row">
-          <button class="cta" type="button" data-goto="1"
+          <button class="cta" type="button" data-scope
             >Keşfet <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"></path></svg></button
           >
           <button class="cta ghost" type="button" data-explore
@@ -154,7 +154,6 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
               ><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg
             >Galakside gez</button
           >
-          <span class="hint"><i aria-hidden="true"></i>ya da aşağı kaydır</span>
         </div>
         <p class="note" aria-hidden="true">
           <svg viewBox="0 0 70 46"><path d="M4 40 C 18 44, 40 38, 58 10 M58 10 l-11 3 M58 10 l1 12"></path></svg>
@@ -162,122 +161,41 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         </p>
       </div>
     </section>
-
-    <section id="hakkimda" style={`--tone:${tones[1]}`} data-sec="1" aria-labelledby="h-about">
-      <article class="panel left">
-        <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
-          ><i aria-hidden="true"></i><span>Devamı</span></button
-        >
-        <div class="panel-in">
-          <p class="eyebrow">Hakkımda</p>
-          <h2 id="h-about">Yazılım geliştirme uzmanıyım.</h2>
-          <p>Kendimi geliştirmeye devam ediyorum; öğrendikçe galaksimi büyütüyorum.</p>
-          <a class="home-link" href="/#hakkimda" data-home="hakkimda">Devamı ana sayfada →</a>
-        </div>
-      </article>
-    </section>
-
-    <section id="gelisim" style={`--tone:${tones[2]}`} data-sec="2" aria-labelledby="h-growth">
-      <article class="panel left">
-        <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
-          ><i aria-hidden="true"></i><span>Devamı</span></button
-        >
-        <div class="panel-in">
-          <p class="eyebrow">Gelişim alanım</p>
-          <h2 id="h-growth">Altında ne var?</h2>
-          <p>
-            İşimde kullandığım teknolojilerin altında ne olduğunu da bilmek istiyorum. İşlemciden işletim sistemine,
-            ağdan veritabanına, oradan yazılım mimarisine kadar...
-          </p>
-          <a class="home-link" href="/#gelisim" data-home="gelisim">Devamı ana sayfada →</a>
-        </div>
-      </article>
-    </section>
-
-    <section id="gokyuzu" style={`--tone:${tones[3]}`} data-sec="3" aria-labelledby="h-sky">
-      <div class="skyhead">
-        <p class="eyebrow">Gökyüzüm</p>
-        <h2 id="h-sky">Galaksimi büyütmeye devam ediyorum.</h2>
-        <p>Bir gezegene dokun, yakından bak; bir yıldıza dokun, yazıyı oku.</p>
-        <button class="cta ghost small" type="button" data-explore
-          ><svg viewBox="0 0 24 24" aria-hidden="true"
-            ><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg
-          >Galakside serbest gez</button
-        >
-        <ul class="legend" aria-hidden="true">
-          <li><i class="lg-planet"></i>gezegen = konu</li>
-          <li><i class="lg-star"></i>yıldız = yazı</li>
-        </ul>
-        <!-- Son yazılar ve konular: main.ts doldurur (yazılar learning-sky'dan gelir) -->
-        <div class="sky-latest" id="sky-latest" hidden>
-          <p class="sky-h">Son yıldızlar</p>
-          <div id="sky-latest-list"></div>
-        </div>
-        <a class="sky-all" id="sky-all" href="/yazilar/">Tüm yazılar →</a>
-        <div class="sky-topics" id="sky-topics" hidden></div>
-      </div>
-    </section>
-
-    <section id="iletisim" style={`--tone:${tones[4]}`} data-sec="4" aria-labelledby="h-contact">
-      <article class="panel left">
-        <span class="tape" aria-hidden="true"></span>
-        <button type="button" class="grip" aria-label="Kartı aç ya da kapat" aria-expanded="false"
-          ><i aria-hidden="true"></i><span>Devamı</span></button
-        >
-        <div class="panel-in">
-          <p class="eyebrow">Bana ulaşın</p>
-          <h2 id="h-contact">Merhaba demek ister misin?</h2>
-          <p>
-            Bir yazı hakkında söylemek istediğin bir şey mi var, ya da sadece merhaba mı demek istiyorsun? Buradayım.
-            Gelişim önerilerine de her zaman açığım.
-          </p>
-          <a class="home-link" href="/#iletisim" data-home="iletisim">Bana ulaşmak için ana sayfaya →</a>
-          <div class="neighbors" aria-labelledby="h-nb">
-            <p class="nb-title" id="h-nb">Komşularım</p>
-            {
-              nbs.map((n) => (
-                <div class="nb-row" style={`--c:${n.color}`}>
-                  <a href={n.url} target="_blank" rel="noopener">
-                    <i aria-hidden="true" class={`nb-ico nb-${n.char}`} />
-                    <b>{n.name}</b> <span>{n.host}</span>
-                    <em aria-hidden="true">↗</em>
-                  </a>
-                  <button
-                    type="button"
-                    class="nb-show"
-                    data-nb={n.id}
-                    title="Gözlemevinde gözetle"
-                    aria-label="Gözlemevinde gözetle"
-                  />
-                </div>
-              ))
-            }
-          </div>
-          <p class="foot">Zehra tarafından, öğrenilirken yazılıyor ✦</p>
-          <p class="copy">© 2026 Zehra Betül Çuhadar · Tüm hakları saklıdır</p>
-          <p class="replay">
-            Açılışı yeniden izle:
-            <button type="button" data-replay="ide">kod</button>
-            <button type="button" data-replay="term">terminal</button>
-            <button type="button" data-replay="bomb">bomba</button>
-          </p>
-        </div>
-      </article>
-    </section>
   </main>
 
-  <nav class="rail" id="rail" aria-label="Bölümler">
-    {
-      sections.map((s, i) => (
-        <a href={`#${s.id}`} data-goto={i} data-rail={i} style={`--tone:${tones[i]}`}>
-          <i aria-hidden="true" />
-          <span>{s.label}</span>
-        </a>
-      ))
-    }
-  </nav>
+  <!-- Alt şerit: kaydırma yok; komşular, açılışı yeniden izleme ve telif burada -->
+  <footer class="gfoot">
+    <button type="button" class="gf-btn" popovertarget="nb-pop">Komşularım</button>
+    <a class="gf-btn" id="sky-all" href="/yazilar/">Tüm yazılar →</a>
+    <span class="gf-replay"
+      >Açılışı yeniden izle:
+      <button type="button" data-replay="ide">kod</button>
+      <button type="button" data-replay="term">terminal</button>
+      <button type="button" data-replay="bomb">bomba</button></span
+    >
+    <small class="gf-copy">© 2026 Zehra Betül Çuhadar</small>
+    <div class="neighbors" id="nb-pop" popover aria-labelledby="h-nb">
+      <p class="nb-title" id="h-nb">Komşularım</p>
+      {
+        nbs.map((n) => (
+          <div class="nb-row" style={`--c:${n.color}`}>
+            <a href={n.url} target="_blank" rel="noopener">
+              <i aria-hidden="true" class={`nb-ico nb-${n.char}`} />
+              <b>{n.name}</b> <span>{n.host}</span>
+              <em aria-hidden="true">↗</em>
+            </a>
+            <button
+              type="button"
+              class="nb-show"
+              data-nb={n.id}
+              title="Gözlemevinde gözetle"
+              aria-label="Gözlemevinde gözetle"
+            />
+          </div>
+        ))
+      }
+    </div>
+  </footer>
 
   <aside class="drawer" id="drawer" aria-live="polite" aria-label="Gezegenin yazıları">
     <button class="close" id="drawer-close" type="button" aria-label="Kapat">✕</button>
@@ -293,13 +211,6 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       <span class="touch">sürükle: çevir · iki parmak: yakınlaş</span>
     </p>
   </aside>
-
-  <!-- Sayfanın kendi kaydırma çubuğu: bölümler arasında gezen küçük bir gezegen -->
-  <div class="pagebar" id="pagebar" aria-hidden="true">
-    <i class="pb-track"></i>
-    {tones.map((t, i) => <i class="pb-dot" style={`--i:${i};--tone:${t}`} />)}
-    <i class="pb-thumb" id="pb-thumb"></i>
-  </div>
 
   <!-- Serbest gezinti: galakside sürükleyerek dolaşma -->
   <div class="hud" id="hud" hidden>
@@ -1673,6 +1584,109 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       display: none;
     }
     .legend {
+      display: none;
+    }
+  }
+
+  /* alt şerit: tek ekran galaksinin altındaki küçük, sakin satır */
+  .gfoot {
+    position: fixed;
+    z-index: 9;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 14px;
+    max-width: calc(100vw - 300px);
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--chip);
+    backdrop-filter: blur(10px);
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .gf-btn,
+  .gf-replay button {
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .gf-btn:hover,
+  .gf-replay button:hover,
+  .gf-btn:focus-visible,
+  .gf-replay button:focus-visible {
+    color: var(--accent);
+  }
+  .gf-replay button + button::before {
+    content: '·';
+    margin-right: 6px;
+    color: var(--muted);
+  }
+  .gf-copy {
+    font-size: inherit;
+    opacity: 0.8;
+  }
+  .gfoot .neighbors {
+    position: fixed;
+    inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 64px) 50%;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 32px));
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    background: var(--card-solid);
+    color: var(--fg);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  }
+  .gfoot .neighbors:not(:popover-open) {
+    display: none;
+  }
+  :global(.inspecting) .gfoot,
+  :global(.exploring) .gfoot,
+  :global(.scoping) .gfoot {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (max-width: 1100px) {
+    .gf-replay {
+      display: none;
+    }
+  }
+  /* kısa ekran (telefon yatay): şerit kahraman yazının ve teleskobun arasına küçülür */
+  @media (max-height: 520px) {
+    .gfoot {
+      left: auto;
+      right: 150px;
+      transform: none;
+      max-width: none;
+      flex-wrap: nowrap;
+    }
+    .gf-copy {
+      display: none;
+    }
+  }
+  @media (max-width: 760px) {
+    .gfoot {
+      left: 12px;
+      right: 12px;
+      transform: none;
+      max-width: none;
+      justify-content: flex-start;
+      border-radius: 16px;
+      font-size: 12px;
+      gap: 2px 12px;
+    }
+    .gf-replay {
       display: none;
     }
   }
