@@ -208,7 +208,7 @@
   font-family: var(--display);
   font-size: clamp(32px, 5.4vw, 54px);
   line-height: 1.02;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
   font-variation-settings:
     'wdth' 96,
     'wght' 580;
