@@ -1,0 +1,245 @@
+---
+/*
+  Hakkımda: tek cümle, kısa paragraf, bugüne kadar çalıştığım yerler ve kullandıklarım.
+  Kullandıklarım rozetlerle gösterilir: her teknoloji küçük bir rozet (başında sayfanın yıldız işareti).
+  Altında iki kart durur: yapay zekâyla nasıl çalıştığım ve bu sitenin neyle, kiminle yapıldığı.
+*/
+import StarTitle from './StarTitle.astro';
+import { experienceEn, type HomeCopy } from '../../data/home';
+import type { Lang } from '../../data/sky';
+import { siteTools } from '../../data/home';
+import { experience, skills } from '../../data/site';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+}
+const { t, lang } = Astro.props;
+const en = lang === 'en';
+// site.ts'teki `meta` alanı "Tam zamanlı · Temmuz 2024 - Günümüz" biçimindedir: tür ve tarih ayrılır
+const jobs = experience.map((job, i) => {
+  const [kind, when = ''] = job.meta.split(' · ');
+  return {
+    company: job.company,
+    role: en ? experienceEn[i].role : job.role,
+    kind: en ? experienceEn[i].meta : kind,
+    when: (en ? experienceEn[i].when : when).replace(' - ', ' – '),
+    skills: job.skills.filter((s) => !en || s !== 'Ön Uç Geliştirme'),
+  };
+});
+const groups = [
+  { name: t.about.front, items: skills.front },
+  { name: t.about.back, items: skills.back },
+];
+---
+
+<section class="sec" id="hakkimda" aria-labelledby="t-about">
+  <StarTitle id="t-about" text={t.about.title} {lang} />
+  <div class="sec-grid">
+    <div>
+      <p class="lead rise">{t.about.lead}</p>
+      <p class="prose rise">{t.about.body}</p>
+    </div>
+    <div>
+      <h3 class="label rise">{t.about.path}</h3>
+      <ol class="path">
+        {
+          jobs.map((j) => (
+            <li class="rise">
+              <p class="when label">{j.when}</p>
+              <div>
+                <p class="company">{j.company}</p>
+                <p class="role">
+                  {j.role} <span>· {j.kind}</span>
+                </p>
+                <p class="used">{j.skills.join(' · ')}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+
+  <div class="tools">
+    <h3 class="label rise">{t.about.tools}</h3>
+    <div class="groups">
+      {
+        groups.map((g) => (
+          <div class="group rise">
+            <h4>{g.name}</h4>
+            <ul class="badges">
+              {g.items.map((x) => (
+                <li>{x}</li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+    <div class="cards">
+      <article class="card rise">
+        <p class="label">{t.about.ai}</p>
+        <h4>{t.about.aiTitle}</h4>
+        <p>{t.about.aiText}</p>
+      </article>
+      <article class="card rise">
+        <p class="label">{t.about.site}</p>
+        <h4>{t.about.siteTitle}</h4>
+        <p>{t.about.siteText}</p>
+        <ul class="badges small">
+          {siteTools.map((x) => <li>{x}</li>)}
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .prose {
+    margin-top: 22px;
+  }
+  .path {
+    margin-top: 14px;
+  }
+  .path li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 8px 24px;
+    padding-block: 22px;
+    border-top: 1px solid var(--line);
+  }
+  /* satırın başındaki yıldız: çizginin üstünde durur */
+  .path li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -2.5px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--fg);
+  }
+  .path li:first-child::before {
+    background: var(--accent);
+    box-shadow: 0 0 calc(10px * var(--star-glow)) var(--accent);
+  }
+  .when {
+    padding-top: 9px;
+  }
+  .company {
+    font: 300 clamp(22px, 2.2vw, 28px) / 1.2 var(--display);
+  }
+  .role {
+    margin-top: 4px;
+    color: var(--soft);
+    font-size: 15.5px;
+  }
+  .role span {
+    color: var(--mute);
+  }
+  .used {
+    margin-top: 10px;
+    color: var(--mute);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  /* kullandıklarım: rozetler */
+  .tools {
+    margin-top: clamp(48px, 8vh, 84px);
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .groups {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 28px clamp(28px, 6vw, 96px);
+    margin-top: 22px;
+  }
+  h4 {
+    margin: 0;
+    font: 300 clamp(20px, 2vw, 24px) / 1.2 var(--display);
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .badges li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 11px;
+    font-size: 14.5px;
+    line-height: 1.2;
+    color: var(--fg);
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--card) 62%, transparent);
+    transition: border-color 0.3s;
+  }
+  /* rozetin başındaki işaret: gece yıldız, gündüz kuş (--mark) */
+  .badges li::before {
+    content: '';
+    flex: none;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+    clip-path: var(--mark);
+    transition: rotate 0.7s var(--ease);
+  }
+  .badges li:hover {
+    border-color: var(--accent);
+  }
+  .badges li:hover::before {
+    rotate: 90deg;
+  }
+  .badges.small li {
+    padding: 5px 11px 5px 9px;
+    font-size: 13px;
+    color: var(--soft);
+  }
+  .badges.small li::before {
+    width: 7px;
+    height: 7px;
+    background: var(--mute);
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: clamp(28px, 5vh, 44px);
+  }
+  .card {
+    padding: 22px 24px 24px;
+    border: 1px solid var(--line-2);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--card) 70%, transparent);
+  }
+  .card h4 {
+    margin-top: 12px;
+    font-size: clamp(22px, 2.3vw, 28px);
+  }
+  .card > p:not(.label) {
+    margin-top: 8px;
+    color: var(--soft);
+    font-size: 15.5px;
+    line-height: 1.65;
+  }
+  @media (max-width: 820px) {
+    .groups,
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 560px) {
+    .path li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .when {
+      padding-top: 0;
+    }
+  }
+</style>

@@ -1,0 +1,442 @@
+---
+/*
+  Bana ulaşın: kısa bir not formu ve diğer adresler.
+  Form bir not kâğıdıdır: opak zemini vardır (arkadaki yıldızlar yazıya karışmaz). Her alanın sağ ucunda küçük
+  bir yıldız durur; alan geçerli biçimde doldurulunca yanar. Gönderilince not, kayan bir yıldız olup gökyüzüne çıkar.
+  Gökyüzünün saatine uyar: gün batımında yıldızlar ve düğme batan güneşin renginde, gündüz işaretler kuş.
+  Doğrulama, bot ve tekrar gönderim önlemleri: scripts/home/form.ts.
+  Mesajı Web3Forms iletir (bkz. data/home.ts → contactForm). Betik yoksa form olağan yolla gönderilir.
+  Anahtar girilmemişse form çizilmez; PUBLIC_FORM_DEMO=1 ile derlenen önizlemede form gösterilir ama göndermez.
+*/
+import Arrow from './Arrow.astro';
+import StarTitle from './StarTitle.astro';
+import { contactForm, type HomeCopy } from '../../data/home';
+import { links } from '../../data/site';
+interface Props {
+  t: HomeCopy;
+  lang: 'tr' | 'en';
+}
+const { t, lang } = Astro.props;
+const f = t.contact.form;
+const demo = !contactForm.key && import.meta.env.PUBLIC_FORM_DEMO === '1';
+const showForm = !!contactForm.key || demo;
+const copy = JSON.stringify({
+  sending: f.sending,
+  sent: f.sent,
+  error: f.error,
+  fix: f.fix,
+  wait: f.wait,
+  limit: f.limit,
+  captcha: f.captcha,
+});
+---
+
+<section class="sec" id="iletisim" aria-labelledby="t-contact">
+  <StarTitle id="t-contact" text={t.contact.title} {lang} />
+  <div class:list={['sec-grid', !showForm && 'no-form']}>
+    <div>
+      <p class="lead rise">{t.contact.lead}</p>
+      <p class="prose rise">{t.contact.body}</p>
+      <div class="else rise">
+        <p class="label">{t.contact.elsewhere}</p>
+        <ul class="ways">
+          {
+            links.map((l) => (
+              <li>
+                <a href={l.url} target="_blank" rel="noopener me">
+                  <span class="way">{l.name}</span>
+                  <span class="handle">{l.handle}</span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4.5 11.5l7-7M5.5 4.5h6v6" />
+                  </svg>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+
+    {
+      showForm && (
+        <form
+          class="note rise"
+          action={contactForm.endpoint}
+          method="post"
+          data-note
+          data-demo={demo ? '' : undefined}
+          data-captcha={contactForm.captcha ? '' : undefined}
+          data-copy={copy}
+        >
+          <input type="hidden" name="access_key" value={contactForm.key} />
+          <input type="hidden" name="subject" value={f.subject} />
+          <input type="hidden" name="from_name" value="zehrabetulcuhadar.github.io" />
+          {/* gizli kutu: insanlar görmez, botlar işaretler (bkz. scripts/home/form.ts) */}
+          <input type="checkbox" name="botcheck" class="sr" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <div class="f">
+            <label for="f-name">{f.name}</label>
+            <input
+              id="f-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              required
+              maxlength="80"
+              placeholder=" "
+              aria-describedby="e-name"
+              data-field
+              data-required={f.errors.name}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-name" aria-live="polite" />
+          </div>
+          <div class="f">
+            <label for="f-email">{f.email}</label>
+            <input
+              id="f-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              required
+              maxlength="120"
+              placeholder=" "
+              aria-describedby="e-email"
+              data-field
+              data-required={f.errors.email}
+              data-invalid={f.errors.emailInvalid}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-email" aria-live="polite" />
+          </div>
+          <div class="f">
+            <label for="f-message">{f.message}</label>
+            <textarea
+              id="f-message"
+              name="message"
+              rows="4"
+              required
+              minlength="5"
+              maxlength="3000"
+              placeholder=" "
+              aria-describedby="e-message"
+              data-field
+              data-required={f.errors.message}
+              data-short={f.errors.messageShort}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-message" aria-live="polite" />
+          </div>
+          {contactForm.captcha && <div class="h-captcha" data-captcha="true" data-theme="dark" />}
+          <div class="send">
+            <button type="submit">
+              <span>{f.send}</span>
+              <Arrow />
+            </button>
+            <p class="privacy">{f.privacy}</p>
+          </div>
+          <p class="status" role="status" aria-live="polite" />
+          <i class="meteor" aria-hidden="true" />
+        </form>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .prose {
+    margin-top: 22px;
+  }
+  .else {
+    margin-top: clamp(32px, 6vh, 56px);
+  }
+  .ways {
+    margin-top: 12px;
+  }
+  .ways li {
+    border-top: 1px solid var(--line);
+  }
+  .ways li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .ways a {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 13px;
+    text-decoration: none;
+  }
+  .way {
+    font: 300 clamp(21px, 2.2vw, 26px) / 1.1 var(--display);
+    transition: color 0.3s;
+  }
+  a:hover .way {
+    color: var(--accent);
+  }
+  .handle {
+    color: var(--mute);
+    font-size: 14px;
+  }
+  .ways svg {
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+    align-self: center;
+    fill: none;
+    stroke: var(--mute);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition:
+      translate 0.5s var(--ease),
+      stroke 0.3s;
+  }
+  a:hover svg {
+    translate: 3px -3px;
+    stroke: var(--accent);
+  }
+  /* form yokken adresler büyük dizilir */
+  .no-form .way {
+    font-size: clamp(28px, 3.4vw, 42px);
+  }
+  .no-form .ways a {
+    padding-block: 22px;
+  }
+
+  /* not formu: opak zeminli bir not kâğıdı */
+  .note {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: clamp(22px, 3vw, 38px);
+    text-shadow: none;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    --warn: #ffb3a6;
+  }
+  :global([data-sky='dusk']) .note {
+    --warn: #ffd2b8;
+  }
+  :global([data-sky='day']) .note {
+    --warn: #a3261a;
+  }
+  .f {
+    position: relative;
+    padding-bottom: 6px;
+  }
+  /* açıklama kendi alanına yakın, sonraki alanın etiketine uzak dursun */
+  .f + .f {
+    margin-top: 12px;
+  }
+  .f label {
+    display: block;
+    width: fit-content;
+    font: 500 11.5px/1.4 var(--text);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--mute);
+    transition: color 0.3s;
+  }
+  .f:focus-within label {
+    color: var(--fg);
+  }
+  .f input,
+  .f textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 34px 10px 0;
+    font: 300 clamp(19px, 2vw, 22px) / 1.4 var(--display);
+    color: var(--fg);
+    background: var(--trail) no-repeat 0 100% / 0 1.5px;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    border-radius: 0;
+    outline: none;
+    transition:
+      border-color 0.3s,
+      background-size 0.7s var(--ease);
+  }
+  .f textarea {
+    min-height: 5.4em;
+    padding-right: 0;
+    font: 300 17px/1.6 var(--text);
+    resize: vertical;
+  }
+  /* tarayıcının otomatik doldurma rengi kâğıdın rengini bozmasın */
+  .f input:autofill {
+    -webkit-text-fill-color: var(--fg);
+    box-shadow: 0 0 0 100px var(--card) inset;
+    caret-color: var(--fg);
+  }
+  /* odaklanınca alanın altından soldan sağa bir iz çekilir (gece yıldız izi, gün batımında sıcak ışık) */
+  .f input:focus-visible,
+  .f textarea:focus-visible {
+    background-size: 100% 1.5px;
+  }
+  .f [aria-invalid='true'] {
+    border-bottom-color: var(--warn);
+  }
+  /* alanın yıldızı: sağ uçta durur; boşken sönük, geçerli biçimde doldurulunca yanar */
+  .lit {
+    position: absolute;
+    right: 2px;
+    top: 34px;
+    width: 15px;
+    height: 15px;
+    background: var(--star);
+    clip-path: var(--mark);
+    opacity: 0.22;
+    scale: 0.7;
+    pointer-events: none;
+    transition:
+      opacity 0.4s,
+      scale 0.6s var(--ease),
+      rotate 0.8s var(--ease);
+  }
+  .f:has(textarea) .lit {
+    top: 2px;
+  }
+  .f:has(:valid:not(:placeholder-shown)) .lit {
+    opacity: 1;
+    scale: 1.2;
+    rotate: 90deg;
+  }
+  :global([data-sky='dusk']) .f:has(:valid:not(:placeholder-shown)) .lit {
+    background: #ffc98f;
+  }
+  :global([data-sky='day']) .f:has(:valid:not(:placeholder-shown)) .lit {
+    rotate: none;
+  }
+  .f:has([aria-invalid='true']) .lit {
+    opacity: 0.22;
+    scale: 0.7;
+    rotate: none;
+  }
+  /* alanın altındaki açıklama: yer her zaman ayrılıdır, form zıplamaz */
+  .err {
+    min-height: 1.5em;
+    margin-top: 5px;
+    color: var(--warn);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 28px;
+    margin-top: 10px;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 22px 14px 26px;
+    font: 500 12.5px/1 var(--text);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--btn-fg);
+    background: var(--btn-bg);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      opacity 0.3s,
+      scale 0.4s var(--ease);
+  }
+  button :global(.arw) {
+    font-size: 16px;
+  }
+  button:active {
+    scale: 0.97;
+  }
+  .note[data-state='sending'] button {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .privacy {
+    flex: 1 1 200px;
+    color: var(--mute);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .status {
+    min-height: 1.6em;
+    margin-top: 14px;
+    color: var(--soft);
+    font-size: 15px;
+  }
+  .note[data-state='invalid'] .status,
+  .note[data-state='error'] .status {
+    color: var(--warn);
+  }
+  .note[data-state='sent'] .status {
+    color: var(--fg);
+    font: 300 clamp(20px, 2.2vw, 26px) / 1.35 var(--display);
+  }
+  /* gönderilince: alanlar söner, not kayan yıldız olup yukarı çıkar */
+  .note[data-state='sent'] .f,
+  .note[data-state='sent'] .send {
+    opacity: 0.28;
+    pointer-events: none;
+    transition: opacity 0.8s;
+  }
+  .meteor {
+    position: absolute;
+    left: 0;
+    bottom: 70px;
+    width: 160px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--star));
+    opacity: 0;
+    rotate: -38deg;
+    transform-origin: right center;
+    pointer-events: none;
+  }
+  .meteor::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--star);
+    box-shadow: 0 0 calc(14px * var(--star-glow)) var(--star);
+  }
+  /* gündüz: not bir kuş olup uçar */
+  :global([data-sky='day']) .meteor {
+    background: none;
+  }
+  :global([data-sky='day']) .meteor::after {
+    right: -10px;
+    top: -7px;
+    width: 22px;
+    height: 16px;
+    border-radius: 0;
+    box-shadow: none;
+    clip-path: var(--mark);
+    rotate: 38deg;
+  }
+  .note[data-state='sent'] .meteor {
+    animation: note-fly 1.5s cubic-bezier(0.5, 0, 0.2, 1) both;
+  }
+  @keyframes note-fly {
+    0% {
+      opacity: 0;
+      translate: 0 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      translate: 70vw -55vw;
+    }
+  }
+</style>

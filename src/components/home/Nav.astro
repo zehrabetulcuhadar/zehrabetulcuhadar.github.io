@@ -1,0 +1,384 @@
+---
+/*
+  Üst çubuk. Geniş ekranda bölümler bir takımyıldız gibi yan yana dizilir; dar ekranda Popover API ile açılan bir menü
+  (açmak, kapatmak, Esc ve dışına dokunmak için JavaScript gerekmez).
+  Gökyüzünün saatine uyar: gece yıldızlar ve aralarındaki çizgiler, gün batımında sıcak ışıklı yıldızlar,
+  gündüz bir tele konmuş kuşlar (bulunduğun bölümün kuşu havalanır).
+  Sağda gökyüzünün saati (SkyDial) ve gökyüzü ayarları (SkySettings: sayfadaki tek Svelte adası) durur.
+*/
+import Logo from './Logo.astro';
+import SkyDial from './SkyDial.astro';
+import SkySettings from './SkySettings.svelte';
+import type { HomeCopy } from '../../data/home';
+interface Props {
+  t: HomeCopy;
+  lang: 'tr' | 'en';
+}
+const { t, lang } = Astro.props;
+// işaret: gece ve gün batımında yıldız, gündüz tele konmuş kuş
+const STAR = 'M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z';
+const BIRD = 'M-10 3C-7-2-3-5 2-5C3-8 6-9.5 8.5-8L11.5-7L8.5-5.5C8.5 0 5 5-1 5C-4 5-7 5-11 8C-11 6-10.5 4-10 3Z';
+const items = [
+  ['#hakkimda', t.nav.about],
+  ['#gelisim', t.nav.growth],
+  ['#yazilar', t.nav.writing],
+  ['#yakinda', t.nav.soon],
+  ['#iletisim', t.nav.contact],
+];
+---
+
+<header class="nav">
+  <a class="nav-brand" href="#top" aria-label="Zehra Betül Çuhadar">
+    <Logo />
+  </a>
+  <nav class="nav-links" aria-label={t.nav.menu}>
+    {
+      items.map(([href, label]) => (
+        <a href={href}>
+          <svg class="st" viewBox="-12 -12 24 24" aria-hidden="true">
+            <path class="not-day" d={STAR} />
+            <path class="when-day" d={BIRD} />
+          </svg>
+          <span>{label}</span>
+        </a>
+      ))
+    }
+    <a class="nav-galaxy" href="/galaksi/" data-galaxy>
+      <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"></ellipse>
+      </svg>
+      <span>{t.nav.galaxy}</span>
+    </a>
+  </nav>
+  <div class="nav-tools">
+    <SkyDial t={t.theme} />
+    <SkySettings client:idle t={t.sky} {lang} />
+    <a class="nav-lang" href={t.other.href} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}>
+      <span aria-hidden="true">{t.other.code}</span><span class="sr">{t.other.label}</span>
+    </a>
+    <button class="nav-menu" type="button" popovertarget="menu" aria-label={t.nav.menu}>
+      <i aria-hidden="true"></i>
+    </button>
+  </div>
+</header>
+
+<div id="menu" popover>
+  <nav class="nav-links" aria-label={t.nav.menu}>
+    {
+      items.map(([href, label]) => (
+        <a href={href}>
+          <svg class="st" viewBox="-12 -12 24 24" aria-hidden="true">
+            <path class="not-day" d={STAR} />
+            <path class="when-day" d={BIRD} />
+          </svg>
+          <span>{label}</span>
+        </a>
+      ))
+    }
+    <a class="nav-galaxy" href="/galaksi/" data-galaxy>
+      <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"></ellipse>
+      </svg>
+      <span>{t.nav.galaxy}</span>
+    </a>
+  </nav>
+  <button type="button" popovertarget="menu" popovertargetaction="hide" aria-label="×">×</button>
+</div>
+
+<style>
+  .nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 64px;
+    padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+    /* içerik çubuğun altından geçerken yumuşakça kaybolur */
+    text-shadow: none;
+  }
+  /* çubuğun arkası: içerik altından geçerken bulanıklaşıp kaybolur */
+  .nav::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -26px;
+    z-index: -1;
+    background: linear-gradient(180deg, var(--veil) 58%, transparent);
+    /* önekli (-webkit-) eşini yazma: küçültücü yalnızca onu bırakıyor ve Chrome'da bulanıklık kayboluyor */
+    backdrop-filter: blur(12px);
+    mask-image: linear-gradient(180deg, #000 70%, transparent);
+    pointer-events: none;
+  }
+  .nav-brand {
+    display: block;
+    margin-left: -4px;
+    border-radius: 8px;
+  }
+  /*
+    Gezinme çubuğu bir takımyıldızdır: her bölüm bir yıldız, aralarında ince çizgiler.
+    Sayfada ilerledikçe geçtiğin bölümlerin çizgileri çekilir, bulunduğun bölümün yıldızı parlar.
+  */
+  .nav-links {
+    display: flex;
+    margin-left: auto;
+    font-size: 13.5px;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+  }
+  .nav-links a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-block: 6px;
+    color: var(--soft);
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+  .nav-links a:hover,
+  .nav-links a[aria-current],
+  .nav-links .nav-galaxy {
+    color: var(--fg);
+  }
+  .st {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    fill: var(--mute);
+    overflow: visible;
+    transition:
+      fill 0.4s,
+      scale 0.6s var(--ease),
+      rotate 0.8s var(--ease);
+  }
+  a:hover .st,
+  a[data-done] .st {
+    fill: var(--star);
+  }
+  a[aria-current] .st {
+    fill: var(--star);
+    scale: 1.7;
+    rotate: 90deg;
+    filter: drop-shadow(0 0 calc(4px * var(--star-glow)) var(--star));
+  }
+  /* gün batımı: yıldızlar batan güneşin ışığını alır */
+  :global([data-sky='dusk']) a[data-done] .st,
+  :global([data-sky='dusk']) a:hover .st {
+    fill: #ffd9a8;
+  }
+  :global([data-sky='dusk']) a[aria-current] .st {
+    fill: #ffe6c2;
+    filter: drop-shadow(0 0 5px #ff9d52);
+  }
+  :global([data-sky='dusk']) .nav > .nav-links a + a::after {
+    background: linear-gradient(90deg, #ffe2b8, #ff9d52);
+  }
+  /* gündüz: kuşlar bir telde oturur; bulunduğun bölümün kuşu havalanır */
+  :global([data-sky='day']) .st {
+    width: 13px;
+    height: 13px;
+    translate: 0 -2px;
+  }
+  :global([data-sky='day']) a[aria-current] .st {
+    scale: 1.35;
+    rotate: -14deg;
+    translate: 0 -6px;
+    filter: none;
+  }
+  :global([data-sky='day']) #menu .st {
+    width: 17px;
+    height: 17px;
+  }
+  .orbit {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    transition: rotate 0.9s var(--ease);
+  }
+  .orbit circle {
+    fill: currentColor;
+    stroke: none;
+  }
+  .nav-galaxy:hover .orbit {
+    rotate: 180deg;
+  }
+  /* yıldızlar arasındaki çizgi: önceki yıldızdan bu yıldıza çekilir */
+  .nav > .nav-links a + a {
+    margin-left: clamp(30px, 3.6vw, 54px);
+  }
+  .nav > .nav-links a + a::before {
+    content: '';
+    position: absolute;
+    right: calc(100% + 7px);
+    top: 50%;
+    width: calc(clamp(30px, 3.6vw, 54px) - 14px);
+    height: 1px;
+    background: var(--line-2);
+  }
+  .nav > .nav-links a + a::after {
+    content: '';
+    position: absolute;
+    right: calc(100% + 7px);
+    top: 50%;
+    width: calc(clamp(30px, 3.6vw, 54px) - 14px);
+    height: 1px;
+    background: var(--star);
+    opacity: 0.8;
+    scale: 0 1;
+    transform-origin: left;
+    transition: scale 0.6s var(--ease);
+  }
+  .nav > .nav-links a[data-done]::after,
+  .nav > .nav-links a[aria-current]::after {
+    scale: 1 1;
+  }
+  .nav > .nav-links .nav-galaxy::before {
+    background: repeating-linear-gradient(90deg, var(--line-2) 0 3px, transparent 3px 7px);
+  }
+  .nav-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  @media (max-width: 400px) {
+    .nav-tools {
+      gap: 7px;
+    }
+  }
+  .nav-lang {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    height: 36px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: var(--soft);
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    transition:
+      color 0.3s,
+      border-color 0.3s;
+  }
+  .nav-lang:hover {
+    color: var(--fg);
+    border-color: var(--line-2);
+  }
+  .nav-menu {
+    display: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .nav-menu i,
+  .nav-menu i::before {
+    display: block;
+    width: 14px;
+    height: 1px;
+    margin: auto;
+    background: currentColor;
+  }
+  .nav-menu i::before {
+    content: '';
+    translate: 0 5px;
+  }
+  .nav-menu i {
+    translate: 0 -3px;
+  }
+
+  #menu {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--fg);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+    transition:
+      opacity 0.35s,
+      display 0.35s allow-discrete,
+      overlay 0.35s allow-discrete;
+  }
+  #menu:popover-open {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  #menu nav {
+    display: grid;
+    align-content: center;
+    gap: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0 var(--gutter);
+  }
+  #menu a {
+    gap: 22px;
+    padding-block: 13px;
+    font: 300 clamp(28px, 8.4vw, 42px) / 1.15 var(--display);
+    color: var(--fg);
+  }
+  #menu .st {
+    width: 13px;
+    height: 13px;
+  }
+  #menu .orbit {
+    width: 22px;
+    height: 22px;
+    margin-left: -4.5px;
+    margin-right: -4.5px;
+  }
+  /* telefonda takımyıldız yukarıdan aşağı iner */
+  #menu a + a::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    bottom: calc(50% + 13px);
+    width: 1px;
+    height: calc(100% - 26px);
+    background: var(--line-2);
+  }
+  #menu > button {
+    position: absolute;
+    top: 14px;
+    right: max(var(--gutter), env(safe-area-inset-right));
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+    font: 300 22px/1 var(--text);
+    cursor: pointer;
+  }
+
+  @media (max-width: 1020px) {
+    .nav > .nav-links {
+      display: none;
+    }
+    .nav-tools {
+      margin-left: auto;
+    }
+    .nav-menu {
+      display: block;
+    }
+  }
+</style>

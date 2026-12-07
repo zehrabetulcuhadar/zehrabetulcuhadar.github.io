@@ -1,0 +1,68 @@
+/**
+ * Ana sayfaya (/ ve /en/) İçerik Güvenlik Politikası (CSP) ekleyen küçük Astro eklentisi.
+ *
+ * Neden: GitHub Pages'te sunucu başlığı ayarlanamaz; politika sayfanın içine <meta> olarak yazılır.
+ * Politika, sayfanın yalnızca kendi betiklerini çalıştırmasına ve yalnızca gerekli yerlere bağlanmasına izin verir.
+ * Böylece sayfaya bir şekilde sızan yabancı bir betik (XSS) çalışamaz, form başka bir adrese gönderilemez.
+ *
+ * Nasıl: derleme bittiğinde hazır HTML okunur, sayfanın içindeki her betiğin özeti (SHA-256) alınır ve
+ * izin listesine yazılır. Sayfadaki bir betik değişirse özet de kendiliğinden değişir; elle bakım gerekmez.
+ *
+ * Yalnızca ana sayfaya uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
+ * politikası ayrı düşünülmelidir. (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
+ * `frame-ancestors` ve `X-Frame-Options` <meta> ile verilemez; onlar için sunucu başlığı gerekir.
+ */
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const INLINE = /<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g;
+const FORM = 'https://api.web3forms.com';
+// hCaptcha açıksa (data/home.ts → contactForm.captcha) onun betiği ve çerçevesi de gerekir
+const CAPTCHA = 'https://web3forms.com https://hcaptcha.com https://*.hcaptcha.com';
+
+/**
+ * @param {{ pages?: string[], captcha?: boolean }} [options]
+ * @returns {import('astro').AstroIntegration}
+ */
+export default function homeCsp({ pages = ['index.html', 'en/index.html'], captcha = false } = {}) {
+  return {
+    name: 'home-csp',
+    hooks: {
+      'astro:build:done': async ({ dir, logger }) => {
+        for (const page of pages) {
+          const file = fileURLToPath(new URL(page, dir));
+          const html = await readFile(file, 'utf8');
+          const hashes = new Set();
+          for (const [, attrs, code] of html.matchAll(INLINE)) {
+            // JSON-LD çalıştırılmaz, politikaya girmez
+            if (/application\/ld\+json/.test(attrs)) continue;
+            hashes.add(`'sha256-${createHash('sha256').update(code).digest('base64')}'`);
+          }
+          const extra = captcha ? ` ${CAPTCHA}` : '';
+          const policy = [
+            `default-src 'self'`,
+            `script-src 'self' ${[...hashes].join(' ')}${extra}`,
+            // stiller sayfaya gömülüdür ve öğelerde style özelliği kullanılır (yıldızların yeri, gecikmeler)
+            `style-src 'self' 'unsafe-inline'${extra}`,
+            `img-src 'self' data:`,
+            `font-src 'self'`,
+            `connect-src 'self' ${FORM}${extra}`,
+            `worker-src 'self'`,
+            `frame-src ${captcha ? CAPTCHA : `'none'`}`,
+            `object-src 'none'`,
+            `base-uri 'self'`,
+            `form-action 'self' ${FORM}`,
+            `upgrade-insecure-requests`,
+          ].join('; ');
+          const meta = `<meta http-equiv="content-security-policy" content="${policy}">`;
+          // charset satırının hemen ardına: politika, sayfadaki ilk betikten önce okunmalıdır
+          const out = html.replace(/(<meta charset=[^>]*>)/i, `$1\n    ${meta}`);
+          if (out === html) throw new Error(`home-csp: ${page} içinde <meta charset> bulunamadı`);
+          await writeFile(file, out);
+          logger.info(`${page}: ${hashes.size} betik özeti yazıldı`);
+        }
+      },
+    },
+  };
+}
