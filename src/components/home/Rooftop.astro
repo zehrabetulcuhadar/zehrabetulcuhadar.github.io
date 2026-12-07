@@ -921,7 +921,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
   }
   .roof-pre {
     color: var(--soft);
-    font: italic 300 clamp(17px, 1.7vw, 21px) / 1.4 var(--display);
+    font: italic 300 var(--fs-h4) / 1.4 var(--display);
   }
   .roof-cta a {
     display: inline-grid;
@@ -932,7 +932,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
   }
   .roof-ask {
     max-width: 16ch;
-    font: 300 clamp(32px, 5.2vw, 66px) / 1.08 var(--display);
+    font: 300 var(--fs-big) / 1.08 var(--display);
     text-wrap: balance;
     transition: color 0.3s;
   }
@@ -941,7 +941,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
     align-items: center;
     gap: 14px;
     padding: 12px 22px 12px 26px;
-    font: 500 12.5px/1 var(--text);
+    font: 500 var(--fs-label) / 1 var(--text);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     border: 1px solid var(--line-2);
@@ -951,7 +951,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
       color 0.3s;
   }
   .roof-go :global(.arw) {
-    font-size: 16px;
+    font-size: var(--fs-body);
   }
   .roof-cta a:hover .roof-ask,
   .roof-cta a:focus-visible .roof-ask {
@@ -1446,11 +1446,11 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
   }
   .name-t {
     fill: var(--fg);
-    font: 300 17px/1 var(--display);
+    font: 300 var(--fs-body) / 1 var(--display);
   }
   .name-s {
     fill: var(--soft);
-    font: 400 10.5px/1 var(--text);
+    font: 400 var(--fs-label) / 1 var(--text);
   }
   .pet:focus-visible .pet-hit {
     stroke: var(--accent);
@@ -1975,7 +1975,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
     border: 1px solid var(--r-cap);
     border-radius: 6px;
     color: var(--soft);
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
   .foot a {
     color: var(--fg);
@@ -1998,7 +1998,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
     gap: 4px 20px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   @media (max-width: 700px) {
     .foot {

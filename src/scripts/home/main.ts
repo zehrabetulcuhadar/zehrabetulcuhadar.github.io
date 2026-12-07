@@ -22,7 +22,13 @@ const progress = () => {
 };
 /** Mevsimin havada uçuşanı (bkz. sky-core.ts → Air). */
 const AIR: Record<string, Air> = { winter: 'snow', spring: 'petals', summer: 'summer', autumn: 'leaves' };
-const airNow = (): Air => AIR[root.dataset.season ?? ''] ?? 'none';
+// panelden kapatılabilir (bkz. env.ts → applyAir); seçim sayfa açılırken de okunur
+try {
+  if (localStorage.getItem('air') === 'off') root.dataset.air = 'off';
+} catch {
+  /* gizli sekme */
+}
+const airNow = (): Air => (root.dataset.air === 'off' ? 'none' : (AIR[root.dataset.season ?? ''] ?? 'none'));
 
 /* ---------- 1. gökyüzü ---------- */
 
@@ -313,6 +319,60 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => e.key === 'Escape' && closeStar());
 
 /*
+  Bilgi ağı (components/home/Growth.astro): bir konunun üzerine gelince o konu ve bağlı olduğu konular öne çıkar,
+  gerisi geri çekilir. Bir basamağın yıldızına ya da alttaki açıklamasına gelince o basamağın bütün konuları öne çıkar.
+*/
+document.querySelectorAll<HTMLElement>('[data-graph]').forEach((graph) => {
+  const nodes = [...graph.querySelectorAll<HTMLElement>('[data-n]')];
+  const edges = [...graph.querySelectorAll<SVGElement>('.e')];
+  const steps = [...graph.querySelectorAll<HTMLElement>('[data-step]')];
+  const mark = (ids: Set<string>, edgeOn: (a: string, b: string) => boolean, hub: number) => {
+    // ilk dokunuşta açılış gecikmeleri kapanır (bkz. Growth.astro → .done)
+    graph.classList.add('dim', 'done');
+    nodes.forEach((n) => n.classList.toggle('hl', ids.has(n.dataset.n ?? '')));
+    edges.forEach((e) => e.classList.toggle('hl', edgeOn(e.dataset.a ?? '', e.dataset.b ?? '')));
+    steps.forEach((s) => s.classList.toggle('hl', Number(s.dataset.step) === hub));
+  };
+  const clear = () => {
+    graph.classList.remove('dim');
+    graph.querySelectorAll('.hl').forEach((el) => el.classList.remove('hl'));
+  };
+  const focusNode = (id: string, hub: number) => {
+    const ids = new Set([id]);
+    edges.forEach((e) => {
+      if (e.dataset.a === id) ids.add(e.dataset.b ?? '');
+      if (e.dataset.b === id) ids.add(e.dataset.a ?? '');
+    });
+    mark(ids, (a, b) => a === id || b === id, hub);
+  };
+  const focusHub = (hub: number) => {
+    const own = new Set(nodes.filter((n) => Number(n.dataset.hub) === hub).map((n) => n.dataset.n ?? ''));
+    const ids = new Set(own);
+    edges.forEach((e) => {
+      const a = e.dataset.a ?? '';
+      const b = e.dataset.b ?? '';
+      if (own.has(a)) ids.add(b);
+      if (own.has(b)) ids.add(a);
+    });
+    mark(ids, (a, b) => own.has(a) || own.has(b), hub);
+  };
+  nodes.forEach((n) => {
+    const hub = Number(n.dataset.hub);
+    n.addEventListener('pointerenter', () =>
+      n.classList.contains('hub') ? focusHub(hub) : focusNode(n.dataset.n ?? '', hub),
+    );
+    n.addEventListener('pointerleave', clear);
+  });
+  steps.forEach((s) => {
+    const hub = Number(s.dataset.step);
+    s.addEventListener('pointerenter', () => focusHub(hub));
+    s.addEventListener('pointerleave', clear);
+    s.addEventListener('focus', () => focusHub(hub));
+    s.addEventListener('blur', clear);
+  });
+});
+
+/*
   Gözlemevi (components/home/Observatory.astro): halka çevrilir, seçilen konunun gezegeni merceğe gelir.
   Seçim boncuğa basarak, oklarla (düğme ya da klavye) ve halkayı sürükleyerek değişir.
   Gezegenin görüntüsü ancak merceğe geleceği zaman indirilir.
@@ -321,8 +381,10 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
   const ring = obs.querySelector<HTMLElement>('[data-obs-ring]');
   const beads = [...obs.querySelectorAll<HTMLElement>('[data-obs-go]')];
   const imgs = [...obs.querySelectorAll<HTMLImageElement>('.glass img')];
-  // seçilen konuyla birlikte değişen parçalar: sağdaki açıklama, merceğin altındaki ad ve "bu konudaki yazılar" bağlantısı
-  const groups = ['.panels > li', '.names b', '.gos .go'].map((q) => [...obs.querySelectorAll<HTMLElement>(q)]);
+  // seçilen konuyla birlikte değişen parçalar: sağdaki klasör, merceğin altındaki ad ve "bu konudaki yazılar" bağlantısı
+  const groups = ['.tree > li', '.names b', '.gos .go'].map((q) => [...obs.querySelectorAll<HTMLElement>(q)]);
+  const picks = [...obs.querySelectorAll<HTMLElement>('[data-obs-pick]')];
+  const bar = obs.querySelector<HTMLElement>('[data-obs-bar]');
   const at = obs.querySelector<HTMLElement>('[data-obs-at]');
   const video = obs.querySelector<HTMLVideoElement>('.glass video');
   const n = beads.length;
@@ -356,10 +418,27 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
     const src = av1 ? imgs[idx]?.dataset.webm : imgs[idx]?.dataset.mp4;
     video.classList.remove('on');
     playing = idx;
+    bar?.style.setProperty('--p', '0');
     if (!src) return video.pause();
     video.src = src;
     video.play().catch(() => {});
   };
+  /*
+    Video bitince sıradaki gezegene geçilir. Ziyaretçi gözlemevinin üzerindeyse ya da içinde klavyeyle geziniyorsa
+    beklenir: aynı gezegen baştan oynar (okuduğu şey elinin altından kaymasın).
+  */
+  let busy = false;
+  obs.addEventListener('pointerenter', () => (busy = true));
+  obs.addEventListener('pointerleave', () => (busy = false));
+  obs.addEventListener('focusin', () => (busy = true));
+  obs.addEventListener('focusout', () => (busy = false));
+  video?.addEventListener('ended', () => {
+    if (busy || !visible) return void video.play().catch(() => {});
+    select(idx + 1);
+  });
+  video?.addEventListener('timeupdate', () => {
+    if (video.duration) bar?.style.setProperty('--p', (video.currentTime / video.duration).toFixed(3));
+  });
   // video ancak gerçekten oynamaya başlayınca görünür: o ana kadar durağan kare durur, boş kare görünmez
   video?.addEventListener('playing', () => video.classList.add('on'));
   if (video && !still)
@@ -384,6 +463,7 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
     beads.forEach((b, k) => b.classList.toggle('on', k === idx));
     imgs.forEach((im, k) => im.classList.toggle('on', k === idx));
     groups.forEach((g) => g.forEach((el, k) => el.classList.toggle('on', k === idx)));
+    picks.forEach((b, k) => b.setAttribute('aria-expanded', String(k === idx)));
     play();
     if (at) at.textContent = String(idx + 1);
     // komşular hazır beklesin
@@ -391,6 +471,7 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
     load(idx - 1);
   };
   beads.forEach((b, i) => b.addEventListener('click', () => !dragged && select(i)));
+  picks.forEach((b, i) => b.addEventListener('click', () => select(i)));
   obs
     .querySelectorAll<HTMLElement>('[data-obs-step]')
     .forEach((b) => b.addEventListener('click', () => select(idx + Number(b.dataset.obsStep))));

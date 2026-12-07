@@ -49,6 +49,18 @@
   /* kartların ve panellerin zemini: arkadaki yıldızlar yazıya karışmasın */
   --card: #0b0e17;
 
+  /*
+    Yazı boyutu ölçeği: sayfadaki bütün yazılar bu altı basamaktan birini kullanır (ara değer yok).
+    etiket (büyük harfli küçük başlık, tarih) · küçük (yardımcı satır) · gövde · alt başlık · başlık · büyük cümle.
+    Takımyıldız başlıkları ayrıdır (--cap).
+  */
+  --fs-label: 12px;
+  --fs-small: 14.5px;
+  --fs-body: 17px;
+  --fs-h4: clamp(19px, 1.7vw, 22px);
+  --fs-h3: clamp(24px, 2.7vw, 34px);
+  --fs-big: clamp(30px, 4vw, 50px);
+
   --display: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
   --text: var(--display);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -137,7 +149,7 @@ body {
   margin: 0;
   min-height: 100svh;
   color: var(--fg);
-  font: 300 17px/1.7 var(--text);
+  font: 300 var(--fs-body) / 1.7 var(--text);
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
   text-shadow: var(--shade);
@@ -218,14 +230,13 @@ ul {
 
 /* küçük büyük harfli etiket: bölüm içi başlıklar, tarih, sayaç */
 .label {
-  font: 500 11.5px/1.4 var(--text);
-  letter-spacing: 0.16em;
+  font: 500 var(--fs-label) / 1.4 var(--text);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
 }
 .lead {
-  font: 300 clamp(24px, 2.9vw, 38px) / 1.24 var(--display);
-  letter-spacing: -0.005em;
+  font: 300 var(--fs-h3) / 1.24 var(--display);
   text-wrap: balance;
 }
 .prose {
@@ -548,13 +559,13 @@ button:hover .arw-s {
   min-width: 0;
 }
 .ecl-cap small {
-  font: 500 10.5px/1.3 var(--text);
+  font: 500 var(--fs-label) / 1.3 var(--text);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute);
 }
 .ecl-cap span {
-  font-size: 15px;
+  font-size: var(--fs-small);
   line-height: 1.4;
 }
 .ecl-cap button {
@@ -562,7 +573,7 @@ button:hover .arw-s {
   width: 40px;
   height: 40px;
   padding: 0;
-  font: 300 22px/1 var(--text);
+  font: 300 var(--fs-h4) / 1 var(--text);
   color: var(--soft);
   background: none;
   border: 0;

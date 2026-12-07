@@ -14,6 +14,8 @@
   import { onMount } from 'svelte';
   import {
     SEASONS,
+    airOn,
+    applyAir,
     applySeason,
     eclipseNow,
     nextEclipse,
@@ -35,6 +37,7 @@
   let live = $state<Eclipse | null>(null);
   let next = $state<Eclipse | null>(null);
   let invited = $state(false);
+  let air = $state(true);
   let panel: HTMLElement;
   let group: HTMLElement;
 
@@ -56,6 +59,7 @@
     } catch {
       /* gizli sekme */
     }
+    air = airOn();
     // tutulma: sayfa açıkken dakikada bir bakılır (başlayıp bitebilir, ay ilerler)
     const tick = () => {
       const d = now();
@@ -79,6 +83,11 @@
   function pick(m: SeasonMode, focus = false) {
     mode = m;
     if (focus) group.querySelector<HTMLElement>(`[data-mode="${m}"]`)?.focus();
+  }
+  /** Havada uçuşanları (kar, yaprak, çiçek) açar ya da kapatır. */
+  function toggleAir() {
+    air = !air;
+    applyAir(air);
   }
   /** Seçenekler arasında ok tuşlarıyla gezilir (radyo düğmesi davranışı). */
   function onKeys(e: KeyboardEvent) {
@@ -194,6 +203,10 @@
       {/each}
     </div>
     <p class="note">{t.seasonNote}</p>
+    <button type="button" class="switch" role="switch" aria-checked={air} onclick={toggleAir}>
+      <span class="track"><i></i></span>
+      <span class="txt"><b>{t.air}</b><small>{air ? t.airOn : t.airOff}</small></span>
+    </button>
   </div>
 
   <div class="row">
@@ -294,7 +307,7 @@
     }
   }
   .h {
-    font: 300 24px/1.2 var(--display);
+    font: 300 var(--fs-h4) / 1.2 var(--display);
   }
   .row {
     padding-block: 16px;
@@ -304,20 +317,20 @@
     margin-top: 14px;
   }
   .k {
-    font: 500 11px/1.4 var(--text);
+    font: 500 var(--fs-label) / 1.4 var(--text);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--mute);
   }
   .v {
     margin-top: 6px;
-    font-size: 16px;
+    font-size: var(--fs-body);
     line-height: 1.45;
   }
   .note {
     margin-top: 8px;
     color: var(--soft);
-    font-size: 13.5px;
+    font-size: var(--fs-small);
     line-height: 1.5;
   }
 
@@ -332,7 +345,7 @@
     display: grid;
     gap: 7px;
     padding: 5px 5px 8px;
-    font: 400 13.5px/1.25 var(--text);
+    font: 400 var(--fs-small) / 1.25 var(--text);
     text-align: left;
     color: var(--soft);
     background: none;
@@ -367,7 +380,7 @@
     font-weight: 500;
   }
   .txt small {
-    font-size: 12.5px;
+    font-size: var(--fs-label);
     color: var(--soft);
   }
   .pic {
@@ -494,7 +507,7 @@
     align-items: center;
     gap: 8px;
     padding: 7px 13px 7px 9px;
-    font: 400 13.5px/1.2 var(--text);
+    font: 400 var(--fs-small) / 1.2 var(--text);
     color: var(--soft);
     background: none;
     border: 1px solid var(--line-2);
@@ -529,7 +542,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 14px;
-    font: 400 13.5px/1.2 var(--text);
+    font: 400 var(--fs-small) / 1.2 var(--text);
     white-space: nowrap;
     color: var(--fg);
     background: var(--card);
@@ -549,5 +562,63 @@
     .go {
       padding-block: 10px;
     }
+  }
+
+  /* havada uçuşanlar: aç / kapat anahtarı */
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 14px;
+    padding: 6px 0;
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .track {
+    flex: none;
+    width: 42px;
+    height: 24px;
+    padding: 2px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    transition:
+      background 0.3s,
+      border-color 0.3s;
+  }
+  .track i {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--mute);
+    transition:
+      translate 0.35s var(--ease),
+      background 0.3s;
+  }
+  .switch[aria-checked='true'] .track {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .switch[aria-checked='true'] .track i {
+    translate: 18px 0;
+    background: var(--accent);
+  }
+  .switch .txt {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .switch b {
+    font: 400 var(--fs-small) / 1.25 var(--text);
+  }
+  .switch small {
+    font-size: var(--fs-label);
+    line-height: 1.35;
+    color: var(--mute);
   }
 </style>
