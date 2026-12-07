@@ -5,9 +5,11 @@
   - nötr renkler (gece beyaz, gündüz mürekkep), tek vurgu rengi
   - kil gölgeler ve pembe çerçeveler yerine ince çizgiler
   - ince (300) başlıklar, küçük büyük harfli etiketler
-  Buradaki seçiciler bilerek daha güçlüdür (:root:root…): eski kuralları silmeden üstlerine yazar.
+  Buradaki seçiciler bilerek daha güçlüdür (html:root:root…): eski kuralları silmeden üstlerine yazar.
+  Başındaki `html` bilerek var: ui.css ve round3.css de `:root:root` kullanıyor ve sayfadaki sıraları
+  derlemeye göre değişiyor; `html` eklenince sıra ne olursa olsun bu dosya kazanır.
 */
-:root:root {
+html:root:root {
   --fg: #101a2c;
   --ink-fixed: #101a2c;
   --muted: #3d4e68;
@@ -30,7 +32,7 @@
   --btn-edge: transparent;
   --btn-drop: transparent;
 }
-:root:root[data-theme='night'] {
+html:root:root[data-theme='night'] {
   --fg: #eef0f5;
   --muted: #9aa2b3;
   --line: rgb(255 255 255 / 0.1);
@@ -50,8 +52,9 @@
   --badge-border: rgb(255 255 255 / 0.16);
 }
 
-/* ---------- yazı sayfaları ve yazı listesi: ana sayfanın göğü ---------- */
-:root:root:has(.rd-page) {
+/* ---------- yazı sayfaları, yazı listesi ve 404: ana sayfanın göğü ---------- */
+html:root:root:has(.rd-page),
+html:root:root:has(main.lost) {
   --bg: #b9d6ee;
   --bg-2: #c9e0f2;
   --sky-a: #a3c9ea;
@@ -63,29 +66,31 @@
   --grain: 0;
   --card: transparent;
 }
-:root:root[data-theme='night']:has(.rd-page) {
+html:root:root[data-theme='night']:has(.rd-page),
+html:root:root[data-theme='night']:has(main.lost) {
   --bg: #000;
   --bg-2: #05060b;
   --sky-a: #000;
   --sky-b: #04060f;
 }
-:root:has(.rd-page) body::before {
+:root:has(.rd-page) body::before,
+:root:has(main.lost) body::before {
   animation: none;
   inset: 0;
 }
 
 /* ---------- ortak düğmeler: kil yerine ince çizgi ---------- */
-:root:root .insp-nav button,
-:root:root .hud-zoom button,
-:root:root .hud-chips button,
-:root:root .scope-acts button,
-:root:root .rd-next button,
-:root:root .replay button,
-:root:root .cta.ghost,
-:root:root .drawer .close,
-:root:root .rd-copy,
-:root:root button.post,
-:root:root .rd-meta span {
+html:root:root .insp-nav button,
+html:root:root .hud-zoom button,
+html:root:root .hud-chips button,
+html:root:root .scope-acts button,
+html:root:root .rd-next button,
+html:root:root .replay button,
+html:root:root .cta.ghost,
+html:root:root .drawer .close,
+html:root:root .rd-copy,
+html:root:root button.post,
+html:root:root .rd-meta span {
   box-shadow: none;
   border: 1px solid var(--line-strong);
   background: none;
@@ -94,38 +99,38 @@
     color 0.3s,
     background-color 0.3s;
 }
-:root:root .insp-nav button:hover,
-:root:root .hud-zoom button:hover,
-:root:root .hud-chips button:hover,
-:root:root .scope-acts button:hover,
-:root:root .rd-next button:hover,
-:root:root .replay button:hover,
-:root:root .cta.ghost:hover,
-:root:root .drawer .close:hover,
-:root:root button.post:hover {
+html:root:root .insp-nav button:hover,
+html:root:root .hud-zoom button:hover,
+html:root:root .hud-chips button:hover,
+html:root:root .scope-acts button:hover,
+html:root:root .rd-next button:hover,
+html:root:root .replay button:hover,
+html:root:root .cta.ghost:hover,
+html:root:root .drawer .close:hover,
+html:root:root button.post:hover {
   translate: none;
   border-color: var(--fg);
   color: var(--fg);
 }
-:root:root .insp-nav button:active,
-:root:root .hud-zoom button:active,
-:root:root .hud-chips button:active,
-:root:root .scope-acts button:active,
-:root:root .rd-next button:active,
-:root:root .replay button:active,
-:root:root .cta.ghost:active,
-:root:root .drawer .close:active,
-:root:root button.post:active {
+html:root:root .insp-nav button:active,
+html:root:root .hud-zoom button:active,
+html:root:root .hud-chips button:active,
+html:root:root .scope-acts button:active,
+html:root:root .rd-next button:active,
+html:root:root .replay button:active,
+html:root:root .cta.ghost:active,
+html:root:root .drawer .close:active,
+html:root:root button.post:active {
   translate: none;
   box-shadow: none;
 }
 /* ana düğme: ana sayfadaki dolu düğme (gece açık, gündüz lacivert) */
-:root:root .rd-back,
-:root:root .scope-acts .scope-go,
-:root:root .insp-nav .poke,
-:root:root #hud-x,
-:root:root .drawer .go,
-:root:root .cta:not(.ghost) {
+html:root:root .rd-back,
+html:root:root .scope-acts .scope-go,
+html:root:root .insp-nav .poke,
+html:root:root #hud-x,
+html:root:root .drawer .go,
+html:root:root .cta:not(.ghost) {
   color: var(--accent-fg);
   border: 0;
   background: var(--fg);
@@ -134,35 +139,35 @@
     background-color 0.3s,
     color 0.3s;
 }
-:root:root:not([data-theme='night']) .scope-acts .scope-go,
-:root:root:not([data-theme='night']) .insp-nav .poke,
-:root:root:not([data-theme='night']) #hud-x,
-:root:root:not([data-theme='night']) .drawer .go,
-:root:root:not([data-theme='night']) .cta:not(.ghost) {
+html:root:root:not([data-theme='night']) .scope-acts .scope-go,
+html:root:root:not([data-theme='night']) .insp-nav .poke,
+html:root:root:not([data-theme='night']) #hud-x,
+html:root:root:not([data-theme='night']) .drawer .go,
+html:root:root:not([data-theme='night']) .cta:not(.ghost) {
   background: #1b2f6e;
 }
-:root:root .rd-back:hover,
-:root:root .scope-acts .scope-go:hover,
-:root:root .insp-nav .poke:hover,
-:root:root #hud-x:hover,
-:root:root .drawer .go:hover,
-:root:root .cta:not(.ghost):hover {
+html:root:root .rd-back:hover,
+html:root:root .scope-acts .scope-go:hover,
+html:root:root .insp-nav .poke:hover,
+html:root:root #hud-x:hover,
+html:root:root .drawer .go:hover,
+html:root:root .cta:not(.ghost):hover {
   translate: none;
   background: var(--accent);
   color: var(--accent-fg);
 }
-:root:root .rd-back:active,
-:root:root .scope-acts .scope-go:active,
-:root:root .insp-nav .poke:active,
-:root:root #hud-x:active,
-:root:root .drawer .go:active {
+html:root:root .rd-back:active,
+html:root:root .scope-acts .scope-go:active,
+html:root:root .insp-nav .poke:active,
+html:root:root #hud-x:active,
+html:root:root .drawer .go:active {
   translate: none;
   box-shadow: none;
 }
 
 /* ---------- okuma görünümü (galaksideki katman + yazı sayfaları) ---------- */
 /* geri düğmesi: dolu düğme değil, ana sayfadaki gibi ince çizgili bağlantı */
-:root:root .rd-back {
+html:root:root .rd-back {
   padding: 6px 2px;
   border-radius: 0;
   color: var(--fg);
@@ -173,29 +178,29 @@
     background-size 0.5s var(--soft),
     color 0.3s;
 }
-:root:root .rd-back:hover {
+html:root:root .rd-back:hover {
   background: linear-gradient(90deg, var(--accent), transparent) no-repeat 100% 100% / 100% 1px;
   color: var(--accent);
 }
-:root:root .rd-back svg {
+html:root:root .rd-back svg {
   stroke-width: 1.4;
 }
-:root:root .rd-bar {
+html:root:root .rd-bar {
   border-bottom: 1px solid var(--line);
 }
-:root:root .rd-crumb {
+html:root:root .rd-crumb {
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 12px;
 }
-:root:root .rd-crumb i {
+html:root:root .rd-crumb i {
   width: 7px;
   height: 7px;
   background: var(--tone);
   box-shadow: 0 0 10px var(--tone);
 }
-:root:root .rd-other {
+html:root:root .rd-other {
   padding: 6px 2px;
   border: 0;
   border-radius: 0;
@@ -205,19 +210,19 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-:root:root .rd-other:hover {
+html:root:root .rd-other:hover {
   color: var(--fg);
 }
 /* ilerleme çizgisi: yazı renginde ince bir iz */
-:root:root .rd-prog i {
+html:root:root .rd-prog i {
   background: linear-gradient(90deg, transparent, var(--fg));
 }
-:root:root .rd-prog i::after {
+html:root:root .rd-prog i::after {
   color: var(--fg);
 }
 
 /* kâğıt kart ve bant yok: yazı doğrudan göğün üstünde durur */
-:root:root .rd-article {
+html:root:root .rd-article {
   padding: 8px 0 0;
   border: 0;
   border-radius: 0;
@@ -226,15 +231,15 @@
   font-weight: 350;
   color: color-mix(in srgb, var(--fg) 88%, var(--muted));
 }
-:root:root .rd-article::before,
-:root:root .rd-article::after {
+html:root:root .rd-article::before,
+html:root:root .rd-article::after {
   content: none;
 }
-:root:root .rd-kicker {
+html:root:root .rd-kicker {
   font-size: 12px;
   color: var(--muted);
 }
-:root:root .rd-kicker::before {
+html:root:root .rd-kicker::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -244,7 +249,7 @@
   background: var(--tone);
   box-shadow: 0 0 10px var(--tone);
 }
-:root:root .rd-article h1 {
+html:root:root .rd-article h1 {
   margin: 14px 0 18px;
   font-size: clamp(30px, 4vw, 50px);
   font-weight: 300;
@@ -252,7 +257,7 @@
   line-height: 1.1;
   color: var(--fg);
 }
-:root:root .rd-article h2 {
+html:root:root .rd-article h2 {
   margin-top: 56px;
   font-size: clamp(24px, 2.7vw, 34px);
   font-weight: 300;
@@ -260,7 +265,7 @@
   line-height: 1.2;
   color: var(--fg);
 }
-:root:root .rd-article h2::before {
+html:root:root .rd-article h2::before {
   content: '';
   width: 0.5em;
   height: 0.5em;
@@ -269,66 +274,66 @@
   clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
   translate: 0 -0.12em;
 }
-:root:root .rd-body h3 {
+html:root:root .rd-body h3 {
   font-weight: 400;
   font-variation-settings: normal;
   color: var(--fg);
 }
 /* tarih, süre, dil: hap değil, noktayla ayrılmış ince bir satır */
-:root:root .rd-meta {
+html:root:root .rd-meta {
   gap: 0;
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-:root:root .rd-meta span {
+html:root:root .rd-meta span {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
 }
-:root:root .rd-meta span + span::before {
+html:root:root .rd-meta span + span::before {
   content: '·';
   margin: 0 10px;
   color: var(--muted);
 }
-:root:root .rd-meta .rd-lang:hover {
+html:root:root .rd-meta .rd-lang:hover {
   translate: none;
 }
-:root:root .rd-lang button.on {
+html:root:root .rd-lang button.on {
   font-weight: 500;
   color: var(--fg);
 }
 /* başlığın altındaki takımyıldız: yıldızlar nötr */
-:root:root .rd-const path {
+html:root:root .rd-const path {
   stroke: var(--line-strong);
   stroke-dasharray: none;
   stroke-width: 1;
 }
-:root:root .rd-const circle {
+html:root:root .rd-const circle {
   fill: var(--fg);
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--fg) 70%, transparent));
 }
-:root:root .rd-lead,
-:root:root .rd-body .rd-lead {
+html:root:root .rd-lead,
+html:root:root .rd-body .rd-lead {
   font-size: clamp(19px, 1.7vw, 22px);
   line-height: 1.55;
   font-weight: 300;
   color: var(--fg);
 }
 /* vurgular: fosforlu kalem yerine biraz daha koyu yazı */
-:root:root .rd-article strong,
-:root:root .rd-body .rd-lead strong:first-child {
+html:root:root .rd-article strong,
+html:root:root .rd-body .rd-lead strong:first-child {
   background: none;
   font-weight: 550;
   color: var(--fg);
 }
-:root:root .rd-article :not(pre) > code {
+html:root:root .rd-article :not(pre) > code {
   background: var(--inset);
   border: 1px solid var(--line);
   border-radius: 5px;
 }
-:root:root .rd-body a {
+html:root:root .rd-body a {
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
@@ -340,67 +345,67 @@
     color 0.3s,
     text-decoration-color 0.3s;
 }
-:root:root .rd-body a:hover {
+html:root:root .rd-body a:hover {
   background: none;
   color: var(--accent);
   text-decoration-color: var(--accent);
 }
-:root:root .rd-body li::marker {
+html:root:root .rd-body li::marker {
   color: var(--muted);
   font-weight: 400;
 }
-:root:root .rd-article blockquote {
+html:root:root .rd-article blockquote {
   border-left: 1px solid var(--line-strong);
 }
-:root:root .rd-body hr {
+html:root:root .rd-body hr {
   border-top: 1px solid var(--line);
 }
-:root:root .rd-fig,
-:root:root .rd-table {
+html:root:root .rd-fig,
+html:root:root .rd-table {
   border-radius: 10px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--card-solid) 70%, transparent);
   box-shadow: none;
 }
-:root:root .rd-table thead th {
+html:root:root .rd-table thead th {
   letter-spacing: 0.14em;
 }
 /* kod kutusu: düz, ince çerçeveli bir düzenleyici penceresi */
-:root:root .rd-code {
+html:root:root .rd-code {
   border-radius: 10px;
   background: #0b0e17;
   border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow: none;
 }
-:root:root .rd-code figcaption {
+html:root:root .rd-code figcaption {
   color: #9aa2b3;
 }
-:root:root .rd-code button {
+html:root:root .rd-code button {
   border: 0;
   border-radius: 0;
   padding-inline: 2px;
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
 }
-:root:root .rd-code button:hover {
+html:root:root .rd-code button:hover {
   color: #b9c6ff;
   border-color: transparent;
 }
-:root:root .rd-tags {
+html:root:root .rd-tags {
   letter-spacing: 0.04em;
 }
-:root:root .rd-sign {
+html:root:root .rd-sign {
   color: var(--muted);
 }
-:root:root .rd-src a,
-:root:root .rd-foot a {
+html:root:root .rd-src a,
+html:root:root .rd-foot a {
   border-bottom: 1px solid var(--line-strong);
 }
-:root:root .rd-foot em {
+html:root:root .rd-foot em {
   color: inherit;
 }
 /* önceki / sonraki yıldız: üstü çizgili iki sade bağlantı */
-:root:root .rd-next button,
-:root:root .rd-page .rd-next a {
+html:root:root .rd-next button,
+html:root:root .rd-page .rd-next a {
   padding: 16px 0 0;
   border: 0;
   border-top: 1px solid var(--line-strong);
@@ -411,75 +416,29 @@
     border-color 0.3s,
     color 0.3s;
 }
-:root:root .rd-next button:hover,
-:root:root .rd-page .rd-next a:hover {
+html:root:root .rd-next button:hover,
+html:root:root .rd-page .rd-next a:hover {
   translate: none;
   border-color: var(--accent);
   color: var(--accent);
 }
-:root:root .rd-next small {
+html:root:root .rd-next small {
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-:root:root .rd-next b {
+html:root:root .rd-next b {
   font-weight: 400;
 }
 
-/* yandaki içindekiler: dosya gezgini gibi düz bir ağaç (kılavuz çizgisi, seçili satır) */
-:root:root .rd-toc {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  width: 210px;
-}
-:root:root .rd-toc p {
-  margin: 0 0 12px;
-  font: 500 12px / 1.4 var(--label);
-  font-size-adjust: none;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  rotate: none;
-}
-:root:root .rd-toc ol {
-  padding: 0;
-  gap: 0;
-  border-left: 1px solid var(--line);
-}
-:root:root .rd-toc a {
-  padding: 5px 10px 5px 14px;
-  margin-left: -1px;
-  border-left: 1px solid transparent;
-  font-size: 14px;
-  line-height: 1.4;
-  transition:
-    color 0.2s,
-    border-color 0.2s,
-    background-color 0.2s;
-}
-:root:root .rd-toc a::before {
-  content: none;
-}
-:root:root .rd-toc a:hover,
-:root:root .rd-toc a.on {
-  translate: none;
-  color: var(--fg);
-}
-:root:root .rd-toc a:hover {
-  background: var(--inset);
-}
-:root:root .rd-toc a.on {
-  border-left-color: var(--fg);
-}
+/* yandaki içindekiler: dallı ağaç; stili reader.css içindedir (.rd-toc) */
 
 /* tüm yazılar listesi: kart yerine çizgiyle ayrılmış satırlar (ana sayfadaki yazı listesi gibi) */
-:root:root .rd-list h2 {
+html:root:root .rd-list h2 {
   justify-content: space-between;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line-strong);
 }
-:root:root .rd-list h2::before {
+html:root:root .rd-list h2::before {
   background: var(--c);
   box-shadow: 0 0 12px var(--c);
   border-radius: 50%;
@@ -489,14 +448,14 @@
   margin-right: 0;
   translate: none;
 }
-:root:root .rd-list h2 small {
+html:root:root .rd-list h2 small {
   margin-left: auto;
   letter-spacing: 0.14em;
 }
-:root:root .rd-list ul {
+html:root:root .rd-list ul {
   gap: 0;
 }
-:root:root .rd-list li a {
+html:root:root .rd-list li a {
   padding: 18px 0;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -504,57 +463,57 @@
   background: none;
   transition: color 0.3s;
 }
-:root:root .rd-list li a:hover {
+html:root:root .rd-list li a:hover {
   translate: none;
 }
-:root:root .rd-list li a:hover b {
+html:root:root .rd-list li a:hover b {
   color: var(--accent);
 }
-:root:root .rd-list li b {
+html:root:root .rd-list li b {
   font-size: clamp(19px, 1.7vw, 22px);
   font-weight: 400;
   transition: color 0.3s;
 }
-:root:root .rd-list li small {
+html:root:root .rd-list li small {
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 /* ---------- galaksi gözlemevi: ana sayfadaki mercekle aynı sade dil ---------- */
-:root:root .scope {
+html:root:root .scope {
   --rim-a: rgb(16 26 44 / 0.5);
   --rim-b: rgb(16 26 44 / 0.5);
 }
-:root:root[data-theme='night'] .scope {
+html:root:root[data-theme='night'] .scope {
   --scope-bg: #000;
   --rim-a: rgb(255 255 255 / 0.4);
   --rim-b: rgb(255 255 255 / 0.4);
 }
 /* çerçeve: kalın pembe halka yerine tek ince çizgi */
-:root:root .scope-rim {
+html:root:root .scope-rim {
   width: calc(var(--iris) * 2 + 2px);
   background: var(--rim-a);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
   mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
   filter: none;
 }
-:root:root .scope-lens,
-:root:root[data-theme='night'] .scope-lens {
+html:root:root .scope-lens,
+html:root:root[data-theme='night'] .scope-lens {
   box-shadow: inset 0 0 60px 10px rgb(0 0 0 / 0.35);
 }
-:root:root .scope-lens::after {
+html:root:root .scope-lens::after {
   opacity: 0.35;
 }
-:root:root .scope .reticle::before {
+html:root:root .scope .reticle::before {
   opacity: 0.3;
 }
 /* döner halka: dolu bant yerine seyrek çentikli ince bir kadran (boncuklar bandın içinde kalır) */
-:root:root .scope-ring {
+html:root:root .scope-ring {
   background: none;
   box-shadow: none;
 }
-:root:root .scope-ring::before {
+html:root:root .scope-ring::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -565,7 +524,7 @@
   mask: radial-gradient(closest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
 }
 /* boncuklar: parlak toplar yerine konu renginde ışıldayan küçük yıldızlar */
-:root:root .scope-bead {
+html:root:root .scope-bead {
   width: 22px;
   height: 22px;
   margin: -11px;
@@ -577,41 +536,41 @@
     scale 0.35s var(--spring),
     filter 0.3s;
 }
-:root:root .scope-bead::before {
+html:root:root .scope-bead::before {
   content: '';
   position: absolute;
   inset: 5px;
   background: var(--fg);
   clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
 }
-:root:root .scope-bead.on {
+html:root:root .scope-bead.on {
   scale: 1.7;
   box-shadow: none;
   filter: drop-shadow(0 0 7px var(--c)) drop-shadow(0 0 2px var(--c));
 }
 /* tepedeki işaret: üçgen yerine ince bir çizgi */
-:root:root .scope-mark {
+html:root:root .scope-mark {
   width: 1px;
   height: 18px;
   background: var(--fg);
   clip-path: none;
   filter: none;
 }
-:root:root .scope-info small {
+html:root:root .scope-info small {
   font-size: 12px;
   letter-spacing: 0.14em;
 }
-:root:root .scope-info b {
+html:root:root .scope-info b {
   font-weight: 300;
   font-variation-settings: normal;
   font-size: clamp(24px, 4vmin, 34px);
 }
-:root:root .scope-acts {
+html:root:root .scope-acts {
   gap: 14px;
   margin-top: 12px;
 }
 /* önceki / sonraki: çerçevesiz ok */
-:root:root .scope-acts button:not(.scope-go) {
+html:root:root .scope-acts button:not(.scope-go) {
   border: 0;
   min-width: 44px;
   height: 44px;
@@ -620,31 +579,31 @@
   font-size: 20px;
   color: var(--muted);
 }
-:root:root .scope-acts button:not(.scope-go):hover {
+html:root:root .scope-acts button:not(.scope-go):hover {
   color: var(--fg);
 }
-:root:root .scope-acts .scope-go {
+html:root:root .scope-acts .scope-go {
   height: 44px;
   padding: 0 22px;
   font-weight: 500;
   font-variation-settings: normal;
   font-size: 15px;
 }
-:root:root .scope-hint {
+html:root:root .scope-hint {
   font-size: 12px;
 }
-:root:root .scope-x {
+html:root:root .scope-x {
   border: 1px solid var(--line-strong);
   background: none;
   box-shadow: none;
   font-weight: 300;
 }
-:root:root .scope-x:hover,
-:root:root .scope-x:focus-visible {
+html:root:root .scope-x:hover,
+html:root:root .scope-x:focus-visible {
   color: var(--fg);
   border-color: var(--fg);
 }
 /* kod yorumları: daha koyu zeminde okunur kalsın */
-:root:root .rd-code pre span[style*='#6A737D'] {
+html:root:root .rd-code pre span[style*='#6A737D'] {
   color: #8b949e;
 }

@@ -133,7 +133,7 @@ export const sections = [
   { id: 'hakkimda', label: 'Hakkımda' },
   { id: 'gelisim', label: 'Gelişim alanım' },
   { id: 'gokyuzu', label: 'Gökyüzüm' },
-  { id: 'iletisim', label: 'Bana ulaşın' },
+  { id: 'iletisim', label: 'Bana ulaş' },
 ] as const;
 
 export const experience = [

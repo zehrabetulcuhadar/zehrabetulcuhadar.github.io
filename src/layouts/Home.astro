@@ -6,6 +6,7 @@
 */
 import '../styles/fonts.css';
 import '../styles/cursor.css';
+import '../styles/tooltip.css';
 import Seo from '../components/Seo.astro';
 import '../styles/home.css';
 
@@ -73,6 +74,7 @@ const rules = JSON.stringify({
     <slot />
     <script>
       import '../scripts/cursor-lens';
+      import '../scripts/tooltip';
     </script>
   </body>
 </html>

@@ -52,6 +52,12 @@ const EN: Record<string, string> = {
   'Yakından incele': 'Take a closer look',
   'Bölüme git': 'Go to section',
   'Devamı ana sayfada →': 'More on the home page →',
+  'Devamı ana sayfada': 'More on the home page',
+  'Ana sayfa': 'Home',
+  'Siteyi aç': 'Open the site',
+  'Tüm yazılar': 'All posts',
+  'Açılışı yeniden izle': 'Replay the intro',
+  Canlandır: 'Animate',
   'Bana ulaşmak için ana sayfaya →': 'Contact me on the home page →',
   'Bölüme git →': 'Go to section →',
   'Önceki gezegen': 'Previous planet',
@@ -99,7 +105,7 @@ const EN: Record<string, string> = {
   'gezegen = konu': 'planet = topic',
   'yıldız = yazı': 'star = post',
   // iletişim
-  'Bana ulaşın': 'Contact me',
+  'Bana ulaş': 'Contact me',
   'Merhaba demek ister misin?': 'Want to say hello?',
   'Bir yazı hakkında söylemek istediğin bir şey mi var, ya da sadece merhaba mı demek istiyorsun? Buradayım. Gelişim önerilerine de her zaman açığım.':
     "Is there something you'd like to say about a post, or do you just want to say hello? I'm here. I'm always open to suggestions, too.",
@@ -178,7 +184,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 const tight = (s: string) => s.replace(/\s+/g, '');
 const EN_T: Record<string, string> = {};
 for (const k in EN) EN_T[tight(k)] = EN[k];
-const ATTRS = ['aria-label', 'title', 'data-part'];
+const ATTRS = ['aria-label', 'title', 'data-tip', 'data-part'];
 
 /** Bir elemanın altındaki bütün metinleri ve etiket niteliklerini çevirir. */
 export function translate(rootEl: Element) {

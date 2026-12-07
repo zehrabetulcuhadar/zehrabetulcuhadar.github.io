@@ -289,7 +289,7 @@ export class Galaxy {
     this.contact = this.add({
       key: 'contact',
       char: 'contact',
-      name: L('Bana ulaşın'),
+      name: L('Bana ulaş'),
       color: '#4FC7B8',
       surface: 'ice',
       orbit: 29.8,
