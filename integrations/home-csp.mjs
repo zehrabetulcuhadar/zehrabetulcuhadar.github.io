@@ -17,15 +17,17 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const INLINE = /<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g;
-const FORM = 'https://api.web3forms.com';
-// hCaptcha açıksa (data/home.ts → contactForm.captcha) onun betiği ve çerçevesi de gerekir
-const CAPTCHA = 'https://web3forms.com https://hcaptcha.com https://*.hcaptcha.com';
+// iletişim formunun bot doğrulaması: Turnstile betiği ve çerçevesi bu adresten gelir
+const TURNSTILE = 'https://challenges.cloudflare.com';
 
 /**
- * @param {{ pages?: string[], captcha?: boolean }} [options]
+ * @param {{ pages?: string[], form?: string }} [options]
+ *   form: iletişim formunun gönderildiği sunucunun adresi (PUBLIC_CONTACT_ENDPOINT). Boşsa form yoktur:
+ *   politika hiçbir dış adrese izin vermez.
  * @returns {import('astro').AstroIntegration}
  */
-export default function homeCsp({ pages = ['index.html', 'en/index.html'], captcha = false } = {}) {
+export default function homeCsp({ pages = ['index.html', 'en/index.html'], form = '' } = {}) {
+  const formOrigin = form ? new URL(form).origin : '';
   return {
     name: 'home-csp',
     hooks: {
@@ -39,20 +41,21 @@ export default function homeCsp({ pages = ['index.html', 'en/index.html'], captc
             if (/application\/ld\+json/.test(attrs)) continue;
             hashes.add(`'sha256-${createHash('sha256').update(code).digest('base64')}'`);
           }
-          const extra = captcha ? ` ${CAPTCHA}` : '';
+          const ts = formOrigin ? ` ${TURNSTILE}` : '';
+          const to = formOrigin ? ` ${formOrigin}` : '';
           const policy = [
             `default-src 'self'`,
-            `script-src 'self' ${[...hashes].join(' ')}${extra}`,
+            `script-src 'self' ${[...hashes].join(' ')}${ts}`,
             // stiller sayfaya gömülüdür ve öğelerde style özelliği kullanılır (yıldızların yeri, gecikmeler)
-            `style-src 'self' 'unsafe-inline'${extra}`,
+            `style-src 'self' 'unsafe-inline'`,
             `img-src 'self' data:`,
             `font-src 'self'`,
-            `connect-src 'self' ${FORM}${extra}`,
+            `connect-src 'self'${to}`,
             `worker-src 'self'`,
-            `frame-src ${captcha ? CAPTCHA : `'none'`}`,
+            `frame-src ${formOrigin ? TURNSTILE : `'none'`}`,
             `object-src 'none'`,
             `base-uri 'self'`,
-            `form-action 'self' ${FORM}`,
+            `form-action 'self'${to}`,
             `upgrade-insecure-requests`,
           ].join('; ');
           const meta = `<meta http-equiv="content-security-policy" content="${policy}">`;

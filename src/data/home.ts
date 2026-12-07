@@ -22,6 +22,10 @@ export interface HomeCopy {
     now: string;
     seasons: Record<'winter' | 'spring' | 'summer' | 'autumn', string>;
     seasonNote: string;
+    /** havada uçuşanları açıp kapatan anahtar */
+    air: string;
+    airOn: string;
+    airOff: string;
     eclipseNext: string;
     eclipseLive: string;
     eclipseNote: string;
@@ -37,7 +41,7 @@ export interface HomeCopy {
     solarStages: string[];
     lunarStages: string[];
   };
-  hero: { role: string; line: string; legend: string; legendDay: string; read: string; cue: string };
+  hero: { role: string; line: string; read: string; cue: string };
   about: {
     title: string;
     lead: string;
@@ -46,20 +50,23 @@ export interface HomeCopy {
     tools: string;
     front: string;
     back: string;
-    /** Yapay zekâ kartı: etiket, başlık, açıklama */
+    /** "Kullandıklarım"ın üçüncü sütunu: bu sitenin yapımında kullanılanlar */
+    here: string;
+    /** yıldızlardan çizilmiş iki figür (insan + yapay zekâ): etiket, cümle, açıklama, figürlerin adları */
+    duoLabel: string;
+    duoTitle: string;
+    duoText: string;
+    duoAlt: string;
+    me: string;
     ai: string;
-    aiTitle: string;
-    aiText: string;
-    /** "Bu site" kartı */
-    site: string;
-    siteTitle: string;
-    siteText: string;
   };
   growth: {
     title: string;
     lead: string;
-    chain: string[];
-    chainNote: string;
+    /** bilgi ağının açıklaması: parlak yıldız, sönük yıldız, kesik çizgi */
+    keyLit: string;
+    keyDim: string;
+    keyLink: string;
     why: { h: string; p: string };
     how: { h: string; p: string };
     topicsH: string;
@@ -68,6 +75,8 @@ export interface HomeCopy {
     posts: (n: number) => string;
     /** gözlemevi: sayaç etiketi, konu bağlantısı, düğmeler, ipucu */
     planet: string;
+    /** dosya gezgininin başlığı */
+    tree: string;
     topicAll: string;
     prev: string;
     next: string;
@@ -96,13 +105,16 @@ export interface HomeCopy {
       sending: string;
       sent: string;
       error: string;
+      /** gönder düğmesinin yanındaki kısa not; boşsa gösterilmez */
       privacy: string;
-      subject: string;
       errors: { name: string; email: string; emailInvalid: string; message: string; messageShort: string };
       fix: string;
       wait: string;
       limit: string;
+      busy: string;
       captcha: string;
+      consent: string;
+      consentError: string;
     };
   };
   roof: { pre: string; ask: string; go: string; cat: string; dog: string; alt: string };
@@ -164,6 +176,9 @@ export const home: Record<Lang, HomeCopy> = {
       now: "Türkiye'de şu an",
       seasons: { spring: 'İlkbahar', summer: 'Yaz', autumn: 'Sonbahar', winter: 'Kış' },
       seasonNote: 'Mevsim bütün sayfaya yansır: gökyüzü, havada uçuşanlar, çatıdaki eşyalar.',
+      air: 'Havada uçuşanlar',
+      airOn: 'Açık: kar, yaprak, çiçek ve ateş böcekleri görünür',
+      airOff: 'Kapalı: gökyüzü sakin',
       eclipseNext: 'Sıradaki tutulma',
       eclipseLive: 'Şu an tutulma var',
       eclipseNote: 'O gün bu sayfanın göğü de tutulacak. Beklemeden görmek istersen:',
@@ -200,32 +215,32 @@ export const home: Record<Lang, HomeCopy> = {
     hero: {
       role: 'Yazılım geliştirme uzmanı',
       line: 'Öğrendikçe gökyüzümü büyütüyorum.',
-      legend: "ZBÇ'deki her parlak yıldız bir yazı",
-      legendDay: "ZBÇ'deki her büyük kuş bir yazı",
       read: 'Yazıyı oku',
       cue: 'Kaydır',
     },
     about: {
       title: 'Hakkımda',
-      lead: 'Yazılım geliştirme uzmanıyım.',
-      body: "Seyir Mobil'de Angular ve .NET ile çalışıyorum. Kendimi geliştirmeye devam ediyorum; öğrendikçe galaksimi büyütüyorum.",
+      lead: "Seyir Mobil'de Angular ve .NET ile web uygulamaları geliştiriyorum.",
+      body: 'Her gün kullandığım araçların altında ne olduğunu merak ediyorum. Bu sitede onları en temelden, sırayla öğreniyor ve not alıyorum.',
       path: 'Bugüne kadar',
       tools: 'Kullandıklarım',
       front: 'Ön uç',
       back: 'Arka uç ve veri',
-      ai: 'Yapay zekâ · Claude Code',
-      aiTitle: 'Yönü ben veririm',
-      aiText:
-        'Ne yapılacağına ve nasıl yapılacağına ben karar veririm. Çıkan kodu okur, denerim; içime sinmezse geri çeviririm.',
-      site: 'Bu site',
-      siteTitle: 'Birlikte yapıldı',
-      siteText: 'Fikir, yön ve son karar benim; tasarımı ve kodu Claude Code ile birlikte çıkardık.',
+      here: 'Bu sitede',
+      duoLabel: 'İnsan + yapay zekâ',
+      duoTitle: 'Beraber pek çok şey mümkün.',
+      duoText:
+        'Bu siteyi Claude Code ile birlikte yaptım. Ben hayal ettim ve anlattım, o çizdi ve kodladı; içimize sinmeyeni birlikte baştan yaptık. İşimde de böyle çalışıyorum: çıkan kodu okuyor, deniyor, anlamadığım satırı öğrenmeden geçmiyorum.',
+      duoAlt: 'Yıldızlardan çizilmiş iki figür: bir insan ve bir yapay zekâ, aralarındaki yıldıza birlikte uzanıyor.',
+      me: 'Ben',
+      ai: 'Yapay zekâ',
     },
     growth: {
       title: 'Gelişim alanım',
       lead: 'İşimde kullandığım teknolojilerin altında ne olduğunu da bilmek istiyorum.',
-      chain: ['İşlemci', 'İşletim sistemi', 'Ağ', 'Veritabanı', 'Yazılım mimarisi'],
-      chainNote: 'En alttan başlıyorum. Her basamak bir üsttekini taşıyor.',
+      keyLit: 'Hakkında yazdım',
+      keyDim: 'Sırada',
+      keyLink: 'Birbiriyle ilgili',
       why: {
         h: 'Neden?',
         p: 'Yapay zekâ artık kodun büyük kısmını yazabiliyor. Bu yüzden doğru soruyu sormak ve cevabı denetleyebilmek her zamankinden daha değerli; bu da işin altındakini ne kadar iyi bildiğime bağlı. Ben de bu alanı kişisel oyun parkım gibi kullanmaya karar verdim.',
@@ -235,15 +250,15 @@ export const home: Record<Lang, HomeCopy> = {
         p: 'Öğrendiğim her konuyu kısa bir yazıya dönüştürüyorum. Her yazı bu gökyüzünde bir yıldız, her konu bir gezegen. Burası beni motive eden, gelişme hevesimi canlı tutan notlarımın yeri; herkese açık bir not defteri.',
       },
       topicsH: 'Konular',
-      topicsLead:
-        'Her konunun kendi gezegeni var. Bir şey öğrenip yazdıkça o gezegenin göğüne bir yıldız daha ekleniyor.',
+      topicsLead: 'Her konunun bir gezegeni var. Bir şey öğrenip yazdıkça o gezegenin göğüne bir yıldız ekliyorum.',
       count: (p, t) => `${t} konu, ${p} yazı`,
       posts: (n) => (n ? `Bu gezegenin ${n} yıldızı var` : 'Bu gezegenin henüz yıldızı yok'),
       planet: 'Konu gezegeni',
+      tree: 'Gezegenler ve yıldızları',
       topicAll: 'Bu konudaki yazılar',
       prev: 'Önceki gezegen',
       next: 'Sonraki gezegen',
-      hint: 'Halkayı çevir ya da ok tuşlarını kullan.',
+      hint: 'Kendiliğinden döner. Halkayı çevirebilir ya da bir klasör seçebilirsin.',
       galaxy: 'Hepsini galakside gör',
     },
     writing: {
@@ -277,8 +292,7 @@ export const home: Record<Lang, HomeCopy> = {
         sending: 'Gönderiliyor…',
         sent: 'Mesajın yola çıktı. Teşekkür ederim, en kısa zamanda dönerim.',
         error: "Gönderilemedi. Biraz sonra tekrar dener misin? İstersen LinkedIn'den de yazabilirsin.",
-        privacy: 'Bilgilerin yalnızca sana dönüş yapmam için kullanılır.',
-        subject: 'Siteden yeni mesaj',
+        privacy: '',
         errors: {
           name: 'Adını yazar mısın?',
           email: 'Sana dönebilmem için e-posta adresin gerekiyor.',
@@ -289,7 +303,11 @@ export const home: Record<Lang, HomeCopy> = {
         fix: 'İşaretli alanlara bir bakar mısın?',
         wait: 'Mesajın az önce gönderildi. Yenisi için bir dakika bekler misin?',
         limit: "Bugünlük yeterince mesaj gönderdin. Acil bir şey varsa LinkedIn'den yazabilirsin.",
-        captcha: 'Göndermeden önce “robot değilim” kutusunu işaretler misin?',
+        busy: "Bugün çok mesaj geldi, form yarına kadar dinleniyor. Bu arada LinkedIn'den yazabilirsin.",
+        captcha: 'Güvenlik doğrulaması tamamlanmadı. Birkaç saniye bekleyip tekrar dener misin?',
+        consent:
+          'Adın, e-postan ve mesajın yalnızca sana dönüş yapmam için, Cloudflare ve Resend (ABD) üzerinden bana e-postayla iletilir; sitede saklanmaz. Bunu kabul ediyorum.',
+        consentError: 'Göndermek için bu kutuyu işaretlemen gerekiyor.',
       },
     },
     roof: {
@@ -330,6 +348,9 @@ export const home: Record<Lang, HomeCopy> = {
       now: 'In Türkiye it is now',
       seasons: { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' },
       seasonNote: 'The season shows across the whole page: the sky, what drifts in the air, the things on the roof.',
+      air: 'Drifting in the air',
+      airOn: 'On: snow, leaves, petals and fireflies are shown',
+      airOff: 'Off: the sky stays calm',
       eclipseNext: 'Next eclipse',
       eclipseLive: 'An eclipse is happening now',
       eclipseNote: 'On that day the sky of this page will be eclipsed too. If you would rather not wait:',
@@ -366,33 +387,32 @@ export const home: Record<Lang, HomeCopy> = {
     hero: {
       role: 'Software development specialist',
       line: 'I grow my sky as I learn.',
-      legend: 'Every bright star in ZBÇ is a post',
-      legendDay: 'Each of the bigger birds in ZBÇ is a post',
       read: 'Read the post',
       cue: 'Scroll',
     },
     about: {
       title: 'About',
-      lead: 'I am a software development specialist.',
-      body: 'I work with Angular and .NET at Seyir Mobil. I keep improving myself; the more I learn, the bigger my galaxy grows.',
+      lead: 'I build web applications with Angular and .NET at Seyir Mobil.',
+      body: 'I am curious about what sits underneath the tools I use every day. On this site I learn them from the ground up, in order, and take notes.',
       path: 'So far',
       tools: 'What I use',
       front: 'Frontend',
       back: 'Backend and data',
-      ai: 'AI · Claude Code',
-      aiTitle: 'I set the direction',
-      aiText:
-        'I decide what gets built and how. I read the code that comes out and test it; if it does not feel right, I send it back.',
-      site: 'This site',
-      siteTitle: 'Made together',
-      siteText:
-        'The idea, the direction and the final say are mine; Claude Code and I worked out the design and the code together.',
+      here: 'On this site',
+      duoLabel: 'Human + AI',
+      duoTitle: 'Together, a lot becomes possible.',
+      duoText:
+        'I made this site together with Claude Code. I imagined it and described it, it drew and coded; whatever did not feel right, we redid together. I work the same way in my job: I read the code that comes out, try it, and do not move on from a line I do not understand.',
+      duoAlt: 'Two figures drawn with stars: a human and an AI, reaching together for the star between them.',
+      me: 'Me',
+      ai: 'AI',
     },
     growth: {
       title: 'Growth area',
       lead: 'I also want to know what lies underneath the technologies I use at work.',
-      chain: ['Processor', 'Operating system', 'Network', 'Database', 'Software architecture'],
-      chainNote: 'I start at the bottom. Each step carries the one above it.',
+      keyLit: 'Written about',
+      keyDim: 'Up next',
+      keyLink: 'Related',
       why: {
         h: 'Why?',
         p: 'AI can now write most of the code. That makes asking the right question and being able to check the answer more valuable than ever, and that depends on how well I know what is underneath. So I decided to use this space as my personal playground.',
@@ -403,14 +423,15 @@ export const home: Record<Lang, HomeCopy> = {
       },
       topicsH: 'Topics',
       topicsLead:
-        'Every topic has a planet of its own. Each time I learn something and write it down, one more star joins that planet’s sky.',
+        'Every topic has a planet. Each time I learn something and write it down, I add a star to that planet’s sky.',
       count: (p, t) => `${t} topics, ${p} posts`,
       posts: (n) => (n ? `This planet has ${n} ${n === 1 ? 'star' : 'stars'}` : 'This planet has no stars yet'),
       planet: 'Topic planet',
+      tree: 'Planets and their stars',
       topicAll: 'Posts on this topic',
       prev: 'Previous planet',
       next: 'Next planet',
-      hint: 'Turn the ring or use the arrow keys.',
+      hint: 'It turns on its own. You can turn the ring or pick a folder.',
       galaxy: 'See them all in the galaxy',
     },
     writing: {
@@ -444,8 +465,7 @@ export const home: Record<Lang, HomeCopy> = {
         sending: 'Sending…',
         sent: 'Your message is on its way. Thank you, I will get back to you soon.',
         error: 'It could not be sent. Could you try again in a moment? You can also write to me on LinkedIn.',
-        privacy: 'Your details are only used so that I can reply to you.',
-        subject: 'New message from the site',
+        privacy: '',
         errors: {
           name: 'Could you tell me your name?',
           email: 'I need your email address to write back.',
@@ -456,7 +476,11 @@ export const home: Record<Lang, HomeCopy> = {
         fix: 'Could you check the marked fields?',
         wait: 'Your message was just sent. Could you wait a minute before the next one?',
         limit: 'That is enough messages for today. If it is urgent, you can write to me on LinkedIn.',
-        captcha: 'Could you tick the “I am not a robot” box before sending?',
+        busy: 'A lot of messages came in today, so the form is resting until tomorrow. You can write to me on LinkedIn meanwhile.',
+        captcha: 'The security check did not finish. Could you wait a few seconds and try again?',
+        consent:
+          'Your name, email and message are sent to me by email through Cloudflare and Resend (USA), only so that I can reply; nothing is stored on the site. I agree.',
+        consentError: 'Please tick this box to send.',
       },
     },
     roof: {
@@ -483,26 +507,35 @@ export const experienceEn = [
   { role: 'Web Developer', meta: 'Intern', when: 'July 2022' },
 ];
 /**
- * İletişim formu: mesajlar Web3Forms üzerinden e-postana düşer (ücretsiz: ayda 250 mesaj; sunucu gerekmez).
- * Anahtar için web3forms.com'da e-posta adresini yazman yeter; gelen anahtarı aşağıya yapıştır.
- * Anahtar herkese açık olabilir (yalnızca senin adresine mesaj göndermeye yarar). Boşken form sayfada görünmez.
+ * İletişim formu. Mesaj, sitenin kendi küçük sunucusuna (Cloudflare Worker, bkz. worker/) gider; sunucu
+ * Turnstile doğrulamasını, kişi başı ve günlük sınırı denetler, geçerse Resend ile e-postana iletir.
  *
- * Bot ve art arda gönderim önlemleri (scripts/home/form.ts):
- *  - gizli "botcheck" alanı (insanlar görmez; dolduran bottur) ve sayfa açıldıktan sonraki ilk saniyelerde gönderimi yok sayma
- *  - aynı tarayıcıdan dakikada 1, saatte 3 mesaj
- *  - Web3Forms'un kendi spam süzgeci ve alan adı kısıtı (panelinden yalnızca kendi alan adına izin verebilirsin)
- * Daha fazlası gerekirse `captcha: true` yap ve Web3Forms panelinde hCaptcha'yı aç: gönder düğmesinin üstünde
- * "robot değilim" kutusu çıkar. Kutu üçüncü taraf betik yüklediği için varsayılan olarak kapalıdır;
- * açarsan astro.config.mjs içinde `homeCsp({ captcha: true })` yaz (güvenlik politikası o betiğe izin versin).
+ * İki değer derleme sırasında ortam değişkeninden gelir (ikisi de herkese açıktır, gizli değildir):
+ *  - PUBLIC_CONTACT_ENDPOINT: Worker'ın adresi (ör. https://contact.<hesabın>.workers.dev)
+ *  - PUBLIC_TURNSTILE_SITE_KEY: Cloudflare Turnstile site anahtarı
+ * Yayında: GitHub → Settings → Secrets and variables → Actions → Variables. Bilgisayarında: .env (bkz. .env.example).
+ * İkisi de boşsa form sayfada çizilmez, yalnızca diğer adresler görünür.
+ * PUBLIC_FORM_DEMO=1 ile derlenen önizlemede form gösterilir ama göndermez.
+ *
+ * Tarayıcıdaki önlemler (scripts/home/form.ts) kullanıcıya hızlı yanıt içindir; asıl koruma sunucudadır.
  */
 export const contactForm = {
-  key: '',
-  endpoint: 'https://api.web3forms.com/submit',
-  captcha: false,
+  endpoint: import.meta.env.PUBLIC_CONTACT_ENDPOINT ?? '',
+  siteKey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '',
 };
 
-/** "Bu sitede" satırı (Hakkımda): sitenin yapımında kullanılanlar. */
-export const siteTools = ['Astro', 'TypeScript', 'Svelte', 'Three.js', 'GSAP', 'Canvas', 'SVG', 'GitHub Pages'];
+/** "Bu sitede" sütunu (Hakkımda → Kullandıklarım): sitenin yapımında kullanılanlar. */
+export const siteTools = [
+  'Astro',
+  'TypeScript',
+  'Svelte',
+  'Three.js',
+  'Canvas + Web Worker',
+  'SVG',
+  'View Transitions',
+  'Cloudflare Workers',
+  'GitHub Pages',
+];
 
 /** Sayfanın altındaki "nasıl yapıldı" satırı: kullanılan teknolojiler ve belgeleri. */
 export const stack = [

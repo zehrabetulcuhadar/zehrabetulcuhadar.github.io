@@ -1,0 +1,6 @@
+# Yerelde denemek için .dev.vars adıyla kopyala (repoya girmez), sonra: cd worker && npm run dev
+# Cloudflare'in deneme anahtarı: her jeton geçer (sitede site anahtarı olarak 1x00000000000000000000AA kullan)
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+RESEND_API_KEY=re_...
+MAIL_TO=senin-adresin@ornek.com
+ALLOWED_ORIGINS=http://localhost:4321
