@@ -321,8 +321,10 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
   const ring = obs.querySelector<HTMLElement>('[data-obs-ring]');
   const beads = [...obs.querySelectorAll<HTMLElement>('[data-obs-go]')];
   const imgs = [...obs.querySelectorAll<HTMLImageElement>('.glass img')];
-  const panels = [...obs.querySelectorAll<HTMLElement>('.panels > li')];
+  // seçilen konuyla birlikte değişen parçalar: sağdaki açıklama, merceğin altındaki ad ve "bu konudaki yazılar" bağlantısı
+  const groups = ['.panels > li', '.names b', '.gos .go'].map((q) => [...obs.querySelectorAll<HTMLElement>(q)]);
   const at = obs.querySelector<HTMLElement>('[data-obs-at]');
+  const video = obs.querySelector<HTMLVideoElement>('.glass video');
   const n = beads.length;
   if (!ring || !n) return;
   const STEP = 360 / n;
@@ -336,6 +338,39 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
       delete img.dataset.src;
     }
   };
+  /*
+    Dönen görüntü: mercekteki gezegenin kısa videosu, durağan karenin üstünde oynar.
+    Yalnızca gözlemevi ekrandayken indirilir ve oynar; "hareketi azalt" ya da veri tasarrufu açıksa hiç indirilmez.
+    AV1 (webm) oynatamayan tarayıcı H.264 (mp4) alır.
+  */
+  const still =
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const av1 = !!video?.canPlayType('video/webm; codecs="av01.0.04M.08"');
+  let visible = false;
+  let playing = -1;
+  const play = () => {
+    if (!video || still) return;
+    if (!visible) return video.pause();
+    if (playing === idx) return void video.play().catch(() => {});
+    const src = av1 ? imgs[idx]?.dataset.webm : imgs[idx]?.dataset.mp4;
+    video.classList.remove('on');
+    playing = idx;
+    if (!src) return video.pause();
+    video.src = src;
+    video.play().catch(() => {});
+  };
+  // video ancak gerçekten oynamaya başlayınca görünür: o ana kadar durağan kare durur, boş kare görünmez
+  video?.addEventListener('playing', () => video.classList.add('on'));
+  if (video && !still)
+    new IntersectionObserver(
+      ([e]) => {
+        visible = e.isIntersecting;
+        play();
+      },
+      { threshold: 0.25 },
+    ).observe(video);
+
   const select = (i: number, turn = true) => {
     const next = ((i % n) + n) % n;
     let d = next - idx;
@@ -348,7 +383,8 @@ document.querySelectorAll<HTMLElement>('[data-obs]').forEach((obs) => {
     load(idx);
     beads.forEach((b, k) => b.classList.toggle('on', k === idx));
     imgs.forEach((im, k) => im.classList.toggle('on', k === idx));
-    panels.forEach((p, k) => p.classList.toggle('on', k === idx));
+    groups.forEach((g) => g.forEach((el, k) => el.classList.toggle('on', k === idx)));
+    play();
     if (at) at.textContent = String(idx + 1);
     // komşular hazır beklesin
     load(idx + 1);
