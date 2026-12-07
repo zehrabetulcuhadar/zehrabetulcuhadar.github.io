@@ -133,6 +133,10 @@ document.querySelectorAll<HTMLElement>('main > section .panel').forEach((panel) 
   });
 });
 
+/* ---------- kartlardaki "Devamı ana sayfada" bağlantıları: İngilizcede /en/ ana sayfasına ---------- */
+if (lang === 'en')
+  document.querySelectorAll<HTMLAnchorElement>('a[data-home]').forEach((a) => (a.href = `/en/#${a.dataset.home}`));
+
 /* ---------- galaksi ---------- */
 let galaxy: Galaxy | null = null;
 const drawer = $('drawer');

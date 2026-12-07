@@ -62,7 +62,8 @@ const otherLang: Lang = en ? 'tr' : 'en';
           {topic?.name}
           {en ? `planet · star ${no}` : `gezegeni · ${no}. yıldız`}
         </p>
-        <h1>{post.title[lang]}</h1>
+        <!-- ana sayfada tıklanan başlık bu başlığa dönüşerek geçer (sayfalar arası View Transition) -->
+        <h1 style="view-transition-name: post-title">{post.title[lang]}</h1>
         <p class="rd-meta">
           <span><time datetime={post.date}>{date}</time></span>
           <span>{en ? `${post.min[lang]} min read` : `${post.min[lang]} dk okuma`}</span>

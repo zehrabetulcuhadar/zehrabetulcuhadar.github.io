@@ -51,6 +51,8 @@ const EN: Record<string, string> = {
   Bölüm: 'Section',
   'Yakından incele': 'Take a closer look',
   'Bölüme git': 'Go to section',
+  'Devamı ana sayfada →': 'More on the home page →',
+  'Bana ulaşmak için ana sayfaya →': 'Contact me on the home page →',
   'Bölüme git →': 'Go to section →',
   'Önceki gezegen': 'Previous planet',
   'Sonraki gezegen': 'Next planet',
