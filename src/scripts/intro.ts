@@ -1,13 +1,13 @@
 /**
- * Açılış: "Zero'ya geri sayım".
- * 1) Siyah ekranda küçük bir terminal insan gibi yazar: ./bigbang, birkaç komik açılış satırı, ilerleme çubuğu.
- * 2) Büyük geri sayım: 3, 2, 1, 0. 0 kayarak el yazısıyla "Zero"nun o'su olur.
- * 3) Tıklama / Enter / Boşluk (ya da 5 sn bekleme): pencere imlece, imleç tek bir ışık noktasına çöker,
- *    nokta galaksinin merkezine uçar, etrafındaki tozu içine çeker ve patlar. Galaksi (3D) o an doğar.
- * "Atla" düğmesi ya da Esc doğrudan patlamaya geçer. Oturum başına bir kez oynar (bkz. Intro.astro).
+ * Açılış: ana sayfadan galaksiye geçiş ekranı (tek açılış; galaksi bu sırada arkada yüklenir).
+ * 1) Bir kod düzenleyicisinde "bigbang" düğmesi yazılır; yandaki önizlemede düğme canlı canlı bombaya dönüşür.
+ * 2) Terminal derler, sahte bir imleç gelip düğmeye basar, "Zero" şeklindeki fitil yanar (3, 2, 1).
+ * 3) Pencere bombanın içine çöker; ışık noktası galaksinin merkezine uçar, tozu içine çeker ve patlar.
+ *    Galaksi (3B) o an doğar.
+ * "Atla" düğmesi ya da Esc doğrudan patlamaya geçer. Tıklama / Enter / Boşluk yazımı hızlandırır.
+ * Ne zaman oynayacağına Intro.astro'daki satır içi betik karar verir. Metinler sitenin dilindedir (TR / EN).
  */
 import type Lenis from 'lenis';
-import { L } from './i18n';
 import type { Galaxy } from './galaxy/scene';
 import { ZERO_D, svgEl } from './zero-path';
 
@@ -41,10 +41,6 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
   }
 
   const q = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
-  const win = q('.zi-win');
-  const log = q('.zi-log');
-  const count = q('.zi-count');
-  const ready = q('.zi-ready');
   const spark = q('.zi-spark');
   const flash = q('.zi-flash');
   const skipBtn = q<HTMLButtonElement>('.zi-skip');
@@ -53,7 +49,6 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
 
   let phase: Phase = 'type';
   let aborted = false;
-  let autoTimer = 0;
 
   // sayfanın geri kalanı açılış sırasında klavyeyle gezilemesin
   const inertEls = ['main', '.top', '#telescope', '#drawer']
@@ -73,61 +68,6 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
     s.textContent = text;
     return s;
   };
-  const cursor = span('zi-cur');
-  const line = (...parts: (Node | string)[]) => {
-    const d = document.createElement('div');
-    d.className = 'zi-line in';
-    d.append(...parts);
-    log.append(d);
-    d.append(cursor);
-    return d;
-  };
-  const type = async (target: HTMLElement, text: string) => {
-    cursor.classList.add('solid');
-    for (const ch of text) {
-      target.append(ch);
-      let d = rand(38, 85);
-      if (ch === '/' || ch === '.') d += 50;
-      if (Math.random() < 0.14) d += rand(60, 140); // ara sıra tereddüt
-      await wait(d);
-    }
-    cursor.classList.remove('solid');
-  };
-  const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
-  const task = async (text: string, extra = '', ms = 380) => {
-    const sp = span('zi-spin', SPIN[0]);
-    line(span('zi-a', '›'), ` ${text}`, span('zi-m', '…'), extra ? ` ${extra}` : '', ' ', sp);
-    const t0 = performance.now();
-    let k = 0;
-    while (performance.now() - t0 < ms) {
-      sp.textContent = SPIN[k++ % SPIN.length];
-      await wait(70);
-    }
-    const ok = span('zi-ok pop', '✓');
-    sp.replaceWith(ok);
-  };
-  const bar = async (ms: number) => {
-    const cells = innerWidth < 420 ? 16 : 22;
-    const fill = span('zi-barfill');
-    const rest = span('zi-barrest');
-    const pct = span('zi-m');
-    line(span('zi-a', '›'), ' evren ', span('zi-m', '['), fill, rest, span('zi-m', ']'), ' ', pct);
-    const t0 = performance.now();
-    for (;;) {
-      const u = Math.min(1, (performance.now() - t0) / ms);
-      // gerçekçi: hızlı başlar, %87'de bir an takılır, sonra tamamlanır
-      const v = u < 0.55 ? easeInOut(u / 0.55) * 0.87 : u < 0.78 ? 0.87 : 0.87 + easeInOut((u - 0.78) / 0.22) * 0.13;
-      const n = Math.round(v * cells);
-      fill.textContent = '█'.repeat(n);
-      rest.textContent = '░'.repeat(cells - n);
-      pct.textContent = `${String(Math.round(v * 100)).padStart(3, ' ')}%`;
-      if (u >= 1) break;
-      await wait(32);
-    }
-    pct.className = 'zi-ok pop';
-    pct.textContent = '100% ✓';
-  };
-
   /* ---------- efekt tuvali ---------- */
   type P = { x: number; y: number; r: number; a: number; c: string; s: number; d: number; v: number };
   let parts: P[] = [];
@@ -141,383 +81,16 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
   };
   fitCanvas();
   addEventListener('resize', fitCanvas);
-  const COLORS = ['#ffffff', '#ffe7b0', '#f5c45e', '#f28ac0', '#cdb8ff'];
+  // ana sayfanın renkleri: beyaz yıldızlar ve tek vurgu rengi
+  const COLORS = ['#ffffff', '#eef0f5', '#dfe5ff', '#b9c6ff', '#8ea2ff'];
 
-  /* ---------- 1) terminal yazıyor ---------- */
-  const play = async () => {
-    win.animate(
-      [
-        { opacity: 0, transform: 'translateY(14px) scale(.965)', filter: 'blur(8px)' },
-        { opacity: 1, transform: 'none', filter: 'blur(0)' },
-      ],
-      { duration: 620, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
-    );
-    const cmd = span('zi-cmd');
-    line(span('zi-u', 'zero@galaxy'), span('zi-p', ':~$'), ' ', cmd);
-    await wait(700);
-    await type(cmd, './bigbang');
-    await wait(260);
-    await task(L('yıldız tozu toplanıyor'), '', 360);
-    await task(L('yerçekimi derleniyor'), '', 320);
-    await task(L('kahve yükleniyor'), '☕', 420);
-    await bar(640);
-    await wait(240);
-    line(span('zi-a', '›'), span('zi-m', L(' ateşleme ')), 'T-');
-    await wait(180);
-
-    /* ---------- 2) geri sayım ---------- */
-    log.classList.add('dim');
-    cursor.remove();
-    let prev: HTMLElement | null = null;
-    for (const n of [3, 2, 1, 0]) {
-      if (prev) {
-        const p: HTMLElement = prev;
-        p.animate(
-          [
-            { opacity: 1, transform: 'none', filter: 'blur(0)' },
-            { opacity: 0, transform: 'translateY(-14px) scale(.55)', filter: 'blur(10px)' },
-          ],
-          { duration: 220, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
-        ).onfinish = () => p.remove();
-        await wait(70);
-      }
-      const d = span('zi-digit', String(n));
-      count.append(d);
-      d.animate(
-        [
-          { opacity: 0, transform: 'scale(2.3)', filter: 'blur(16px)' },
-          { opacity: 1, transform: 'scale(.93)', filter: 'blur(0)', offset: 0.62 },
-          { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' },
-        ],
-        { duration: 420, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'forwards' },
-      );
-      const ring = span('zi-ring');
-      count.append(ring);
-      ring.animate(
-        [
-          { opacity: 0.85, transform: 'scale(.35)' },
-          { opacity: 0, transform: 'scale(1.9)' },
-        ],
-        { duration: 700, delay: 140, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' },
-      ).onfinish = () => ring.remove();
-      // her rakamda pencere hafifçe "güm" eder
-      win.animate([{ transform: 'none' }, { transform: 'translateY(2px) scale(.994)' }, { transform: 'none' }], {
-        duration: 260,
-        delay: 160,
-        easing: 'ease-out',
-        composite: 'add',
-      });
-      prev = d;
-      await wait(n === 0 ? 420 : 470);
-    }
-
-    /* ---------- 0 → Zero ---------- */
-    // "Zero" tek bir kalem çizgisiyle, el yazısı gibi yazılır; 0 küçülüp sondaki o'nun içine oturur
-    const zero = prev!;
-    const word = svgEl('svg', { viewBox: '0 0 260 120', class: 'zi-word' });
-    const pen = svgEl('path', { d: ZERO_D, pathLength: 1, class: 'zi-pen' });
-    word.append(pen);
-    count.append(word);
-    const zr = zero.getBoundingClientRect();
-    const wr0 = word.getBoundingClientRect();
-    const ox = wr0.left + (wr0.width * 213) / 260,
-      oy = wr0.top + (wr0.height * 76) / 120;
-    const dx = ox - (zr.left + zr.width / 2),
-      dy = oy - (zr.top + zr.height / 2);
-    const sc = (wr0.height * 0.36) / (zr.height * 0.72);
-    zero.animate(
-      [
-        { transform: 'none', opacity: 1, filter: 'blur(0)' },
-        { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: 0.9, filter: 'blur(0)', offset: 0.8 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: 0, filter: 'blur(1px)' },
-      ],
-      { duration: 900, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' },
-    );
-    pen.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
-      duration: 1050,
-      delay: 60,
-      easing: 'cubic-bezier(.45,.05,.3,1)',
-      fill: 'both',
-    });
-    pen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 60, fill: 'both' });
-    word.animate(
-      [{ filter: 'brightness(1)' }, { filter: 'brightness(1.5)', offset: 0.6 }, { filter: 'brightness(1)' }],
-      { duration: 900, delay: 700, easing: 'ease-out' },
-    );
-    await wait(1120);
-    zero.remove();
-    // küçük parıltılar
-    const wr = word.getBoundingClientRect();
-    const cr = count.getBoundingClientRect();
-    [
-      [0.02, 0.18, 1],
-      [0.97, 0.3, 0.8],
-      [0.9, 0.9, 0.6],
-      [0.12, 0.92, 0.7],
-    ].forEach(([fx, fy, s], i) => {
-      const st = span('zi-sparkle', '✦');
-      st.style.left = `${wr.left - cr.left + wr.width * fx - 9}px`;
-      st.style.top = `${wr.top - cr.top + wr.height * fy - 9}px`;
-      count.append(st);
-      st.animate(
-        [
-          { opacity: 0, transform: `scale(0) rotate(0deg)` },
-          { opacity: 1, transform: `scale(${s}) rotate(90deg)`, offset: 0.4 },
-          { opacity: 0, transform: `scale(0) rotate(180deg)` },
-        ],
-        { duration: 900, delay: i * 90, easing: 'ease-out', fill: 'both' },
-      );
-    });
-
-    /* ---------- 3) bekleyen istem ---------- */
-    await wait(220);
-    ready.append(span('zi-u', 'zero@galaxy'), span('zi-p', ':~$'), ' ', cursor);
-    ready.classList.add('zi-line', 'in');
-    phase = 'ready';
-    el.classList.add('ready');
-    // tıklamaya gerek yok: yazı bir an parlar, sonra kendiliğinden patlamaya geçer
-    autoTimer = window.setTimeout(() => burst(), 750);
-  };
-
-  /* ---------- alternatif açılış: "bigbang" bombası ---------- */
-  // Kilden bir bomba düğmesi. Sahte bir imleç gelip tıklar, "Zero" şeklindeki fitil yanar, bomba patlar.
+  // tıklama / Enter / Boşluk: yazım hızlanır, düğme hazırsa basılır (bkz. playIde)
   let ignite: (() => void) | null = null;
-  const playBomb = async () => {
-    win.style.display = 'none';
-    const FUSE = `${ZERO_D} C 262 66, 300 64, 306 96 C 311 124, 286 140, 276 166`;
-    const VW = 330,
-      VH = 310,
-      BX = 232,
-      BY = 232;
-    const zb = document.createElement('div');
-    zb.className = 'zb';
-    const svg = svgEl('svg', { viewBox: `0 0 ${VW} ${VH}` });
-    svg.innerHTML = `
-      <defs>
-        <radialGradient id="zb-body" cx="36%" cy="30%" r="80%">
-          <stop offset="0" stop-color="#7a6699"/><stop offset=".55" stop-color="#3d2f58"/><stop offset="1" stop-color="#221a33"/>
-        </radialGradient>
-        <linearGradient id="zb-cap" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#ffe19a"/><stop offset="1" stop-color="#d9942b"/>
-        </linearGradient>
-      </defs>
-      <path class="zb-ash" d="${FUSE}"/>
-      <path class="zb-rope" d="${FUSE}"/>
-      <path class="zb-twist" d="${FUSE}"/>
-      <path class="zb-ember" d="${FUSE}"/>
-      <g class="zb-bomb" tabindex="0" role="button" aria-label="bigbang">
-        <g class="zb-squish">
-          <ellipse cx="${BX}" cy="${BY + 70}" rx="54" ry="7" class="zb-shadow"/>
-          <rect x="262" y="160" width="30" height="24" rx="6" transform="rotate(40 277 172)" fill="url(#zb-cap)"/>
-          <circle cx="${BX}" cy="${BY}" r="66" fill="url(#zb-body)"/>
-          <circle cx="${BX}" cy="${BY}" r="66" class="zb-hot"/>
-          <ellipse cx="${BX - 26}" cy="${BY - 32}" rx="20" ry="11" transform="rotate(-38 ${BX - 26} ${BY - 32})" class="zb-shine"/>
-          <circle cx="${BX - 44}" cy="${BY - 8}" r="4" class="zb-shine"/>
-          <text x="${BX}" y="${BY + 12}" text-anchor="middle" transform="rotate(-7 ${BX} ${BY})" class="zb-label">bigbang</text>
-          <path d="M${BX - 38} ${BY + 24} q 38 14 76 -6" class="zb-under"/>
-        </g>
-      </g>`;
-    const fire = document.createElement('i');
-    fire.className = 'zb-fire';
-    const mouse = document.createElement('i');
-    mouse.className = 'zb-mouse';
-    mouse.innerHTML =
-      '<svg viewBox="0 0 24 24"><path d="M5 2.5 L5 19 L9.4 15 L12.4 21.6 L15.2 20.3 L12.3 13.9 L18.4 13.6 Z" fill="#fff" stroke="#1b1828" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    zb.append(svg, fire, mouse);
-    el.append(zb);
-    let S = 1,
-      left = 0,
-      top = 0;
-    const place = () => {
-      S = Math.min(1.5, (innerWidth - 24) / VW, (innerHeight - 96) / VH);
-      const w = VW * S,
-        h = VH * S;
-      const sp = sunPoint();
-      left = Math.max(12, Math.min(innerWidth - w - 12, sp.x - BX * S));
-      top = Math.max(60, Math.min(innerHeight - h - 20, sp.y - BY * S));
-      zb.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`;
-    };
-    place();
-    addEventListener('resize', place);
-    // kamera ilk karelerde yerine oturur: bomba, galaksinin doğacağı noktayı izlesin
-    const settle = setInterval(place, 90);
-    setTimeout(() => clearInterval(settle), 1100);
-    const at = (x: number, y: number) => ({ x: left + x * S, y: top + y * S });
 
-    const rope = svg.querySelector<SVGPathElement>('.zb-rope')!;
-    const twist = svg.querySelector<SVGPathElement>('.zb-twist')!;
-    const ash = svg.querySelector<SVGPathElement>('.zb-ash')!;
-    const ember = svg.querySelector<SVGPathElement>('.zb-ember')!;
-    const bomb = svg.querySelector<SVGGElement>('.zb-bomb')!;
-    const squish = svg.querySelector<SVGGElement>('.zb-squish')!;
-    const hot = svg.querySelector<SVGCircleElement>('.zb-hot')!;
-    const L = rope.getTotalLength();
-    [rope, twist].forEach((p) => (p.style.strokeDasharray = `${L} ${L}`));
-    ash.style.strokeDasharray = `0 ${L}`;
-    ember.style.strokeDasharray = `0 ${L}`;
-
-    zb.animate(
-      [
-        { opacity: 0, transform: 'translateY(16px) scale(.94)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: 620, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' },
-    );
-    // fitil kalemle çiziliyormuş gibi bombadan dışarı uzanır
-    const grow = [rope, twist].map((p) =>
-      p.animate([{ strokeDashoffset: -L }, { strokeDashoffset: 0 }], {
-        duration: 900,
-        delay: 200,
-        easing: 'cubic-bezier(.5,0,.2,1)',
-        fill: 'both',
-      }),
-    );
-
-    type Sp = { x: number; y: number; vx: number; vy: number; t: number; life: number; c: string; s: number };
-    let sparks: Sp[] = [];
-    let lit = false;
-    let burnRaf = 0;
-    const burn = () => {
-      if (lit || phase !== 'type') return;
-      lit = true;
-      grow.forEach((a) => a.cancel());
-      bomb.classList.add('lit');
-      fire.style.opacity = '1';
-      const dur = 2900;
-      const t0 = performance.now();
-      let last = t0;
-      const step = (now: number) => {
-        if (phase !== 'type') {
-          ctx?.clearRect(0, 0, innerWidth, innerHeight);
-          return;
-        }
-        const u = Math.min(1, (now - t0) / dur);
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        // yanma hızı: başta yavaş, sona doğru hızlanır
-        const len = L * (u * 0.55 + u * u * 0.45);
-        const pt = rope.getPointAtLength(len);
-        [rope, twist].forEach((p) => (p.style.strokeDashoffset = String(-len)));
-        ash.style.strokeDasharray = `${len} ${L}`;
-        const seg = Math.min(len, 46);
-        ember.style.strokeDasharray = `${seg} ${L}`;
-        ember.style.strokeDashoffset = String(-(len - seg));
-        const P = at(pt.x, pt.y);
-        fire.style.transform = `translate(${pt.x * S}px, ${pt.y * S}px) scale(${0.85 + Math.random() * 0.5}) rotate(${Math.random() * 90}deg)`;
-        for (let k = 0; k < 2; k++)
-          sparks.push({
-            x: P.x,
-            y: P.y,
-            vx: rand(-90, 90),
-            vy: rand(-170, -20),
-            t: 0,
-            life: rand(0.3, 0.75),
-            c: COLORS[(Math.random() * COLORS.length) | 0],
-            s: rand(0.8, 2.2),
-          });
-        if (ctx) {
-          ctx.clearRect(0, 0, innerWidth, innerHeight);
-          ctx.globalCompositeOperation = 'lighter';
-          sparks = sparks.filter((p) => (p.t += dt) < p.life);
-          sparks.forEach((p) => {
-            p.vy += 420 * dt;
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            ctx.globalAlpha = 1 - p.t / p.life;
-            ctx.strokeStyle = p.c;
-            ctx.lineWidth = p.s;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
-            ctx.stroke();
-          });
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
-        }
-        if (u < 1) {
-          burnRaf = requestAnimationFrame(step);
-          return;
-        }
-        // fitil bitti: bomba içten ısınır, titrer ve patlar
-        fire.style.opacity = '0';
-        hot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 430, easing: 'ease-in', fill: 'forwards' });
-        squish.animate(
-          [
-            { transform: 'scale(1)' },
-            { transform: 'scale(1.05) rotate(-2deg)' },
-            { transform: 'scale(1.02) rotate(2deg)' },
-            { transform: 'scale(1.1) rotate(-3deg)' },
-            { transform: 'scale(1.07) rotate(3deg)' },
-            { transform: 'scale(1.22)' },
-          ],
-          { duration: 450, easing: 'ease-in', fill: 'forwards' },
-        ).onfinish = () => {
-          if (phase !== 'type') return;
-          const c = at(BX, BY);
-          removeEventListener('resize', place);
-          bang(c.x, c.y);
-        };
-      };
-      burnRaf = requestAnimationFrame(step);
-    };
-    ignite = burn;
-    bomb.addEventListener('click', (e) => {
-      e.stopPropagation();
-      press();
-    });
-    const press = () => {
-      if (lit) return;
-      squish.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1)' }], {
-        duration: 260,
-        easing: 'cubic-bezier(.3,1.6,.5,1)',
-      });
-      burn();
-    };
-
-    // sahte imleç: sağ alttan süzülür, bombanın üzerine gelir, tıklar
-    await wait(1150);
-    if (lit) return;
-    const from = { x: VW + 30, y: VH + 10 },
-      to = { x: BX + 18, y: BY + 26 };
-    const mv = mouse.animate(
-      [
-        { transform: `translate(${from.x * S}px, ${from.y * S}px)`, opacity: 0 },
-        { opacity: 1, offset: 0.2 },
-        { transform: `translate(${(to.x + 46) * S}px, ${(to.y + 60) * S}px)`, opacity: 1, offset: 0.62 },
-        { transform: `translate(${to.x * S}px, ${to.y * S}px)`, opacity: 1 },
-      ],
-      { duration: 1250, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' },
-    );
-    await mv.finished;
-    if (aborted) throw new Aborted();
-    bomb.classList.add('hover');
-    await wait(420);
-    mouse.firstElementChild?.animate(
-      [{ transform: 'scale(1)' }, { transform: 'scale(.8)' }, { transform: 'scale(1)' }],
-      { duration: 240, easing: 'ease-out' },
-    );
-    const ring = document.createElement('i');
-    ring.className = 'zb-click';
-    ring.style.transform = `translate(${to.x * S}px, ${to.y * S}px)`;
-    zb.append(ring);
-    await wait(110);
-    press();
-    await wait(500);
-    mouse.animate(
-      [
-        { transform: `translate(${to.x * S}px, ${to.y * S}px)`, opacity: 1 },
-        { transform: `translate(${(to.x + 70) * S}px, ${(to.y + 50) * S}px)`, opacity: 0 },
-      ],
-      { duration: 700, easing: 'ease-in', fill: 'forwards' },
-    );
-  };
-
-  /* ---------- varsayılan açılış: IDE'de bomba düğmesi yazılır ---------- */
+  /* ---------- açılış: IDE'de bomba düğmesi yazılır ---------- */
   // Kod hızla yazılır, yandaki önizlemede düğme canlı canlı bombaya dönüşür. Terminal derler,
   // sahte bir imleç gelip tıklar, "Zero" şeklindeki fitil yanar; pencere bombanın içine çöker ve Big Bang.
   const playIde = async () => {
-    win.style.display = 'none';
     const en = document.documentElement.lang === 'en';
     const FUSE = `${ZERO_D} C 262 66, 300 64, 306 96 C 311 124, 286 140, 276 166`;
     const ide = document.createElement('div');
@@ -654,7 +227,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
         t: [
           ['a', '  material'],
           ['p', ': '],
-          ['s', "'clay'"],
+          ['s', "'night'"],
           ['p', ','],
         ],
         after: 'clay',
@@ -935,86 +508,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
     spark.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) ${extra}`;
   };
 
-  const burst = async () => {
-    if (ignite) {
-      ignite();
-      return;
-    }
-    if (phase !== 'ready') return;
-    phase = 'burst';
-    clearTimeout(autoTimer);
-    el.classList.remove('ready');
-    el.classList.add('gone');
-    const hint = q('.zi-hint');
-    hint.style.transition = 'opacity .15s';
-    hint.style.opacity = '0';
-
-    // a) pencere imlecin içine çekilir
-    cursor.classList.add('solid');
-    const wr = win.getBoundingClientRect();
-    const cr = cursor.getBoundingClientRect();
-    const cx = cr.left + cr.width / 2,
-      cy = cr.top + cr.height / 2;
-    win.style.opacity = '1';
-    win.style.transformOrigin = `${cx - wr.left}px ${cy - wr.top}px`;
-    const inner = [q('.zi-titlebar'), log, count, ...[...ready.children].filter((x) => x !== cursor)] as HTMLElement[];
-    inner.forEach((x) =>
-      x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }),
-    );
-    await win.animate(
-      [
-        { transform: 'none', borderRadius: '14px', background: '#110e19', offset: 0 },
-        { transform: 'scale(1.015)', offset: 0.18 },
-        { background: '#1a1426', offset: 0.7 },
-        {
-          transform: `scale(${cr.width / wr.width}, ${cr.height / wr.height})`,
-          borderRadius: '2px',
-          background: '#fbe9f3',
-        },
-      ],
-      { duration: 380, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' },
-    ).finished;
-    if (phase !== 'burst') return;
-    win.style.visibility = 'hidden';
-
-    // b) imleç CRT gibi önce yatay bir çizgiye, sonra tek bir noktaya çöker
-    spark.style.opacity = '1';
-    const cw = cr.width,
-      ch = cr.height;
-    await spark.animate(
-      [
-        {
-          width: `${cw}px`,
-          height: `${ch}px`,
-          transform: `translate(${cx - cw / 2}px, ${cy - ch / 2}px)`,
-          borderRadius: '2px',
-        },
-        {
-          width: '34px',
-          height: '2px',
-          transform: `translate(${cx - 17}px, ${cy - 1}px)`,
-          borderRadius: '2px',
-          offset: 0.45,
-        },
-        { width: '5px', height: '5px', transform: `translate(${cx - 2.5}px, ${cy - 2.5}px)`, borderRadius: '50%' },
-      ],
-      { duration: 230, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' },
-    ).finished;
-    if (phase !== 'burst') return;
-    spark.getAnimations().forEach((a) => a.cancel());
-    spark.style.borderRadius = '50%';
-    placeSpark(cx, cy, 5, 5);
-
-    // c) nokta kavis çizerek galaksinin merkezine uçar, arkasında ince bir iz bırakır
-    const s = sunPoint();
-    await flyTo(cx, cy, s.x, s.y, 520);
-    if (phase !== 'burst') return;
-
-    // d) titrer, çevresindeki tozu içine çeker
-    await implode(s.x, s.y, 560);
-    if (phase !== 'burst') return;
-    bang(s.x, s.y);
-  };
+  const burst = () => ignite?.();
 
   const flyTo = (x0: number, y0: number, x1: number, y1: number, ms: number) =>
     new Promise<void>((res) => {
@@ -1062,7 +556,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
       ring.style.top = `${y}px`;
       ring.animate(
         [
-          { opacity: 0, transform: 'scale(4)', borderColor: 'rgba(242,138,192,.5)' },
+          { opacity: 0, transform: 'scale(4)', borderColor: 'rgba(185,198,255,.5)' },
           { opacity: 0.55, transform: 'scale(1.2)', offset: 0.6 },
           { opacity: 0, transform: 'scale(.05)' },
         ],
@@ -1075,7 +569,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
           jy = rand(-1, 1) * (0.6 + u * 2.6);
         const sz = 5 + u * 7;
         placeSpark(x + jx, y + jy, sz, sz);
-        spark.style.boxShadow = `0 0 ${6 + u * 14}px ${2 + u * 5}px #fff, 0 0 ${22 + u * 40}px ${6 + u * 14}px rgba(242,138,192,.85), 0 0 ${60 + u * 80}px ${18 + u * 30}px rgba(245,196,94,.45)`;
+        spark.style.boxShadow = `0 0 ${6 + u * 14}px ${2 + u * 5}px #fff, 0 0 ${22 + u * 40}px ${6 + u * 14}px rgba(185,198,255,.85), 0 0 ${60 + u * 80}px ${18 + u * 30}px rgba(142,162,255,.4)`;
         drawFx(now, (p) => {
           const k = Math.max(0, Math.min(1, (u - p.d) / (1 - p.d)));
           const e = Math.pow(k, 2.2 * p.v);
@@ -1098,7 +592,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
       const a = trail[i - 1],
         b = trail[i];
       const life = 1 - (now - b.t) / 260;
-      ctx.strokeStyle = `rgba(255, 214, 236, ${life * 0.9})`;
+      ctx.strokeStyle = `rgba(223, 229, 255, ${life * 0.9})`;
       ctx.lineWidth = 1 + life * 3.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1168,7 +662,6 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
   const bang = (x: number, y: number) => {
     if (phase === 'bang' || phase === 'done') return;
     phase = 'bang';
-    clearTimeout(autoTimer);
     el.classList.add('gone');
     el.style.pointerEvents = 'none';
     galaxy?.bigBang();
@@ -1182,7 +675,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
       { duration: 1100, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' },
     );
     // siyah perde, flaşın arkasında kalkar
-    el.animate([{ backgroundColor: '#040308' }, { backgroundColor: 'rgba(4,3,8,0)' }], {
+    el.animate([{ backgroundColor: '#000000' }, { backgroundColor: 'rgba(0,0,0,0)' }], {
       duration: 220,
       delay: 40,
       easing: 'ease-out',
@@ -1190,7 +683,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
     });
     el.style.background = 'transparent';
     q('.zi-stage').style.display = 'none';
-    el.querySelectorAll('.zb, .ide, .ide-mouse').forEach((x) => x.remove());
+    el.querySelectorAll('.ide, .ide-mouse').forEach((x) => x.remove());
     // şok halkaları
     const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / 50;
     [0, 110, 240].forEach((delay, i) => {
@@ -1199,7 +692,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
       ring.style.left = `${x}px`;
       ring.style.top = `${y}px`;
       if (i === 1) ring.style.borderWidth = '1px';
-      if (i === 2) ring.style.borderColor = 'rgba(242,138,192,.9)';
+      if (i === 2) ring.style.borderColor = 'rgba(185,198,255,.9)';
       el.append(ring);
       ring.animate(
         [
@@ -1238,10 +731,9 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
     }
     aborted = true;
     phase = 'burst';
-    clearTimeout(autoTimer);
     el.classList.remove('ready');
     el.classList.add('gone');
-    el.querySelectorAll('.zb, .ide, .ide-mouse').forEach((x) =>
+    el.querySelectorAll('.ide, .ide-mouse').forEach((x) =>
       x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }),
     );
     q('.zi-stage').animate(
@@ -1303,7 +795,7 @@ export function runIntro({ galaxy, lenis }: IntroOptions) {
     finish();
     return;
   }
-  (root.classList.contains('bomb') ? playBomb : root.classList.contains('term') ? play : playIde)().catch((e) => {
+  playIde().catch((e) => {
     if (!(e instanceof Aborted)) {
       console.error(e);
       skip();

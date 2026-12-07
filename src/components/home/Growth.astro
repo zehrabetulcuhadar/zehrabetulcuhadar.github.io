@@ -1,0 +1,557 @@
+---
+/*
+  Gelişim alanım: neden ve nasıl öğrendiğim, beş basamaklı bilgi ağı ve konular.
+
+  Bilgi ağı: işlemciden yazılım mimarisine beş basamak ve her birinin altındaki konular, yıldızlardan bir ağ olarak
+  çizilir (not uygulamalarındaki bağlantı grafiği gibi). Her konu bir yıldız; aynı basamaktakiler basamağın yıldızına,
+  birbiriyle ilgili olanlar da (farklı basamaklarda olsalar bile) kesik bir çizgiyle birbirine bağlıdır.
+  Hakkında yazı yazdığım konuların yıldızı parlar ve yazıya götürür; diğerleri sönüktür (sırada).
+  Veri: src/data/graph.ts. Yerleşim burada, derleme sırasında hesaplanır; tarayıcıda hesap yoktur.
+  Betik (scripts/home/main.ts → bilgi ağı) yalnızca üzerine gelinen konuyu ve bağlantılarını öne çıkarır.
+  Dar ekranda ağ çizilmez: basamaklar alt alta, konuları altlarında liste olarak durur.
+
+  Konular: gözlemevi (bkz. Observatory.astro). Halka çevrilir, gezegen merceğe gelir.
+*/
+import Arrow from './Arrow.astro';
+import Observatory from './Observatory.astro';
+import StarTitle from './StarTitle.astro';
+import type { HomeCopy } from '../../data/home';
+import { hubs, links } from '../../data/graph';
+import { postPath, type Lang, type SkyPost } from '../../data/sky';
+import { topics } from '../../data/site';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+  posts: SkyPost[];
+}
+const { t, lang, posts } = Astro.props;
+const g = t.growth;
+const used = topics.filter((tp) => posts.some((p) => p.topic === tp.id)).length;
+
+/*
+  Yerleşim: basamak yıldızları soldan sağa, bir aşağıda bir yukarıda dizilir (zikzak omurga).
+  Aşağıdakilerin konuları aşağıya, yukarıdakilerin konuları yukarıya açılır; böylece komşu basamakların
+  yazıları birbirine girmez. Konular iki kola ayrılır (sol, sağ), sıralar birbirine göre yarım adım kayıktır
+  ve uzaklaştıkça açılır: her yazının kendi satırı olur. Ölçüler 1000 x 560'lık kutuya göredir.
+*/
+const W = 1000;
+const H = 560;
+const HX = [170, 335, 500, 665, 830];
+const f1 = (v: number) => +v.toFixed(1);
+const pc = (v: number, of: number) => f1((v / of) * 100);
+const view = hubs.map((h, i) => {
+  const down = i % 2 === 0;
+  const x = HX[i];
+  const y = down ? 322 : 238;
+  const nodes = h.nodes.map((nd, k) => {
+    const right = k % 2 === 1;
+    const row = Math.floor(k / 2) + (right ? 0.5 : 0);
+    const nx = x + (right ? 1 : -1) * (62 + row * 13);
+    const ny = y + (down ? 1 : -1) * ((down ? 60 : 76) + row * 42);
+    const mine = nd.tags ? posts.filter((p) => p.tags.some((tag) => nd.tags!.includes(tag))) : [];
+    return { id: nd.id, name: nd.name[lang], x: f1(nx), y: f1(ny), post: mine[0] };
+  });
+  return { id: h.id, i, name: h.name[lang], text: h.text[lang], x, y, down, nodes };
+});
+const at = new Map(view.flatMap((h) => h.nodes.map((nd) => [nd.id, { ...nd, hub: h.i }] as const)));
+const px = (x: number) => x;
+const py = (y: number) => y;
+const spine = view.slice(1).map((b, i) => {
+  const a = view[i];
+  return { d: `M${px(a.x)} ${py(a.y)}L${px(b.x)} ${py(b.y)}`, a: a.id, b: b.id, i };
+});
+const spokes = view.flatMap((h) =>
+  h.nodes.map((nd, k) => ({ d: `M${px(h.x)} ${py(h.y)}L${px(nd.x)} ${py(nd.y)}`, a: h.id, b: nd.id, i: h.i, k })),
+);
+// basamaklar arası bağlantı: iki konu arasında, ortaya doğru hafifçe bel veren kesik çizgi
+const cross = links.flatMap(([a, b]) => {
+  const p = at.get(a);
+  const q = at.get(b);
+  if (!p || !q) return [];
+  const mx = (p.x + q.x) / 2;
+  const my = (p.y + q.y) / 2;
+  const cy = my + (50 - my) * 0.5;
+  return [{ d: `M${px(p.x)} ${py(p.y)}Q${px(mx)} ${py(cy)} ${px(q.x)} ${py(q.y)}`, a, b }];
+});
+const linked = (id: string) =>
+  links
+    .filter((l) => l.includes(id))
+    .map((l) => at.get(l[0] === id ? l[1] : l[0])?.name)
+    .filter(Boolean);
+---
+
+<section class="sec" id="gelisim" aria-labelledby="t-growth">
+  <StarTitle id="t-growth" text={g.title} {lang} />
+  <p class="lead big rise">{g.lead}</p>
+
+  <div class="graph" data-graph data-con>
+    <div class="web" aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+        {
+          spokes.map((e) => (
+            <path class="e sp" d={e.d} pathLength="1" data-a={e.a} data-b={e.b} style={`--i:${e.i};--k:${e.k}`} />
+          ))
+        }
+        {cross.map((e) => <path class="e x" d={e.d} data-a={e.a} data-b={e.b} />)}
+        {spine.map((e) => <path class="e bb" d={e.d} pathLength="1" data-a={e.a} data-b={e.b} style={`--i:${e.i}`} />)}
+      </svg>
+      {
+        view.map((h) => (
+          <>
+            <span
+              class:list={['n', 'hub', h.down ? 'up' : 'dn']}
+              data-n={h.id}
+              data-hub={h.i}
+              style={`--x:${pc(h.x, W)}%;--y:${pc(h.y, H)}%;--i:${h.i}`}
+            >
+              <i />
+              <b>
+                <small>{String(h.i + 1).padStart(2, '0')}</small>
+                {h.name}
+              </b>
+            </span>
+            {h.nodes.map((nd, k) => {
+              const Tag = nd.post ? 'a' : 'span';
+              return (
+                <Tag
+                  class:list={['n', 'sat', nd.post && 'lit']}
+                  href={nd.post ? postPath(nd.post, lang) : undefined}
+                  tabindex={nd.post ? -1 : undefined}
+                  data-n={nd.id}
+                  data-hub={h.i}
+                  style={`--x:${pc(nd.x, W)}%;--y:${pc(nd.y, H)}%;--i:${h.i};--k:${k}`}
+                >
+                  <i />
+                  <b>{nd.name}</b>
+                </Tag>
+              );
+            })}
+          </>
+        ))
+      }
+    </div>
+    <p class="key label" aria-hidden="true">
+      <span><i class="lit"></i>{g.keyLit}</span>
+      <span><i></i>{g.keyDim}</span>
+      <span><i class="dash"></i>{g.keyLink}</span>
+    </p>
+    <ol class="steps">
+      {
+        view.map((h) => (
+          <li data-step={h.i} tabindex="0">
+            <small>{String(h.i + 1).padStart(2, '0')}</small>
+            <h3>{h.name}</h3>
+            <p>{h.text}</p>
+            <ul class="subs">
+              {h.nodes.map((nd) => (
+                <li class:list={[nd.post && 'lit']}>
+                  {nd.post ? <a href={postPath(nd.post, lang)}>{nd.name}</a> : nd.name}
+                  {linked(nd.id).length > 0 && (
+                    <span class="sr">
+                      {' '}
+                      ({g.keyLink}: {linked(nd.id).join(', ')})
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <div class="why">
+    <div class="rise">
+      <h3 class="label">{g.why.h}</h3>
+      <p class="prose">{g.why.p}</p>
+    </div>
+    <div class="rise">
+      <h3 class="label">{g.how.h}</h3>
+      <p class="prose">{g.how.p}</p>
+    </div>
+  </div>
+
+  <div class="topics">
+    <div class="topics-h rise">
+      <h3 class="label">{g.topicsH}</h3>
+      <p class="label">{g.count(posts.length, used)}</p>
+    </div>
+    <p class="topics-lead rise">{g.topicsLead}</p>
+    <Observatory {t} {lang} {posts} />
+    <p class="more rise">
+      <a class="link" href="/galaksi/" data-galaxy>{g.galaxy} <Arrow /></a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .big {
+    margin-top: clamp(36px, 7vh, 80px);
+    max-width: 24ch;
+    font-size: var(--fs-big);
+    line-height: 1.14;
+  }
+
+  /* bilgi ağı */
+  .graph {
+    margin-top: clamp(40px, 7vh, 72px);
+  }
+  .web {
+    position: relative;
+    aspect-ratio: 1000 / 560;
+    text-shadow: none;
+  }
+  .web svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .e {
+    fill: none;
+    stroke: var(--star);
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    transition:
+      stroke-opacity 0.3s,
+      opacity 0.3s;
+  }
+  .sp {
+    stroke-width: 1;
+    stroke-opacity: 0.22;
+    stroke-dasharray: 1;
+  }
+  .bb {
+    stroke-width: 1.3;
+    stroke-opacity: 0.7;
+    stroke-dasharray: 1;
+  }
+  .x {
+    stroke-width: 1;
+    stroke-opacity: 0.3;
+    stroke-dasharray: 2 5;
+  }
+  .n {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    color: var(--mute);
+    text-decoration: none;
+    transition: opacity 0.3s;
+  }
+  .n i {
+    position: absolute;
+    left: calc(var(--s) / -2);
+    top: calc(var(--s) / -2);
+    width: var(--s);
+    height: var(--s);
+    background: currentColor;
+    clip-path: var(--mark);
+    transition: scale 0.4s var(--ease);
+  }
+  .n b {
+    position: absolute;
+    top: calc(var(--s) / 2 + 3px);
+    left: 0;
+    translate: -50% 0;
+    width: max-content;
+    font-weight: 300;
+    font-size: var(--fs-small);
+    line-height: 1.25;
+    /* yazının arkasından geçen çizgiler yazıya karışmasın */
+    text-shadow:
+      0 0 3px var(--bg),
+      0 0 6px var(--bg),
+      0 0 10px var(--bg);
+  }
+  .sat {
+    --s: 9px;
+  }
+  /* hakkında yazı olan konu: yıldızı parlar, yazıya götürür */
+  .sat.lit {
+    --s: 13px;
+    color: var(--fg);
+    pointer-events: auto;
+  }
+  .sat.lit::before {
+    content: '';
+    position: absolute;
+    left: -15px;
+    top: -15px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--star) 38%, transparent), transparent);
+    opacity: var(--star-glow);
+  }
+  a.sat:hover b {
+    color: var(--accent);
+  }
+  .hub {
+    --s: 22px;
+    z-index: 1;
+    color: var(--star);
+  }
+  .hub::before {
+    content: '';
+    position: absolute;
+    left: -30px;
+    top: -30px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--star) 30%, transparent), transparent);
+    opacity: var(--star-glow);
+  }
+  .hub b {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    color: var(--fg);
+    font: 300 var(--fs-h4) / 1.15 var(--display);
+  }
+  .hub.up b {
+    top: auto;
+    bottom: calc(var(--s) / 2 + 6px);
+  }
+  .hub.dn b {
+    top: calc(var(--s) / 2 + 6px);
+  }
+  .hub small {
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.14em;
+    color: var(--mute);
+  }
+  /* üzerine gelinen konu ve bağlantıları öne çıkar, gerisi geri çekilir */
+  .graph:global(.dim) .n:not(:global(.hl)) {
+    opacity: 0.28;
+  }
+  .graph:global(.dim) .e:not(:global(.hl)) {
+    opacity: 0.25;
+  }
+  .e:global(.hl) {
+    stroke-opacity: 0.95;
+  }
+  .n:global(.hl) i {
+    scale: 1.25;
+  }
+  .sat:global(.hl) {
+    color: var(--fg);
+  }
+  /* ekrana girince: omurga basamaktan basamağa çekilir, her basamağın konuları ardından açılır */
+  :global(.js .graph:not(.in)) :is(.sp, .bb) {
+    stroke-dashoffset: 1;
+  }
+  :global(.js .graph:not(.in)) :is(.n, .x) {
+    opacity: 0;
+  }
+  :global(.graph.in) .bb {
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.45, 0, 0.3, 1) calc(var(--i) * 0.45s + 0.2s);
+  }
+  :global(.graph.in) .sp {
+    transition:
+      stroke-dashoffset 0.5s cubic-bezier(0.45, 0, 0.3, 1) calc(var(--i) * 0.45s + 0.3s + var(--k) * 0.05s),
+      stroke-opacity 0.3s,
+      opacity 0.3s;
+  }
+  :global(.graph.in) .n {
+    transition: opacity 0.5s calc(var(--i) * 0.45s + var(--k, 0) * 0.05s + 0.25s);
+  }
+  :global(.graph.in.done) .n {
+    transition: opacity 0.3s;
+  }
+  :global(.graph.in) .x {
+    transition: opacity 0.8s 2.6s;
+  }
+  :global(.graph.in.done) .x {
+    transition: opacity 0.3s;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 28px;
+    margin-top: 18px;
+  }
+  .key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .key i {
+    width: 9px;
+    height: 9px;
+    background: var(--mute);
+    clip-path: var(--mark);
+  }
+  .key i.lit {
+    width: 12px;
+    height: 12px;
+    background: var(--star);
+  }
+  .key i.dash {
+    width: 26px;
+    height: 1px;
+    clip-path: none;
+    background: repeating-linear-gradient(90deg, var(--soft) 0 2px, transparent 2px 7px);
+  }
+
+  /* basamakların açıklaması: ağın altında beş sütun */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(16px, 2.2vw, 28px);
+    margin-top: clamp(26px, 4vh, 40px);
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .steps > li {
+    border-radius: 6px;
+    transition: opacity 0.3s;
+  }
+  .steps small {
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.14em;
+    color: var(--mute);
+  }
+  .steps h3 {
+    margin-top: 8px;
+    font: 300 var(--fs-h4) / 1.2 var(--display);
+  }
+  .steps p {
+    margin-top: 8px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+  }
+  .graph:global(.dim) .steps > li:not(:global(.hl)) {
+    opacity: 0.4;
+  }
+  /* geniş ekranda konular ağın kendisinde görünür; liste ekran okuyucular içindir */
+  .subs {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .why {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(28px, 6vw, 96px);
+    margin-top: clamp(64px, 10vh, 110px);
+  }
+  .why .prose {
+    margin-top: 14px;
+  }
+
+  /* konular */
+  .topics {
+    margin-top: clamp(64px, 11vh, 120px);
+  }
+  .topics-h {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .topics-lead {
+    margin-top: 18px;
+    max-width: 52ch;
+    color: var(--soft);
+  }
+  .more {
+    margin-top: clamp(30px, 5vh, 48px);
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 820px) {
+    .why {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /*
+    Dar ekran: ağ çizilmez. Basamaklar aşağıdan yukarı değil, sırayla alt alta durur; solda yıldızdan yıldıza inen
+    çizgi, her basamağın altında konuları (yazısı olanların yıldızı parlak).
+  */
+  @media (max-width: 1040px) {
+    .web,
+    .key .dash,
+    .key span:has(.dash) {
+      display: none;
+    }
+    .steps {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 30px;
+      margin-top: 22px;
+      padding: 0 0 0 30px;
+      border-top: 0;
+    }
+    .steps::before {
+      content: '';
+      position: absolute;
+      left: 6.5px;
+      top: 10px;
+      bottom: 30px;
+      width: 1px;
+      background: var(--line-2);
+    }
+    .steps > li {
+      position: relative;
+    }
+    .steps > li::before {
+      content: '';
+      position: absolute;
+      left: -31px;
+      top: 14px;
+      width: 16px;
+      height: 16px;
+      background: var(--star);
+      clip-path: var(--mark);
+    }
+    .steps h3 {
+      margin-top: 4px;
+    }
+    .subs {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 16px;
+      width: auto;
+      height: auto;
+      margin-top: 10px;
+      overflow: visible;
+      clip-path: none;
+    }
+    .subs li {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--mute);
+      font-size: var(--fs-small);
+      line-height: 1.8;
+    }
+    .subs li::before {
+      content: '';
+      flex: none;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      clip-path: var(--mark);
+    }
+    .subs li.lit {
+      color: var(--fg);
+    }
+    .subs a {
+      text-decoration-color: var(--line-2);
+      text-underline-offset: 4px;
+    }
+  }
+</style>

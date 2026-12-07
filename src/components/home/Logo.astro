@@ -1,0 +1,110 @@
+---
+/*
+  İmza: açılıştaki ZBÇ takımyıldızının kendisi (aynı veri, aynı yıldızlar: src/data/constellation.ts).
+  Sayfanın ilk gördüğün şeyi ile logo aynıdır. `only="Z"` verilirse yalnızca Z çizilir (çok küçük yerler için).
+  Favicon aynı işaretin Z'sidir (public/favicon.svg; aynı yıldızların yerleri oraya elle aktarılmıştır).
+*/
+import { HERO_OPTS, constellation } from '../../data/constellation';
+
+interface Props {
+  /** yükseklik (px) */
+  size?: number;
+  only?: 'Z';
+}
+const { size = 34, only } = Astro.props;
+const word = constellation('ZBÇ', HERO_OPTS);
+// Z'nin bittiği yer: Z ile B arasındaki boşluğun ortası
+const cut = only ? 90 : Infinity;
+const stars = word.stars.filter((s) => s.x < cut);
+const lines = word.lines.filter((l) => l.x1 < cut && l.x2 < cut);
+const maxX = Math.max(...stars.map((s) => s.x));
+const maxY = Math.max(...stars.map((s) => s.y));
+const PAD = 12;
+const w = maxX + PAD * 2;
+const h = maxY + PAD * 2;
+const f = (n: number) => +n.toFixed(1);
+---
+
+<svg
+  class="logo"
+  viewBox={`${-PAD} ${-PAD} ${f(w)} ${f(h)}`}
+  height={size}
+  width={f((size * w) / h)}
+  aria-hidden="true"
+>
+  {lines.map((l) => <line x1={f(l.x1)} y1={f(l.y1)} x2={f(l.x2)} y2={f(l.y2)} />)}
+  {
+    stars.map((s, i) => (
+      <path
+        style={`--k:${i % 5}`}
+        transform={`translate(${f(s.x)} ${f(s.y)}) scale(${f(Math.max(s.r * 5, 6.6))})`}
+        d="M0-1Q.14-.14 1 0Q.14.14 0 1Q-.14.14-1 0Q-.14-.14 0-1Z"
+      />
+    ))
+  }
+  <line
+    class="shoot"
+    pathLength="1"
+    x1={f(maxX + PAD + 20)}
+    y1={f(-PAD - 14)}
+    x2={f(maxX * 0.28)}
+    y2={f(maxY + PAD + 8)}></line>
+</svg>
+
+<style>
+  .logo {
+    display: block;
+    color: var(--fg);
+    overflow: visible;
+  }
+  line {
+    stroke: currentColor;
+    stroke-width: 3.6;
+    stroke-opacity: 0.62;
+    stroke-linecap: round;
+  }
+  line:not(.shoot) {
+    transition: stroke-opacity 0.5s var(--ease);
+  }
+  path {
+    fill: currentColor;
+    transition: filter 0.5s var(--ease) calc(var(--k) * 70ms);
+  }
+  /* kayan yıldız: logonun üstünden çapraz geçen ince bir iz; yalnızca üzerine gelince görünür */
+  .shoot {
+    stroke-width: 2.6;
+    stroke-opacity: 0;
+    stroke-dasharray: 0.3 1;
+    stroke-dashoffset: 0.3;
+  }
+  /* üzerine gelince: çizgiler belirginleşir, yıldızlar sırayla parlar, bir yıldız kayar */
+  :global(a:hover) > .logo line:not(.shoot),
+  :global(a:focus-visible) > .logo line:not(.shoot) {
+    stroke-opacity: 0.9;
+  }
+  :global(a:hover) > .logo path,
+  :global(a:focus-visible) > .logo path {
+    filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(a:hover) > .logo .shoot {
+      animation: logo-shoot 0.9s cubic-bezier(0.3, 0, 0.5, 1) 0.15s;
+    }
+  }
+  @keyframes logo-shoot {
+    0% {
+      stroke-opacity: 0;
+      stroke-dashoffset: 0.3;
+    }
+    15% {
+      stroke-opacity: 0.95;
+    }
+    80% {
+      stroke-opacity: 0.6;
+    }
+    100% {
+      stroke-opacity: 0;
+      stroke-dashoffset: -1;
+    }
+  }
+</style>

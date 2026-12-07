@@ -37,13 +37,28 @@ const fmt = (d: string) =>
   jsonld={homeLd}
 >
   <div class="rd-wrap">
+    <!-- dallı ağaç: her gezegen gövdeden ayrılan bir dal; bulunduğun gezegenin yazıları altında açılır (stil: reader.css) -->
     <aside class="rd-toc" aria-label={en ? 'Planets' : 'Gezegenler'}>
       <p>{en ? 'Planets' : 'Gezegenler'}</p>
       <ol>
         {
           groups.map((g) => (
-            <li>
-              <a href={`#${g.t.id}`}>{g.t.name}</a>
+            <li style={`--bm-on:${g.t.color}`}>
+              <a class="bm-top" href={`#${g.t.id}`}>
+                {g.t.name}
+                <small>{g.list.length}</small>
+              </a>
+              <div class="bm-kids">
+                <ul>
+                  {g.list.map((p) => (
+                    <li>
+                      <a href={postPath(p, lang)} data-tip={p.title[lang]}>
+                        {p.title[lang]}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </li>
           ))
         }
@@ -85,7 +100,7 @@ const fmt = (d: string) =>
             </section>
           ))
         }
-        <p class="rd-sign">Zero ✦</p>
+        <p class="rd-sign">ZBÇ ✦</p>
       </article>
     </main>
   </div>

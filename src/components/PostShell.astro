@@ -29,9 +29,10 @@ const en = lang === 'en';
 <Base {title} {description} {lang} {alternates} {jsonld} {type} {published} {tags}>
   <div class="rd-page" style={`--tone:${tone}`}>
     <header class="rd-bar">
-      <a class="rd-back" href="/galaksi/">
+      <!-- geri bağlantısı: betik yokken ana sayfaya gider; betik, ziyaretçinin geldiği yere (ana sayfa, galaksi, tüm yazılar) çevirir -->
+      <a class="rd-back" href={en ? '/en/' : '/'} data-back>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"></path></svg>
-        {en ? 'To the galaxy' : 'Galaksiye git'}
+        <span data-back-label>{en ? 'Home' : 'Ana sayfa'}</span>
       </a>
       <span class="rd-crumb"><i aria-hidden="true"></i><span>{crumb}</span></span>
       <a class="rd-other" href={other} hreflang={en ? 'tr' : 'en'} lang={en ? 'tr' : 'en'}
@@ -40,7 +41,9 @@ const en = lang === 'en';
     </header>
     <slot />
     <footer class="rd-foot">
-      <a href="/">Learning Galaxy <em>by Zero</em></a>
+      <a href={en ? '/en/' : '/'}>{en ? 'Home' : 'Ana sayfa'}</a>
+      <span>·</span>
+      <a href="/galaksi/" data-galaxy-link>{en ? 'Galaxy' : 'Galaksi'}</a>
       <span>·</span>
       <a href={en ? '/en/posts/' : '/yazilar/'}>{en ? 'All posts' : 'Tüm yazılar'}</a>
       <span>·</span>
@@ -53,6 +56,84 @@ const en = lang === 'en';
     try {
       if (lang === 'en' && !localStorage.getItem('lang')) localStorage.setItem('lang', 'en');
     } catch (e) {}
+    // Geri bağlantısı ziyaretçiyi geldiği yere götürür: ana sayfa, galaksi ya da tüm yazılar.
+    // Geliş yeri sekme boyunca hatırlanır (sessionStorage 'zero-from'); yazıdan yazıya geçince değişmez.
+    // Geldiği sayfa bir önceki adımsa tarayıcının geri adımı kullanılır: sayfa bellekten, bırakıldığı yerden açılır
+    // (galaksi baştan yüklenmez). Galaksiye dönüşte açılış oynamaz (işaret: 'zero-back', bkz. components/Intro.astro).
+    (function () {
+      var back = document.querySelector('[data-back]');
+      if (!back) return;
+      var en = lang === 'en';
+      var isList = /^\/(yazilar|en\/posts)\/?$/.test(location.pathname);
+      var ref = '';
+      try {
+        if (document.referrer.indexOf(location.origin) === 0) ref = new URL(document.referrer).pathname;
+      } catch (err) {}
+      var kind = function (p) {
+        if (/^\/(en\/)?$/.test(p)) return 'home';
+        if (/^\/(galaksi|en\/galaxy)\/?$/.test(p)) return 'galaxy';
+        if (/^\/(yazilar|en\/posts)\/?$/.test(p)) return 'list';
+        return '';
+      };
+      var from = '';
+      try {
+        from = sessionStorage.getItem('zero-from') || '';
+        var k = kind(ref);
+        // listeye gelince asıl geliş yeri (ana sayfa ya da galaksi) korunur; liste yalnızca yazı sayfası için hedeftir
+        if (k === 'home' || k === 'galaxy') sessionStorage.setItem('zero-from', (from = k));
+        else if (!ref) sessionStorage.removeItem('zero-from'), (from = '');
+      } catch (err) {}
+      var target = !isList && kind(ref) === 'list' ? 'list' : from === 'galaxy' ? 'galaxy' : 'home';
+      var to = {
+        home: [en ? '/en/' : '/', en ? 'Home' : 'Ana sayfa'],
+        galaxy: ['/galaksi/', en ? 'To the galaxy' : 'Galaksiye git'],
+        list: [en ? '/en/posts/' : '/yazilar/', en ? 'All posts' : 'Tüm yazılar'],
+      }[target];
+      back.setAttribute('href', to[0]);
+      back.querySelector('[data-back-label]').textContent = to[1];
+      var quiet = function () {
+        try {
+          sessionStorage.setItem('zero-back', '1');
+        } catch (err) {}
+      };
+      back.addEventListener('click', function (e) {
+        if (target === 'galaxy') quiet();
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        if (history.length > 1 && kind(ref) === target) {
+          e.preventDefault();
+          history.back();
+        }
+      });
+      var g = document.querySelector('[data-galaxy-link]');
+      if (g) g.addEventListener('click', quiet);
+    })();
+    // yandaki ağaç: ekranda bulunduğun başlığın satırı işaretlenir (çizgi oraya kadar izlenir)
+    (function () {
+      var links = [].slice.call(document.querySelectorAll('.rd-toc a[href^="#"]'));
+      var heads = links
+        .map(function (a) {
+          return document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)));
+        })
+        .filter(Boolean);
+      if (!heads.length) return;
+      var tick = 0;
+      var mark = function () {
+        tick = 0;
+        var cur = 0;
+        for (var i = 0; i < heads.length; i++) if (heads[i].getBoundingClientRect().top < innerHeight * 0.35) cur = i;
+        links.forEach(function (a, i) {
+          a.classList.toggle('on', i === cur);
+        });
+      };
+      addEventListener(
+        'scroll',
+        function () {
+          if (!tick) tick = requestAnimationFrame(mark);
+        },
+        { passive: true },
+      );
+      mark();
+    })();
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-rd-copy]');
       if (!b) return;

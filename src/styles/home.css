@@ -1,0 +1,585 @@
+/*
+  Ana sayfanın ortak stilleri: renkler, yazı, bölüm iskeleti, takımyıldız yazısı.
+  Bileşene özel stiller bileşenin kendi dosyasındadır (src/components/home/).
+
+  Gökyüzünün üç saati var; html[data-sky] ile seçilir:
+  - night (gece): simsiyah gök, beyaz yıldızlar.
+  - dusk (gün batımı): sayfanın başında akşamüstü mavisi; aşağı indikçe gün batımının renkleri açılır,
+    çatıda güneş batar, ay ve ilk yıldızlar belirir.
+  - day (gündüz): mavi gök, bulutlar ve kuşlar; yıldız yoktur (yazıların işareti kuştur).
+  Mevsim html[data-season] ile gelir (Türkiye'nin mevsimi ya da panelden seçilen; bkz. scripts/home/env.ts)
+  ve her saatte görünür; tutulma günlerinde html[data-eclipse] eklenir.
+  Renk kuralı: yazı ve yıldızlar nötr (beyaz ya da mürekkep), tek vurgu rengi (--accent) bağlantılarda.
+*/
+@view-transition {
+  navigation: auto;
+}
+/* tutulmanın neresindeyiz: -1 başlıyor, 0 en büyük an, 1 bitiyor (env.ts yazar); tutulma yokken ay kadrajın dışında */
+@property --ecl {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: -3;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --fg: #eef0f5;
+  --soft: #b4bac8;
+  --mute: #8a92a3;
+  --line: rgb(255 255 255 / 0.1);
+  --line-2: rgb(255 255 255 / 0.22);
+  --accent: #b9c6ff;
+  --veil: rgb(0 0 0 / 0.88);
+  /* yıldızların ve takımyıldız çizgilerinin rengi; ışıltı gündüz kapanır */
+  --star: #fff;
+  --star-glow: 1;
+  /* gökyüzü: sayfanın başındaki ve çatıya yaklaşırkenki hâli (ikisi arasında kaydırdıkça geçilir) */
+  --sky-a: #000;
+  --sky-b: linear-gradient(180deg, #000 0%, #02040b 55%, #070c1c 100%);
+  --shade: none;
+  /* küçük işaretler (liste, form, menü): gece ve gün batımında dört köşeli yıldız, gündüz kanat açmış bir kuş */
+  --mark: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+  /* odaklanılan alanın altından geçen iz ve düğme: temaya göre değişir */
+  --trail: linear-gradient(90deg, transparent, #fff 70%, var(--accent));
+  --btn-bg: var(--fg);
+  --btn-fg: var(--bg);
+  /* seçilen metnin zemini: vurgu renginin saydam hâli (yazı kendi renginde kalır) */
+  --select: rgb(185 198 255 / 0.3);
+  /* kartların ve panellerin zemini: arkadaki yıldızlar yazıya karışmasın */
+  --card: #0b0e17;
+
+  /*
+    Yazı boyutu ölçeği: sayfadaki bütün yazılar bu altı basamaktan birini kullanır (ara değer yok).
+    etiket (büyük harfli küçük başlık, tarih) · küçük (yardımcı satır) · gövde · alt başlık · başlık · büyük cümle.
+    Takımyıldız başlıkları ayrıdır (--cap).
+  */
+  --fs-label: 12px;
+  --fs-small: 14.5px;
+  --fs-body: 17px;
+  --fs-h4: clamp(19px, 1.7vw, 22px);
+  --fs-h3: clamp(24px, 2.7vw, 34px);
+  --fs-big: clamp(30px, 4vw, 50px);
+
+  --display: 'Texturina', 'Texturina Fallback', Georgia, 'Times New Roman', serif;
+  --text: var(--display);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --page: min(1120px, 100% - 2 * var(--gutter));
+  --gutter: clamp(20px, 5vw, 56px);
+}
+:root[data-sky='dusk'] {
+  --bg: #16264a;
+  --fg: #fff8ef;
+  --soft: #ecdfd6;
+  --mute: #d5cbc9;
+  --line: rgb(255 240 225 / 0.16);
+  --line-2: rgb(255 240 225 / 0.32);
+  --accent: #ffd9a8;
+  --veil: rgb(14 27 60 / 0.9);
+  --star: #fff6ea;
+  /* sayfanın başı: akşamüstü. Gök hâlâ mavi, ufukta ilk sıcaklık */
+  --sky-a: linear-gradient(180deg, #101f44 0%, #1a3160 40%, #2c4878 70%, #4c5d88 88%, #77708a 100%);
+  /* çatıya varınca: gün batımı. Sıcak renkler ekranın alt yarısını tutar */
+  --sky-b: linear-gradient(
+    180deg,
+    #0b1634 0%,
+    #1c2a52 24%,
+    #46405c 44%,
+    #8f4a4c 62%,
+    #c85f37 79%,
+    #e98a3c 92%,
+    #f6ab55 100%
+  );
+  /* aydınlık gökte yazı okunaklı kalsın */
+  --shade: 0 1px 2px rgb(9 14 34 / 0.35), 0 1px 16px rgb(9 14 34 / 0.6);
+  --trail: linear-gradient(90deg, transparent, #ffb36b 60%, #ffe2b0);
+  --btn-bg: linear-gradient(100deg, #ffe0b4, #ffa869);
+  --btn-fg: #2a1b24;
+  --select: rgb(255 179 107 / 0.4);
+  --card: #1b2a52;
+}
+:root[data-sky='day'] {
+  color-scheme: light;
+  --bg: #b9d6ee;
+  --fg: #101a2c;
+  --soft: #2b3a52;
+  --mute: #3d4e68;
+  --line: rgb(16 26 44 / 0.16);
+  --line-2: rgb(16 26 44 / 0.34);
+  --accent: #1f3aa8;
+  --veil: rgb(143 191 233 / 0.9);
+  --star: #17305c;
+  --star-glow: 0;
+  --sky-a: linear-gradient(180deg, #8fbfe9 0%, #b5d6f0 48%, #dcecf7 100%);
+  --sky-b: linear-gradient(180deg, #a3c9ea 0%, #cfe2f0 52%, #f3ede2 100%);
+  --mark: polygon(0 34%, 26% 22%, 50% 44%, 74% 22%, 100% 34%, 76% 38%, 50% 72%, 24% 38%);
+  --trail: linear-gradient(90deg, transparent, var(--accent));
+  --btn-bg: #1b2f6e;
+  --btn-fg: #fff;
+  --select: rgb(31 58 168 / 0.2);
+  --card: #f4f8fc;
+}
+:root[data-sky='day'][data-season='autumn'] {
+  --sky-a: linear-gradient(180deg, #93bbdc 0%, #bfd6e8 50%, #ebe9de 100%);
+  --sky-b: linear-gradient(180deg, #a6c4dd 0%, #d6dfe2 52%, #f5e6cf 100%);
+}
+/* kışın gündüz göğü kapalıdır: gri gök, kar; güneş görünmez */
+:root[data-sky='day'][data-season='winter'] {
+  --bg: #bccad8;
+  --veil: rgb(157 177 198 / 0.9);
+  --card: #f1f4f7;
+  --sky-a: linear-gradient(180deg, #9db1c6 0%, #bfcddb 50%, #dfe6ec 100%);
+  --sky-b: linear-gradient(180deg, #a9b9cb 0%, #cdd7e1 52%, #ecebe6 100%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  /* yatay taşma olmaz (yıldız ipuçları gibi kenara yakın öğeler sayfayı genişletmesin) */
+  overflow-x: clip;
+  background: var(--bg);
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  color: var(--fg);
+  font: 300 var(--fs-body) / 1.7 var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  text-shadow: var(--shade);
+}
+::selection {
+  background: var(--select);
+  color: var(--fg);
+  text-shadow: none;
+}
+a {
+  color: inherit;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+}
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* yalnızca gündüz göğünde ya da yalnızca onun dışında görünen parçalar */
+.when-day,
+[data-sky='day'] .not-day {
+  display: none;
+}
+.not-day,
+[data-sky='day'] .when-day {
+  display: inline-flex;
+}
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -80px;
+  z-index: 50;
+  padding: 10px 16px;
+  background: var(--fg);
+  color: var(--bg);
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 500;
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* sabit gökyüzü tuvali: yıldızlar ve mevsim parçacıkları (Web Worker çizer); rengi SkyBackdrop verir */
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* gökyüzü tek parçadır: yazı yıldızları açılıştan çatıya kadar bu kabın içinde durur */
+.page {
+  position: relative;
+}
+
+/* küçük büyük harfli etiket: bölüm içi başlıklar, tarih, sayaç */
+.label {
+  font: 500 var(--fs-label) / 1.4 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.lead {
+  font: 300 var(--fs-h3) / 1.24 var(--display);
+  text-wrap: balance;
+}
+.prose {
+  color: var(--soft);
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+.prose + .prose {
+  margin-top: 1.1em;
+}
+
+/* ince çizgili bağlantı: altı, üzerine gelince soldan sağa bir yıldız izi gibi çizilir */
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding-block: 4px;
+  text-decoration: none;
+  color: var(--fg);
+  background: linear-gradient(90deg, transparent, var(--accent)) no-repeat 0 100% / 0 1px;
+  box-shadow: 0 1px 0 var(--line-2);
+  transition:
+    background-size 0.5s var(--ease),
+    color 0.3s;
+}
+.link:hover,
+.link:focus-visible {
+  background-size: 100% 1px;
+  color: var(--accent);
+}
+/*
+  Ok (components/home/Arrow.astro): ince bir çizgi ve ucunda küçük bir yıldız (gündüz: kuş).
+  Bağlantının üzerine gelince çizgi uzar, yıldız döner.
+*/
+.arw {
+  flex: none;
+  align-self: center;
+  width: 2.1em;
+  height: 0.75em;
+  overflow: visible;
+  transition: translate 0.5s var(--ease);
+}
+.arw-l {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.arw-s {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    rotate 0.7s var(--ease),
+    scale 0.5s var(--ease);
+}
+.arw-b {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+a:hover .arw,
+a:focus-visible .arw,
+button:hover .arw {
+  translate: 5px 0;
+}
+a:hover .arw-s,
+a:focus-visible .arw-s,
+button:hover .arw-s {
+  rotate: 90deg;
+  scale: 1.3;
+}
+
+/* bölüm iskeleti */
+.sec {
+  width: var(--page);
+  margin-inline: auto;
+  padding-block: clamp(56px, 9vh, 110px);
+}
+.sec-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 6vw, 96px);
+  margin-top: clamp(36px, 7vh, 80px);
+}
+@media (max-width: 820px) {
+  .sec-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+  Takımyıldız yazısı (components/home/Constellation.astro): başlıklar ve açılıştaki ZBÇ.
+  Şekil hazır SVG'dir; burada yalnızca çizilme animasyonu var:
+  ekrana girince (.in) çizgiler sırayla çekilir, her çizgi vardığı yıldızı parlatır.
+  Betik yoksa ya da hareket azaltılmışsa şekil çizilmiş hâliyle durur.
+*/
+.star-title {
+  --cap: clamp(30px, 6.2vw, 68px);
+  --sw: 1.5;
+  --sr: 4.4;
+  margin-bottom: clamp(26px, 5vh, 56px);
+}
+.con {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--cap) * 0.5);
+  margin-inline: calc(var(--cap) * -0.14);
+  color: var(--star);
+  text-shadow: none;
+}
+.con svg {
+  height: calc(var(--cap) * 1.68);
+  overflow: visible;
+  flex: none;
+}
+.cl {
+  stroke: currentColor;
+  stroke-width: var(--sw);
+  stroke-linecap: round;
+  stroke-opacity: 0.58;
+  stroke-dasharray: 1;
+}
+.cs {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cs path {
+  fill: currentColor;
+  scale: var(--sr);
+}
+.cs .cg {
+  fill: url(#post-halo);
+  opacity: var(--star-glow);
+  scale: calc(var(--sr) * 2.4);
+}
+.js .con:not(.in) .cl {
+  stroke-dashoffset: 1;
+}
+.js .con:not(.in) .cs {
+  opacity: 0;
+}
+.con.in .cl {
+  transition: stroke-dashoffset var(--dur) cubic-bezier(0.45, 0, 0.3, 1) var(--at);
+}
+.con.in .cs {
+  animation: con-flare 1s var(--ease) var(--at) both;
+}
+.con.in .cs path {
+  animation: con-twinkle 3.2s ease-in-out calc(var(--at) + 1.2s + var(--tw)) infinite alternate;
+}
+@keyframes con-flare {
+  0% {
+    opacity: 0;
+    scale: 0.1;
+  }
+  30% {
+    opacity: 1;
+    scale: 2.1;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes con-twinkle {
+  to {
+    opacity: 0.55;
+  }
+}
+/* gündüz yıldız görünmez: başlıklar noktadan noktaya çekilen mürekkep çizgileri olur */
+[data-sky='day'] .cs path {
+  display: none;
+}
+[data-sky='day'] .cs .cg {
+  fill: currentColor;
+  opacity: 1;
+  scale: calc(var(--sr) * 0.4);
+}
+[data-sky='day'] .cl {
+  stroke-opacity: 0.8;
+}
+@media (max-width: 600px) {
+  .star-title {
+    --sw: 1.8;
+    --sr: 5;
+  }
+}
+
+/* içerik, ekrana girerken hafifçe yükselir: kaydırmaya bağlı CSS animasyonu (JavaScript yok) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise linear both;
+    }
+    /* zaman çizgisi ayrı kuralda durur: küçültücü ikisini tek `animation` kısaltmasında birleştirince tarayıcı kuralı tanımıyor */
+    :root .rise {
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        translate: 0 34px;
+      }
+    }
+  }
+}
+
+/* gökyüzünün saati değişirken: yeni görüntü düğmeden büyüyen bir daireyle açılır (View Transitions) */
+.vt-sky::view-transition-old(root),
+.vt-sky::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.vt-sky::view-transition-new(root) {
+  animation: sky-open 0.85s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes sky-open {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 0));
+  }
+}
+
+/*
+  Galaksiye geçiş. Tarayıcı sayfalar arası View Transitions destekliyorsa perde yoktur: galaksi sayfası,
+  teleskobun merceğinin olduğu yerden daire olarak açılır (bkz. layouts/Base.astro ve styles/global.css → from-roof).
+  Desteklemiyorsa mercek büyüyerek ekranı kaplar (aşağıdaki perde: içinde galaksinin göğü), sonra sayfa değişir.
+*/
+.lens {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background:
+    radial-gradient(1px 1px at 22% 30%, #fff 50%, transparent),
+    radial-gradient(1px 1px at 68% 18%, #fff 50%, transparent),
+    radial-gradient(1.5px 1.5px at 78% 62%, #dfe6ff 50%, transparent),
+    radial-gradient(1px 1px at 36% 74%, #fff 50%, transparent),
+    radial-gradient(1.5px 1.5px at 52% 44%, #ffe9d6 50%, transparent),
+    radial-gradient(1px 1px at 12% 58%, #fff 50%, transparent),
+    radial-gradient(1px 1px at 88% 36%, #fff 50%, transparent),
+    radial-gradient(60vmax 60vmax at 50% 50%, #1b1836, #0a0914 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+  Tutulma (scripts/home/eclipse.ts).
+  Tam ay tutulmasında sayfanın vurgu rengi de ayla birlikte bakıra çalar.
+*/
+:root[data-ecl-total][data-eclipse='lunar'] {
+  --accent: #f0a27c;
+  --trail: linear-gradient(90deg, transparent, #d0703f 60%, #f6c3a4);
+  --select: rgb(208 112 63 / 0.4);
+}
+/* gökyüzünün saati tutulma için değişirken: yavaş, düz bir geçiş (ışık çekilir ve geri gelir) */
+.vt-ecl::view-transition-old(root),
+.vt-ecl::view-transition-new(root) {
+  animation-duration: 1.4s;
+}
+/* canlandırma sırasında altta olanları anlatan satır */
+.ecl-cap {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(560px, 100vw - 2 * var(--gutter));
+  padding: 12px 10px 12px 18px;
+  translate: -50% 0;
+  color: var(--fg);
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(10px);
+  animation: cap-in 0.6s var(--ease) both;
+  view-transition-name: ecl-cap;
+}
+@keyframes cap-in {
+  from {
+    opacity: 0;
+    translate: -50% 14px;
+  }
+}
+.ecl-cap i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 68% 40%, var(--card) 0 52%, transparent 54%), var(--fg);
+}
+.ecl-cap.ecl-lunar i {
+  background: radial-gradient(circle at 42% 40%, #d0703f, #7c2f1d);
+}
+.ecl-cap p {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ecl-cap small {
+  font: 500 var(--fs-label) / 1.3 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.ecl-cap span {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.ecl-cap button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font: 300 var(--fs-h4) / 1 var(--text);
+  color: var(--soft);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ecl-cap button:hover {
+  color: var(--fg);
+}

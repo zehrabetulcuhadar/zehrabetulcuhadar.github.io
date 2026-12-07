@@ -36,7 +36,7 @@ const bell = (a: number, b: number, c: number, d: number, x: number) => sm(a, b,
 const isEN = () => document.documentElement.lang === 'en';
 
 const INK = '#2A1B33';
-const SANS = '"Winky Sans", system-ui, sans-serif';
+const SANS = '"Texturina", Georgia, serif';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 const SERIF = 'Georgia, "Times New Roman", serif';
 

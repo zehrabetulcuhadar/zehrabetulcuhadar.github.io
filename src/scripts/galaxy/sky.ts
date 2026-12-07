@@ -126,16 +126,18 @@ const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random
  * Kameraya yaklaşan taneler ve puslar sönerek kaybolur; gezegenlerin önünü kapatmaz.
  */
 export function createDust(parent: THREE.Object3D) {
-  const warm = new THREE.Color('#FFD9A0'),
-    rose = new THREE.Color('#F28AC0'),
-    violet = new THREE.Color('#9A8CF5'),
-    teal = new THREE.Color('#6FD8D0'),
+  // gerçek sarmal galaksi renkleri: sarımsı çekirdek, krem-beyaz iç kollar, mavimsi-beyaz dış kollar;
+  // pembe yalnızca kollardaki küçük yıldız doğum bölgelerinde (H II) görünür
+  const warm = new THREE.Color('#FFD7A2'),
+    cream = new THREE.Color('#F6EEE2'),
+    blue = new THREE.Color('#B4C8F4'),
+    pale = new THREE.Color('#8FA9E6'),
+    hii = new THREE.Color('#F49AB4'),
     white = new THREE.Color('#FFFFFF');
   const tint = (t: number, out: THREE.Color) => {
-    // merkez sıcak, dışa doğru pembe, mor, en dışta hafif turkuaz
-    if (t < 0.3) out.copy(warm).lerp(rose, t / 0.3);
-    else if (t < 0.7) out.copy(rose).lerp(violet, (t - 0.3) / 0.4);
-    else out.copy(violet).lerp(teal, ((t - 0.7) / 0.3) * 0.7);
+    if (t < 0.28) out.copy(warm).lerp(cream, t / 0.28);
+    else if (t < 0.65) out.copy(cream).lerp(blue, (t - 0.28) / 0.37);
+    else out.copy(blue).lerp(pale, ((t - 0.65) / 0.35) * 0.8);
     return out;
   };
   const armPoint = (arm: number, t: number, out: THREE.Vector3) => {
@@ -211,7 +213,7 @@ export function createDust(parent: THREE.Object3D) {
   const clumps = Array.from({ length: 46 }, (_, i) => {
     const t = Math.pow(Math.random(), 0.8);
     armPoint(i % 2, t, v);
-    return { x: v.x + gauss() * 1.4, z: v.z + gauss() * 1.4, s: 0.7 + Math.random() * 1.9, t };
+    return { x: v.x + gauss() * 1.4, z: v.z + gauss() * 1.4, s: 0.7 + Math.random() * 1.9, t, hii: t > 0.25 && Math.random() < 0.3 };
   });
 
   /* 1 + 2) taneler */
@@ -225,6 +227,7 @@ export function createDust(parent: THREE.Object3D) {
     for (let i = 0; i < N; i++) {
       const kind = Math.random();
       let t: number, x: number, z: number;
+      let pink = false;
       if (kind < 0.46) {
         // sarmal kol: kolun eksenine yakın yoğun, dışa doğru seyrek
         t = Math.pow(Math.random(), 0.75);
@@ -235,6 +238,7 @@ export function createDust(parent: THREE.Object3D) {
       } else if (kind < 0.76) {
         const k = clumps[(Math.random() * clumps.length) | 0];
         t = k.t;
+        pink = k.hii && Math.random() < 0.55;
         x = k.x + gauss() * k.s;
         z = k.z + gauss() * k.s;
       } else if (kind < 0.86) {
@@ -255,6 +259,7 @@ export function createDust(parent: THREE.Object3D) {
       const r = Math.hypot(x, z);
       pos.setXYZ(i, x, gauss() * (0.28 + 0.9 * Math.exp(-r / 7)), z);
       tint(Math.min(1, t + gauss() * 0.12), c);
+      if (pink) c.lerp(hii, 0.75);
       // çoğu sönük, birkaçı parlak ve beyaza yakın
       const bright = Math.pow(Math.random(), 3.2);
       c.lerp(white, bright * 0.7).multiplyScalar(0.28 + bright * 0.9 + Math.random() * 0.25);

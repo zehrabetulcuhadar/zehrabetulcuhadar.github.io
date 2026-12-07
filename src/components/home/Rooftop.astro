@@ -1,0 +1,2013 @@
+---
+/*
+  Sayfanın sonu: çatı katı. Sayfa baştan sona sade kaldığı için ayrıntı burada toplanır; footer'ın kendisi budur.
+  Yukarıdan aşağı: gökyüzündeki davet → çatı sahnesi → binanın cephesi (telif, bağlantılar, sayfanın nasıl yapıldığı).
+  Sahne tek bir SVG'dir ve elle çizilmiştir; renkleri gökyüzünün saatine göre değişir (CSS değişkenleri).
+  Gün batımında güneş, footer ekrana girdikçe şehrin arkasında batar ve ay belirir (kaydırmaya bağlı CSS animasyonu).
+  Sahne hiçbir yerden kırpılmaz: geniş ekranda tamamı görünür, dar ekranda yalnızca yanlardan taşar.
+
+  Sahnedekiler: arkada şehrin silueti, parapet duvarında yürüyen kedi Bellatrix, kilimde yatan köpek Sirius
+  (üzerlerine gelince ya da dokununca adları görünür), çatı çıkışının duvarında ZBÇ, renkli ampuller,
+  masada dizüstü ve çay, siyah gitar, güneş enerjisi deposu.
+  Zehra gökyüzünün saatine göre başka bir yerdedir: gece teleskobun başında, gün batımında koltukta
+  (kucağında bilgisayar, karşısında batan güneş), gündüz hamakta kitap okurken; kışın gündüz koltukta, dizinde battaniye.
+  Mevsim de çatıya yansır (html[data-season]; sınıflar: .sp ilkbahar, .su yaz, .au sonbahar, .wi kış):
+  ilkbaharda saksılar çiçek açar, yazın sardunyalar, limonata ve şemsiye, sonbaharda dökülen yapraklar ve balkabağı,
+  kışın kar, kardan adam ve buz sarkıtları. Zehra'nın kıyafetinin rengi de mevsime göre değişir.
+  Teleskop bir bağlantıdır: galaksiye götürür.
+*/
+import Arrow from './Arrow.astro';
+import { stack, type HomeCopy } from '../../data/home';
+import type { Lang } from '../../data/sky';
+import { listPath } from '../../data/sky';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+}
+const { t, lang } = Astro.props;
+
+/** Sabit tohumlu rastgele sayı: siluet her derlemede aynı çıkar. */
+let seed = 54;
+const rnd = () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+
+// Şehir silueti: iki sıra bina. Her binanın birkaç penceresi yanar.
+interface Block {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  wins: { x: number; y: number; on: boolean; blink: boolean }[];
+}
+const BASE = 472;
+function row(minH: number, maxH: number, minW: number, maxW: number, skip: [number, number][]): Block[] {
+  const out: Block[] = [];
+  let x = -20;
+  while (x < 1620) {
+    const w = Math.round(minW + rnd() * (maxW - minW));
+    const h = Math.round(minH + rnd() * (maxH - minH));
+    const hide = skip.some(([a, b]) => x + w > a && x < b);
+    const wins: Block['wins'] = [];
+    if (!hide)
+      for (let wy = BASE - h + 12; wy < BASE - 14; wy += 15)
+        for (let wx = x + 7; wx < x + w - 9; wx += 12)
+          wins.push({ x: wx, y: wy, on: rnd() < 0.2, blink: rnd() < 0.05 });
+    if (!hide) out.push({ x, y: BASE - h, w, h, wins });
+    x += w + (rnd() < 0.3 ? Math.round(rnd() * 14) : 0);
+  }
+  return out;
+}
+const far = row(50, 130, 46, 96, [
+  [170, 350],
+  [1250, 1340],
+]);
+const mid = row(24, 78, 60, 130, [[1262, 1326]]);
+
+// Renkli ampuller: çatı çıkışındaki direkten sağdaki direğe sarkan tel
+const A = { x: 700, y: 172 };
+const B = { x: 1322, y: 160 };
+const C = { x: 1010, y: 262 };
+const onWire = (k: number) => ({
+  x: (1 - k) * (1 - k) * A.x + 2 * (1 - k) * k * C.x + k * k * B.x,
+  y: (1 - k) * (1 - k) * A.y + 2 * (1 - k) * k * C.y + k * k * B.y,
+});
+const bulbColors = ['#f28ac0', '#6cc5ee', '#8fd694', '#b79bf5', '#f2766b', '#4fc7b8'];
+const bulbs = Array.from({ length: 17 }, (_, i) => ({
+  ...onWire((i + 0.6) / 17.2),
+  c: bulbColors[i % bulbColors.length],
+  d: ((i * 0.37) % 2.6).toFixed(2),
+}));
+
+// Çamaşır ipi: bacadan çatı çıkışına sarkan tel. Çamaşırlar telin üstündeki iki noktadan (mandallardan) asılır.
+const L0 = { x: 150, y: 350 };
+const L1 = { x: 500, y: 262 };
+const LC = { x: 320, y: 392 };
+const onLine = (k: number) => ({
+  x: (1 - k) * (1 - k) * L0.x + 2 * (1 - k) * k * LC.x + k * k * L1.x,
+  y: (1 - k) * (1 - k) * L0.y + 2 * (1 - k) * k * LC.y + k * k * L1.y,
+});
+const r1 = (v: number) => +v.toFixed(1);
+/** from..to: telin neresinde asılı (0 baca, 1 çatı çıkışı) · drop: boyu · cut: alt kenarın biçimi */
+const laundry = [
+  { cls: 'c1', from: 0.13, to: 0.27, drop: 50, cut: 'flat' },
+  { cls: 'c2', from: 0.36, to: 0.47, drop: 38, cut: 'point' },
+  { cls: 'c3', from: 0.57, to: 0.72, drop: 44, cut: 'flat' },
+].map((c) => {
+  const a = onLine(c.from);
+  const b = onLine(c.to);
+  const mid = { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + c.drop };
+  // kumaş mandalların altından düz aşağı sarkar (yer çekimi); üst kenarı teli izler
+  const d =
+    c.cut === 'point'
+      ? `M${r1(a.x)} ${r1(a.y + 1)}L${r1(b.x)} ${r1(b.y + 1)}L${r1(b.x + 2)} ${r1(b.y + c.drop - 8)}L${r1(mid.x)} ${r1(mid.y)}L${r1(a.x - 2)} ${r1(a.y + c.drop - 8)}Z`
+      : `M${r1(a.x)} ${r1(a.y + 1)}L${r1(b.x)} ${r1(b.y + 1)}L${r1(b.x - 1)} ${r1(b.y + c.drop)}L${r1(a.x + 1)} ${r1(a.y + c.drop)}Z`;
+  const pegs = `M${r1(a.x + 3)} ${r1(a.y - 4)}v10M${r1(b.x - 3)} ${r1(b.y - 4)}v10`;
+  return { cls: c.cls, d, pegs };
+});
+
+// İsim etiketleri: kedi ve köpeğin üstünde açılan küçük kutular (genişlik metnin uzunluğuna göre)
+const nameTag = (name: string, note: string) => ({ name, note, w: Math.max(96, Math.round(note.length * 5.9) + 28) });
+const catTag = nameTag('Bellatrix', t.roof.cat);
+const dogTag = nameTag('Sirius', t.roof.dog);
+
+// Sonbaharda dökülen yapraklar: yer, dönüş, boy ve renk
+const fallen = [
+  [232, 552, 20, 1, 0],
+  [300, 571, -40, 1.2, 1],
+  [352, 556, 70, 0.9, 2],
+  [452, 583, 10, 1.1, 0],
+  [540, 562, -70, 1, 1],
+  [742, 574, 35, 1.1, 2],
+  [884, 602, -20, 1.3, 0],
+  [1122, 598, 60, 1, 1],
+  [1262, 566, -50, 1.1, 2],
+  [1366, 588, 15, 1.2, 0],
+  [1490, 562, 80, 1, 1],
+  [560, 283, 25, 1, 2],
+  [640, 284, -35, 0.9, 0],
+  [118, 357, 40, 0.9, 1],
+  [1010, 455, -15, 1, 2],
+  [690, 536, 50, 0.9, 0],
+];
+const fallenInk = ['#b85a2c', '#d08a3a', '#8e3f26'];
+
+// Zemin karoları: ufka doğru daralan çizgiler
+const floorLines = Array.from({ length: 23 }, (_, i) => {
+  const x = -200 + i * 91;
+  return `M${800 + (x - 800) * 0.82} 544 L${800 + (x - 800) * 1.7} 740`;
+}).join(' ');
+---
+
+<footer class="roof">
+  <div class="roof-cta rise">
+    <p class="roof-pre">{t.roof.pre}</p>
+    <a href="/galaksi/" data-galaxy="scope">
+      <span class="roof-ask">{t.roof.ask}</span>
+      <span class="roof-go">{t.roof.go} <Arrow /></span>
+    </a>
+  </div>
+
+  <div class="scene">
+    <svg viewBox="0 0 1600 760" preserveAspectRatio="xMidYMax slice" role="group" aria-label={t.roof.alt}>
+      <defs>
+        <linearGradient id="rf-haze" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color:var(--r-haze);stop-opacity:0"></stop>
+          <stop offset="1" style="stop-color:var(--r-haze);stop-opacity:var(--r-haze-a)"></stop>
+        </linearGradient>
+        <linearGradient id="rf-tag" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#8fa2ff"></stop>
+          <stop offset="0.55" stop-color="#c79bf5"></stop>
+          <stop offset="1" stop-color="#f28ac0"></stop>
+        </linearGradient>
+        <radialGradient id="rf-lamp">
+          <stop offset="0" style="stop-color:var(--r-warm);stop-opacity:0.5"></stop>
+          <stop offset="1" style="stop-color:var(--r-warm);stop-opacity:0"></stop>
+        </radialGradient>
+        <radialGradient id="rf-screen">
+          <stop offset="0" stop-color="#9fb6ff" stop-opacity="0.34"></stop>
+          <stop offset="1" stop-color="#9fb6ff" stop-opacity="0"></stop>
+        </radialGradient>
+        <!-- güneşin çevresindeki ışık ve diskin kendisi ayrı çizilir: tutulmada yalnızca disk ısırılır -->
+        <radialGradient id="rf-sunglow">
+          <stop offset="0" stop-color="#ffc071" stop-opacity="0.75"></stop>
+          <stop offset="0.2" stop-color="#ffb65e" stop-opacity="0.55"></stop>
+          <stop offset="0.5" stop-color="#ff9448" stop-opacity="0.18"></stop>
+          <stop offset="1" stop-color="#ff8a3d" stop-opacity="0"></stop>
+        </radialGradient>
+        <radialGradient id="rf-sundisc">
+          <stop offset="0" stop-color="#fff3d6"></stop>
+          <stop offset="1" stop-color="#ffd58f"></stop>
+        </radialGradient>
+        <radialGradient id="rf-pool">
+          <stop offset="0" style="stop-color:var(--r-warm);stop-opacity:0.34"></stop>
+          <stop offset="1" style="stop-color:var(--r-warm);stop-opacity:0"></stop>
+        </radialGradient>
+        <!-- güneş tutulması: ayın diski güneşin diskinden bir parça ısırır (maskenin siyah yeri görünmez) -->
+        <mask id="rf-bite" maskUnits="userSpaceOnUse" x="1090" y="360" width="120" height="120">
+          <circle cx="1150" cy="420" r="48" fill="#fff"></circle>
+          <circle class="sun-shadow" cx="1150" cy="420" r="48" fill="#000"></circle>
+        </mask>
+        <path id="rf-leaf" d="M-7 0Q0-6 7 0Q0 6-7 0Z"></path>
+        <!-- Zehra'nın başı: üç duruşta da aynı çizim kullanılır -->
+        <g id="rf-head">
+          <path
+            class="scarf"
+            d="M790 404c-4-22 6-46 28-48 16-2 28 10 28 26 0 6-2 10-4 14l-10 4c-2 8-8 14-16 14l-8 6c-8 0-16-6-18-16z"
+          ></path>
+          <path class="skin" d="M826 364c10 0 16 8 16 18 0 6-2 12-6 14-8 2-14-4-16-12-2-8 0-18 6-20z"></path>
+          <path class="scarf-fold" d="M796 398c8 6 18 8 28 4M810 358c-8 6-12 16-12 28"></path>
+          <!-- kışın boynunda kalın bir atkı -->
+          <path class="knit wi" d="M790 398c9 9 26 11 39 4l4 10c-13 9-33 7-46-3z"></path>
+        </g>
+        <!-- sprey boyanın ışığı: alan geniş tutulur ki ışık hiçbir kenardan kesilmesin -->
+        <filter id="rf-spray" filterUnits="userSpaceOnUse" x="-50" y="-50" width="230" height="180">
+          <feGaussianBlur stdDeviation="5"></feGaussianBlur>
+        </filter>
+        <filter id="rf-soft" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3.2"></feGaussianBlur>
+        </filter>
+      </defs>
+
+      <!-- gün batımında güneş (şehrin arkasında batar), gece hilal -->
+      <g class="sun-g">
+        <circle cx="1150" cy="420" r="230" fill="url(#rf-sunglow)"></circle>
+        <circle cx="1150" cy="420" r="47" fill="url(#rf-sundisc)" mask="url(#rf-bite)"></circle>
+      </g>
+      <!-- hilalin aydınlık yüzü batan güneşe bakar -->
+      <g class="moon">
+        <path
+          d="M330 96a44 44 0 1 0 38 66a36 36 0 0 1-38-66z"
+          transform="translate(672 0) scale(-1 1) rotate(-24 336 128)"></path>
+      </g>
+
+      <!-- ufuktaki şehir ışığı -->
+      <rect x="0" y="200" width="1600" height="280" fill="url(#rf-haze)"></rect>
+
+      <!-- uzak siluet: cami, Galata Kulesi, binalar -->
+      <g class="far">
+        {far.map((b) => <rect x={b.x} y={b.y} width={b.w} height={b.h + 10} />)}
+        <!-- cami -->
+        <path d="M176 472V410h18v-22c0-30 28-52 66-52s66 22 66 52v22h18v62z"></path>
+        <path d="M252 336v-18h16v18M214 392c0-14 10-22 22-22M306 392c0-14-10-22-22-22"></path>
+        <path d="M190 472V300l5-22 5 22v172zM320 472V300l5-22 5 22v172z"></path>
+        <rect x="187" y="330" width="16" height="5"></rect>
+        <rect x="317" y="330" width="16" height="5"></rect>
+        <!-- Galata Kulesi -->
+        <path d="M1268 472V330h54v142zM1262 330h66l-6-10h-54zM1272 320l23-64 23 64z"></path>
+        <rect x="1293" y="244" width="4" height="14"></rect>
+        <rect x="1260" y="352" width="70" height="5"></rect>
+      </g>
+      <g class="far-win">
+        {
+          far.flatMap((b) =>
+            b.wins
+              .filter((w) => w.on)
+              .map((w) => <rect x={w.x} y={w.y} width="4" height="6" class:list={[w.blink && 'blink']} />),
+          )
+        }
+        <rect x="1281" y="372" width="4" height="8"></rect>
+        <rect x="1293" y="372" width="4" height="8"></rect>
+        <rect x="1305" y="372" width="4" height="8"></rect>
+        <rect x="1293" y="338" width="4" height="7"></rect>
+      </g>
+      <!-- yakın siluet -->
+      <g class="mid">
+        {mid.map((b) => <rect x={b.x} y={b.y} width={b.w} height={b.h + 10} />)}
+        <path d="M612 420v-36M604 392h16M606 400h12M1120 410v-40M1108 376l24 8M1108 388l24-8"></path>
+        <rect x="1440" y="398" width="26" height="18" rx="3"></rect>
+      </g>
+      <g class="mid-win">
+        {
+          mid.flatMap((b) =>
+            b.wins
+              .filter((w) => w.on)
+              .map((w) => <rect x={w.x} y={w.y} width="5" height="7" class:list={[w.blink && 'blink']} />),
+          )
+        }
+      </g>
+
+      <!-- parapet duvarı -->
+      <rect class="wall" x="-10" y="470" width="1620" height="76"></rect>
+      <path class="wall-line" d="M-10 496h1620M-10 521h1620"></path>
+      <path
+        class="wall-line"
+        d={Array.from(
+          { length: 34 },
+          (_, i) => `M${i * 50 + 12} 470v26M${i * 50 + 37} 496v25M${i * 50 + 12} 521v25`,
+        ).join('')}></path>
+      <rect class="cap" x="-10" y="460" width="1620" height="11"></rect>
+      <rect class="cap-hi" x="-10" y="460" width="1620" height="1.5"></rect>
+      <g class="snow wi">
+        <path
+          d="M-10 462c40-7 90-3 140-6s120 3 180-1 110-6 170-2 120 4 190 0 150-5 220-1 140 5 210 1 150-6 220-2 130 4 190 0 90-2 110 1v8H-10z"
+        ></path>
+      </g>
+
+      <!-- zemin -->
+      <rect class="floor" x="-10" y="544" width="1620" height="220"></rect>
+      <path class="floor-line" d={floorLines}></path>
+      <path class="floor-line" d="M-10 566h1620M-10 598h1620M-10 644h1620M-10 700h1620"></path>
+      <!-- lambanın ve ekranın zemine düşen ışığı -->
+      <ellipse class="glow" cx="647" cy="566" rx="130" ry="26" fill="url(#rf-pool)"></ellipse>
+      <ellipse class="glow" cx="1010" cy="640" rx="260" ry="46" fill="url(#rf-pool)" opacity="0.6"></ellipse>
+
+      <!-- sol: baca, çanak anten, saksılar -->
+      <g class="prop">
+        <rect class="brick" x="96" y="372" width="78" height="174"></rect>
+        <rect class="cap" x="88" y="362" width="94" height="12"></rect>
+        <rect class="brick" x="108" y="338" width="20" height="26"></rect>
+        <rect class="brick" x="142" y="346" width="20" height="18"></rect>
+        <path
+          class="wall-line"
+          d="M96 400h78M96 428h78M96 456h78M96 484h78M96 512h78M122 372v28M148 400v28M122 428v28M148 456v28M122 484v28M148 512v28"
+        ></path>
+        <!-- çanak anten -->
+        <path class="ink" d="M318 546V452"></path>
+        <path class="dish" d="M282 408c2 34 30 58 66 54z"></path>
+        <path class="ink" d="M316 434l30-36M346 398l2-8"></path>
+        <circle class="dish" cx="349" cy="388" r="4"></circle>
+        <!-- çamaşır ipi: bacadan çatı çıkışına -->
+        <path class="wire" d={`M${L0.x} ${L0.y}Q${LC.x} ${LC.y} ${L1.x} ${L1.y}`}></path>
+        {laundry.map((c) => <path class:list={['cloth', c.cls]} d={c.d} />)}
+        <path class="peg" d={laundry.map((c) => c.pegs).join('')}></path>
+      </g>
+      <g class="prop" transform="translate(-150 -112) scale(1.3)">
+        <ellipse class="shade" cx="424" cy="548" rx="58" ry="6"></ellipse>
+        <!-- saksılar -->
+        <path class="pot" d="M388 546l-5-30h36l-5 30z"></path>
+        <path
+          class="leaf"
+          d="M401 516c-2-22-16-30-22-32 2 14 8 26 22 32zM401 516c0-26 8-40 16-46 2 18-4 36-16 46zM401 516c8-18 22-22 30-22-6 12-16 20-30 22z"
+        ></path>
+        <path class="pot" d="M436 546l-4-22h28l-4 22z"></path>
+        <path class="leaf" d="M446 524c-8-10-8-22-4-30 8 8 8 20 4 30zM446 524c2-12 10-18 18-20-2 10-8 18-18 20z"></path>
+        <!-- ilkbahar: saksılar çiçek açar -->
+        <g class="sp bloom">
+          <circle cx="380" cy="485" r="4.2"></circle>
+          <circle cx="417" cy="471" r="4.6"></circle>
+          <circle cx="430" cy="495" r="4"></circle>
+          <circle cx="398" cy="499" r="3.4"></circle>
+          <circle cx="442" cy="495" r="3.8"></circle>
+          <circle cx="463" cy="505" r="3.6"></circle>
+          <path class="bloom-eye" d="M380 485h.01M417 471h.01M430 495h.01M398 499h.01M442 495h.01M463 505h.01"></path>
+        </g>
+        <!-- yaz: sardunyalar -->
+        <g class="su geranium">
+          <path class="stem" d="M396 516v-22M408 516l6-28M446 524l-2-20M452 524l8-14"></path>
+          <circle cx="396" cy="490" r="6"></circle>
+          <circle cx="415" cy="484" r="6.6"></circle>
+          <circle cx="443" cy="500" r="5"></circle>
+          <circle cx="461" cy="507" r="4.6"></circle>
+        </g>
+        <!-- kış: saksıların üstünde kar -->
+        <path class="snow wi" d="M382 517q18-7 38 0zM431 525q14-6 30 0z"></path>
+      </g>
+      <!-- ilkbahar: çatı çıkışının önünde lale saksısı -->
+      <g class="sp tulips">
+        <rect class="pot" x="478" y="532" width="118" height="14" rx="2"></rect>
+        <path class="stem" d="M492 532v-20M510 532v-26M528 532v-18M546 532v-24M564 532v-19M582 532v-25"></path>
+        <path
+          class="tulip t1"
+          d="M487 514q5-12 10 0q-5 6-10 0zM523 516q5-12 10 0q-5 6-10 0zM559 515q5-12 10 0q-5 6-10 0z"></path>
+        <path
+          class="tulip t2"
+          d="M505 508q5-12 10 0q-5 6-10 0zM541 510q5-12 10 0q-5 6-10 0zM577 509q5-12 10 0q-5 6-10 0z"></path>
+      </g>
+      <!-- sonbahar: balkabağı -->
+      <g class="au pumpkin">
+        <ellipse class="shade" cx="250" cy="600" rx="34" ry="5"></ellipse>
+        <ellipse cx="250" cy="582" rx="30" ry="20"></ellipse>
+        <path class="rib" d="M250 562v40M236 565q-9 17 0 34M264 565q9 17 0 34"></path>
+        <path class="stalk" d="M248 563q0-9 7-11"></path>
+      </g>
+      <!-- kış: kardan adam -->
+      <g class="wi snowman">
+        <ellipse class="shade" cx="250" cy="602" rx="40" ry="6"></ellipse>
+        <circle class="ball" cx="250" cy="576" r="27"></circle>
+        <circle class="ball" cx="250" cy="536" r="19"></circle>
+        <circle class="ball" cx="250" cy="507" r="13"></circle>
+        <path class="twig" d="M233 534l-24-12M209 522l-3-8M267 534l23-14M290 520l7 2"></path>
+        <path class="coal" d="M245 504h.01M255 504h.01M250 530h.01M250 541h.01M250 566h.01"></path>
+        <path class="carrot" d="M250 509l13 3-13 2z"></path>
+        <path class="knit" d="M238 517q12 6 24 0l1 6q-13 6-26 0z"></path>
+        <path class="knit" d="M258 521l5 14-6 1-4-13z"></path>
+      </g>
+
+      <!-- çatı çıkışı: kapı, lamba, ZBÇ -->
+      <g class="hut">
+        <rect class="hut-wall" x="470" y="300" width="232" height="246"></rect>
+        <rect class="hut-side" x="702" y="300" width="14" height="246"></rect>
+        <rect class="cap" x="458" y="288" width="266" height="13"></rect>
+        <rect class="cap-hi" x="458" y="288" width="266" height="1.5"></rect>
+        <!-- kış: saçaktan sarkan buzlar -->
+        <path
+          class="wi ice"
+          d="M470 301l3 14 3-14zM492 301l2.5 9 2.5-9zM516 301l3.5 18 3.5-18zM548 301l2.5 8 2.5-8zM574 301l3 13 3-13zM606 301l2.5 10 2.5-10zM640 301l3.5 16 3.5-16zM672 301l2.5 9 2.5-9zM694 301l3 12 3-12z"
+        ></path>
+        <!-- kapı -->
+        <rect class="door" x="614" y="392" width="66" height="154" rx="2"></rect>
+        <rect class="door-win" x="626" y="406" width="42" height="44" rx="2"></rect>
+        <path class="door-line" d="M647 406v44M626 428h42"></path>
+        <circle class="knob" cx="622" cy="476" r="2.6"></circle>
+        <rect class="step" x="606" y="540" width="82" height="8"></rect>
+        <!-- duvar lambası -->
+        <circle class="glow" cx="647" cy="372" r="64" fill="url(#rf-lamp)"></circle>
+        <path class="ink" d="M647 356v8M639 364h16"></path>
+        <path class="lamp" d="M640 364h14l-2 10h-10z"></path>
+        <!-- ZBÇ: sprey boyayla atılmış imza -->
+        <g class="tag" transform="translate(487 404) rotate(-5)">
+          <g filter="url(#rf-spray)" opacity="0.5">
+            <use href="#rf-zbc" stroke="url(#rf-tag)" stroke-width="16"></use>
+          </g>
+          <use href="#rf-zbc" class="tag-shadow" stroke-width="9" transform="translate(2.5 3)"></use>
+          <g id="rf-zbc" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 10C12 3 24 4 34 7L6 50c10-5 22-4 32 0"></path>
+            <path d="M11 29l17-3"></path>
+            <path d="M50 6l-3 44M48 8c22-8 28 14 4 18 30-2 28 28-5 24"></path>
+            <path d="M108 13C96-1 76 10 77 28c1 20 22 26 33 12"></path>
+            <path d="M93 50c5 3 4 9-4 9"></path>
+            <path d="M-2 66c34-9 82 5 118-6"></path>
+          </g>
+          <use href="#rf-zbc" stroke="url(#rf-tag)" stroke-width="7"></use>
+          <use href="#rf-zbc" class="tag-hi" stroke-width="1.4" transform="translate(-1.2 -1.4)"></use>
+          <path
+            class="tag-star"
+            d="M118 -2c.9 5.4 2.2 6.7 7.6 7.6-5.4.9-6.7 2.2-7.6 7.6-.9-5.4-2.2-6.7-7.6-7.6 5.4-.9 6.7-2.2 7.6-7.6z"
+          ></path>
+          <path class="tag-drip" d="M8 52v15M52 50v22M104 44v10"></path>
+        </g>
+        <!-- anten -->
+        <path class="ink" d="M500 288v-70M484 228h32M488 240h24M492 252h16"></path>
+        <!-- ampul direği -->
+        <path class="ink thick" d="M700 288v-116"></path>
+      </g>
+
+      <!-- renkli ampuller -->
+      <g class="lights">
+        <path class="wire" d={`M${A.x} ${A.y}Q${C.x} ${C.y} ${B.x} ${B.y}`}></path>
+        {
+          bulbs.map((b) => (
+            <g style={`--c:${b.c};--d:${b.d}s`}>
+              <circle class="bulb-glow" cx={b.x} cy={b.y + 7} r="13" filter="url(#rf-soft)" />
+              <path class="ink" d={`M${b.x} ${b.y}v4`} />
+              <ellipse class="bulb" cx={b.x} cy={b.y + 8} rx="3.4" ry="4.6" />
+            </g>
+          ))
+        }
+        <path class="ink thick" d="M1322 546V160"></path>
+        <rect class="pot" x="1312" y="536" width="20" height="10"></rect>
+      </g>
+
+      <!-- Bellatrix: parapetin üstünde bir uçtan bir uca yürür; üzerine gelince adı görünür -->
+      <g class="cat-walk pet" tabindex="0" role="img" aria-label={`Bellatrix. ${t.roof.cat}`}>
+        <rect class="pet-hit" x="-40" y="-56" width="86" height="60"></rect>
+        <g class="cat">
+          <path class="cat-tail" d="M-20 -15C-31 -17 -35 -30 -29 -40C-27 -44 -22 -44 -21 -40"></path>
+          <path class="cat-leg l1" d="M-14 -11v11"></path>
+          <path class="cat-leg l2" d="M-8 -11v11"></path>
+          <path class="cat-leg l3" d="M12 -11v11"></path>
+          <path class="cat-leg l4" d="M18 -11v11"></path>
+          <g class="cat-body">
+            <!-- gövde: kalçadan omuza hafif kavisli sırt -->
+            <path
+              d="M-22 -13C-23 -23 -12 -27 -1 -25C7 -24 13 -27 19 -27C25 -27 25 -14 20 -10C11 -5 -9 -5 -17 -7C-20 -8 -22 -10 -22 -13Z"
+            ></path>
+            <!-- baş: yandan, burnu öne doğru -->
+            <path
+              d="M18 -26C17 -34 21 -40.5 28 -40.5C33.5 -40.5 37 -36.5 37 -32.5C39.6 -31.6 39.6 -28.4 36.6 -27.6C35 -23.6 29.6 -21.6 24 -22.6C20.6 -23.4 18.4 -24.4 18 -26Z"
+            ></path>
+            <!-- kulaklar: öndeki büyük, arkadaki biraz küçük -->
+            <path d="M20.6 -36.4L22.6 -47L29.6 -40Z"></path>
+            <path d="M28.6 -40L32.6 -46.4L35.6 -37.4Z"></path>
+          </g>
+          <path class="collar" d="M19.4 -26.6C21 -24.4 23 -23.2 25.4 -22.6"></path>
+        </g>
+      </g>
+
+      <!-- kilim -->
+      <path class="rug" d="M716 590h500l64 96H640z"></path>
+      <path
+        class="rug-line"
+        d="M706 604h520M690 628h552M672 654h588M654 678h624M800 590l-34 96M900 590l-14 96M1010 590l8 96M1120 590l32 96"
+      ></path>
+      <!-- minderler ve kitap -->
+      <g class="cushions" transform="translate(26 0)">
+        <ellipse class="shade" cx="1176" cy="668" rx="74" ry="8"></ellipse>
+        <path
+          class="cushion a"
+          d="M1112 640c0-12 8-16 24-16h44c16 0 24 4 24 16v12c0 10-8 14-24 14h-44c-16 0-24-4-24-14z"></path>
+        <path
+          class="cushion b"
+          d="M1150 628c2-14 12-18 28-16l40 5c16 2 22 8 20 20l-2 10c-2 10-12 13-28 11l-40-5c-16-2-22-8-20-18z"></path>
+        <path class="book" d="M1064 660l44-6 3 10-44 6z"></path>
+      </g>
+
+      <!-- Zehra: taburede, gözü mercekte -->
+      <g class="front" transform="translate(-130.2 -24.4) scale(1.14)">
+        <ellipse class="shade" cx="800" cy="549" rx="62" ry="7"></ellipse>
+        <ellipse class="shade" cx="946" cy="549" rx="62" ry="6"></ellipse>
+        <ellipse class="shade" cx="1044" cy="549" rx="66" ry="6"></ellipse>
+
+        <!-- gece: Zehra taburede, gözü teleskobun göz merceğinde, eli odak düğmesinde -->
+        <g class="pose p-night">
+          <path class="stool" d="M770 474h50v7h-50zM776 481l-6 65M814 481l6 65M774 516h42"></path>
+          <path class="coat-dark" d="M792 470c16-10 40-10 52-2 6 4 8 10 6 18l-8 54h-18l6-48-34 2z"></path>
+          <path class="shoe" d="M822 538h24c8 0 12 4 12 8h-36z"></path>
+          <path class="coat" d="M774 478c-6-34 0-62 16-76 10-8 24-8 30 2l10 30c4 16 2 34-4 44z"></path>
+          <path class="arm" d="M808 414l40 28 62-12"></path>
+          <circle class="skin" cx="913" cy="429.5" r="4.6"></circle>
+          <use href="#rf-head" transform="rotate(7 806 412)"></use>
+        </g>
+
+        <!-- gün batımı: koltukta, kucağında bilgisayar; karşısında güneş batıyor -->
+        <g class="pose p-dusk">
+          <rect class="chair-dark" x="757" y="534" width="7" height="12" rx="2"></rect>
+          <rect class="chair-dark" x="832" y="534" width="7" height="12" rx="2"></rect>
+          <path class="chair-dark" d="M746 462c0-15 9-24 21-24s21 9 21 24v62h-42z"></path>
+          <path class="chair" d="M750 510h88c6 0 9 3 9 9v12c0 5-3 8-9 8h-88z"></path>
+          <rect class="chair-hi" x="778" y="498" width="62" height="16" rx="8"></rect>
+          <path class="coat-dark" d="M786 488c18-8 44-8 58-2 8 4 12 10 12 18l4 34h-18l-4-28-50 4z"></path>
+          <path class="shoe" d="M840 538h22c8 0 12 4 12 8h-34z"></path>
+          <path class="coat" d="M776 504c-8-30-6-58 6-72 9-9 23-9 29 0l8 24c4 16 2 36-4 48z"></path>
+          <use href="#rf-head" transform="translate(-6 22) rotate(-5 806 412)"></use>
+          <!-- kış: dizinde battaniye -->
+          <g class="wi blanket">
+            <path d="M782 492c18-9 48-9 64-1 8 4 12 10 13 18l5 30h-74z"></path>
+            <path
+              class="plaid"
+              d="M800 487l-6 52M822 485l2 54M844 490l10 49M784 506c24-6 50-6 72 0M786 524c24-5 52-5 76 1"></path>
+          </g>
+          <!-- kucağında: gün batımında bilgisayar, kış gündüzünde kitap -->
+          <g class="lap-pc">
+            <circle class="glow" cx="838" cy="462" r="44" fill="url(#rf-screen)"></circle>
+            <path class="laptop" d="M804 485l44-3 1 6-44 3z"></path>
+            <path class="laptop" d="M846 483l11-32 5 1.5-11 32z"></path>
+            <path class="screen-lit" d="M847.5 481l10-29"></path>
+          </g>
+          <g class="lap-book" transform="rotate(-8 832 478)">
+            <rect class="book" x="814" y="468" width="36" height="20" rx="1.5"></rect>
+            <path class="book-line" d="M832 468v20"></path>
+          </g>
+          <path class="arm" d="M798 446l8 28 22 10"></path>
+          <circle class="skin" cx="830" cy="484.5" r="4.4"></circle>
+          <path class="chair" d="M764 494h64c7 0 10 3 10 9v13h-74z"></path>
+        </g>
+
+        <!--
+          Teleskop: mercekli (refraktör) bir teleskop. Önde çiy kalkanı ve mercek, gövdede iki tüp halkası ve
+          arayıcı dürbün; arkada odaklayıcı, köşe aynası ve yukarı bakan göz merceği. Çatal başlıklı üç ayağın üstünde.
+          Bağlantıdır: galaksiye açılır.
+        -->
+        <a class="scope" href="/galaksi/" data-galaxy="scope" aria-label={`${t.roof.go}: ${t.nav.galaxy}`}>
+          <g transform="translate(28 18)">
+            <circle class="scope-hit" cx="930" cy="330" r="112"></circle>
+            <path class="tripod" d="M916 364l-44 182M916 364l2 182M916 364l42 182"></path>
+            <path class="tripod thin" d="M893 462l24 13 22-13M917 475v-22"></path>
+            <path class="tripod-foot" d="M867 546h10M913 546h10M953 546h10"></path>
+            <g transform="rotate(-36 916 338)">
+              <rect class="tube" x="846" y="326" width="164" height="24" rx="3"></rect>
+              <rect class="tube-shade" x="846" y="343" width="164" height="7" rx="3"></rect>
+              <rect class="tube" x="1004" y="322" width="48" height="32" rx="3"></rect>
+              <rect class="tube-shade" x="1004" y="345" width="48" height="9" rx="3"></rect>
+              <rect class="tube-ring" x="999" y="324" width="4" height="28"></rect>
+              <rect class="tube-dark" x="1046" y="321" width="8" height="34" rx="2"></rect>
+              <ellipse id="scope-lens" class="lens" cx="1054" cy="338" rx="5" ry="15"></ellipse>
+              <circle class="lens-ring" cx="1054" cy="338" r="15"></circle>
+              <rect class="tube-dark" x="886" y="324" width="8" height="28" rx="2"></rect>
+              <rect class="tube-dark" x="940" y="324" width="8" height="28" rx="2"></rect>
+              <rect class="tube-dark" x="880" y="351" width="74" height="6" rx="2"></rect>
+              <path class="ink" d="M902 318v7M936 318v7"></path>
+              <rect class="tube" x="892" y="308" width="56" height="10" rx="3"></rect>
+              <rect class="tube-dark" x="944" y="306" width="8" height="14" rx="2"></rect>
+              <rect class="tube-dark" x="886" y="310" width="8" height="6" rx="2"></rect>
+              <rect class="tube-dark" x="826" y="330" width="22" height="16" rx="2"></rect>
+              <circle class="tube-dark" cx="838" cy="349" r="5"></circle>
+              <path class="tube-dark" d="M811 345h18v-23h-11z"></path>
+              <rect class="tube" x="813" y="308" width="11" height="15" rx="1.5"></rect>
+              <rect class="tube-dark" x="811" y="300" width="15" height="9" rx="2"></rect>
+            </g>
+            <path class="mount" d="M909 346h14v20h-14zM903 364h26l5 9h-36z"></path>
+            <circle class="mount" cx="916" cy="340" r="11"></circle>
+            <circle class="mount-hi" cx="916" cy="340" r="3.6"></circle>
+          </g>
+        </a>
+
+        <!-- masa: dizüstü ve çay -->
+        <g class="desk">
+          <circle class="glow on-desk" cx="1046" cy="452" r="70" fill="url(#rf-screen)"></circle>
+          <path class="table" d="M990 482h108v7H990zM998 489l-6 57M1090 489l6 57"></path>
+          <!-- gün batımında dizüstü Zehra'nın kucağındadır -->
+          <g class="on-desk">
+            <path class="laptop" d="M1022 440l52-4 4 44-52 2z"></path>
+            <path class="screen" d="M1026 444l44-3.4 3.2 35.4-44 1.6z"></path>
+            <path class="code" d="M1031 451l14-1M1031 457l24-1.6M1035 463l18-1M1035 469l10-.6M1031 474.6l20-1"></path>
+            <path class="laptop" d="M1018 482h66l-4-4h-58z"></path>
+          </g>
+          <!-- ince belli çay bardağı -->
+          <path class="tea" d="M1001 467c0 5 3 6 3 9s-3 3-3 6h10c0-3-3-3-3-6s3-4 3-9z"></path>
+          <path class="saucer" d="M996 482h20"></path>
+          <path class="steam" d="M1004 462c-3-5 3-7 0-12M1009 461c-2-4 2-6 0-10"></path>
+          <!-- yaz: çay yerine limonata -->
+          <g class="su lemonade">
+            <path class="glass" d="M999 460h14l-1.8 22h-10.4z"></path>
+            <path class="straw" d="M1008 480l5-28"></path>
+            <circle class="lemon" cx="1000" cy="461" r="4.4"></circle>
+          </g>
+        </g>
+      </g>
+
+      <!-- gündüz: Zehra ayaklı hamakta, elinde kitap; hamak hafifçe sallanır -->
+      <g class="pose p-day">
+        <ellipse class="shade" cx="775" cy="668" rx="150" ry="9"></ellipse>
+        <!-- yaz: hamağın başında güneş şemsiyesi -->
+        <g class="su parasol">
+          <path class="pole" d="M690 664L668 452"></path>
+          <path class="canopy" d="M560 478Q660 392 780 452Q722 448 668 462Q610 458 560 478Z"></path>
+          <path class="canopy-b" d="M606 444Q660 408 726 432Q694 438 668 462Q634 446 606 444Z"></path>
+        </g>
+        <path class="stand" d="M636 552Q650 650 708 658H842Q900 650 914 552"></path>
+        <path class="stand thin" d="M690 658l-16 9M690 658l16 9M860 658l-16 9M860 658l16 9"></path>
+        <g class="swing">
+          <path class="rope" d="M637 555L664 574M637 555L668 586M913 555L886 574M913 555L882 586"></path>
+          <path class="ham-back" d="M664 574Q775 634 886 574"></path>
+          <ellipse class="pillow" cx="712" cy="596" rx="24" ry="9" transform="rotate(24 712 596)"></ellipse>
+          <path class="coat" d="M730 600l20-12q36 14 54 34l-6 18q-34 0-66-26z"></path>
+          <path class="leg" d="M800 628L838 588L872 604"></path>
+          <path class="shoe" d="M866 594l15 5-3 10-15-5z"></path>
+          <use href="#rf-head" transform="translate(-64 192) rotate(-56 806 412)"></use>
+          <path class="arm thin" d="M750 600L772 570"></path>
+          <g transform="rotate(-14 772 560)">
+            <rect class="book" x="756" y="544" width="32" height="22" rx="1.5"></rect>
+            <path class="book-line" d="M772 544v22"></path>
+          </g>
+          <circle class="skin" cx="772" cy="569" r="4.2"></circle>
+          <path class="ham" d="M668 586Q775 652 882 586Q775 704 668 586Z"></path>
+          <path class="ham-line" d="M694 606Q775 668 856 606M722 626Q775 678 828 626"></path>
+        </g>
+      </g>
+
+      <!-- Sirius: kilimde yatan köpek; kuyruğunu sallar -->
+      <g class="dog pet" transform="translate(-22 0)" tabindex="0" role="img" aria-label={`Sirius. ${t.roof.dog}`}>
+        <rect class="pet-hit" x="916" y="600" width="170" height="86"></rect>
+        <ellipse class="shade" cx="1000" cy="680" rx="68" ry="6"></ellipse>
+        <path class="dog-tail" d="M1052 664q22-2 27-23"></path>
+        <path class="dog-fur" d="M946 678c-4-16 2-34 18-39 20-6 60-4 84 4 14 6 17 22 10 35z"></path>
+        <ellipse class="dog-fur" cx="1040" cy="661" rx="22" ry="17"></ellipse>
+        <path class="dog-fur" d="M928 669h36c5 0 5 9 0 9h-36c-5 0-5-9 0-9z"></path>
+        <path class="dog-paw" d="M1018 671h36c5 0 5 8 0 8h-36c-5 0-5-8 0-8zM940 671h30"></path>
+        <g class="dog-head">
+          <circle class="dog-fur" cx="958" cy="626" r="15"></circle>
+          <path class="dog-fur" d="M948 617l-20 6c-6 2-6 10-1 12l22 4z"></path>
+          <circle class="dog-dark" cx="927.5" cy="627" r="2.8"></circle>
+          <path class="dog-dark" d="M961 611c11 0 15 11 12 25-6 2-12-2-14-10z"></path>
+          <circle class="dog-dark" cx="949" cy="622" r="1.6"></circle>
+        </g>
+        <path class="collar" d="M950 640l20 6"></path>
+        <path class="collar-tag" d="M958 645q.5 3.5 4 4-3.5.5-4 4-.5-3.5-4-4 3.5-.5 4-4z"></path>
+        <g transform="translate(990 600)">
+          <g class="name">
+            <rect x={-dogTag.w / 2} y="-44" width={dogTag.w} height="44" rx="9"></rect>
+            <path d="M-6 -0.5L0 7L6 -0.5Z"></path>
+            <text class="name-t" y="-25" text-anchor="middle">{dogTag.name}</text>
+            <text class="name-s" y="-10" text-anchor="middle">{dogTag.note}</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- siyah gitar ve küçük amfi -->
+      <g class="music" transform="translate(-58 0) scale(1.08) translate(0 -8)">
+        <ellipse class="shade" cx="1206" cy="549" rx="82" ry="7"></ellipse>
+        <path class="cable" d="M1206 536c-18 12-30 14-44 8s-10-18 4-20"></path>
+        <path class="amp" d="M1206 506h62v40h-62z"></path>
+        <rect class="amp-grille" x="1212" y="518" width="50" height="23" rx="2"></rect>
+        <path class="amp-knob" d="M1214 512h3M1222 512h3M1230 512h3"></path>
+        <g transform="rotate(9 1168 520)">
+          <path class="neck" d="M1163 400h10l1 86h-12z"></path>
+          <path class="headstock" d="M1162 400c-3-10-2-22 4-28 5 2 9 6 9 14l-2 14z"></path>
+          <path
+            class="guitar"
+            d="M1150 480c-4-10 2-14 8-10 4 3 6 8 6 12h8c0-6 2-10 7-13 6-3 10 3 7 11-2 6-4 8-2 14 8 8 12 20 10 32-2 14-14 20-30 20s-28-6-30-20c-2-12 2-24 10-32 2-6 0-8-2-14z"
+          ></path>
+          <path class="pickguard" d="M1160 492h16c4 8 10 14 8 26-2 10-8 14-18 14-6-10-8-26-6-40z"></path>
+          <path class="string" d="M1166 376v150M1170 376v150"></path>
+          <path class="amp-knob" d="M1160 498h14M1160 508h14"></path>
+        </g>
+      </g>
+
+      <!-- güneş enerjisi deposu -->
+      <g class="solar">
+        <path class="ink thick" d="M1400 546V470M1548 546V440M1400 500l148-10"></path>
+        <rect class="tank" x="1404" y="398" width="150" height="40" rx="20"></rect>
+        <path class="tank-line" d="M1424 398v40M1534 398v40"></path>
+        <path class="panel" d="M1392 452h150l26 76h-150z"></path>
+        <path class="panel-line" d="M1429.5 452l26 76M1467 452l26 76M1504.5 452l26 76M1405 490h150"></path>
+      </g>
+
+      <!-- kışın: çatıya kar yağmış -->
+      <g class="snow wi">
+        <path d="M456 290c30-9 70-6 110-8s80-5 120-2 40 6 40 10z"></path>
+        <path d="M86 364c20-8 44-9 60-6s32 2 38 6z"></path>
+        <path d="M1410 402c30-10 100-12 140-2 4 2 2 6-4 6h-130c-8 0-10-2-6-4z"></path>
+        <path d="M604 541c20-5 60-5 86 0z"></path>
+        <path d="M-10 742c120-10 300-4 480-8s380 4 560-2 420-6 580 2v10H-10z"></path>
+      </g>
+
+      <!-- sonbahar: dökülen yapraklar -->
+      <g class="au">
+        {
+          fallen.map(([x, y, rot, k, ink]) => (
+            <use href="#rf-leaf" transform={`translate(${x} ${y}) rotate(${rot}) scale(${k})`} fill={fallenInk[ink]} />
+          ))
+        }
+      </g>
+      <!-- ilkbahar: yere düşen çiçek yaprakları -->
+      <g class="sp petals">
+        {
+          fallen.map(([x, y, rot, k]) => (
+            <use href="#rf-leaf" transform={`translate(${x + 14} ${y + 3}) rotate(${rot + 30}) scale(${k * 0.6})`} />
+          ))
+        }
+      </g>
+
+      <!-- çatının ön kenarı: aşağısı binanın cephesi -->
+      <rect class="cap" x="-10" y="738" width="1620" height="26"></rect>
+      <rect class="cap-hi" x="-10" y="738" width="1620" height="1.5"></rect>
+      <!-- Bellatrix'in ad etiketi: kediyle birlikte yürür ama en üstte çizilir (teleskobun arkasında kalmasın) -->
+      <g class="cat-tag" aria-hidden="true">
+        <g transform="translate(0 -62)">
+          <g class="name">
+            <rect x={-catTag.w / 2} y="-44" width={catTag.w} height="44" rx="9"></rect>
+            <path d="M-6 -0.5L0 7L6 -0.5Z"></path>
+            <text class="name-t" y="-25" text-anchor="middle">{catTag.name}</text>
+            <text class="name-s" y="-10" text-anchor="middle">{catTag.note}</text>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="facade">
+    <div class="windows" aria-hidden="true">
+      {[1, 0, 1, 0, 0, 1, 0, 1].map((on) => <i class:list={[on && 'on']} />)}
+    </div>
+    <div class="foot">
+      <p>© 2026 Zehra Betül Çuhadar · {t.foot.rights}</p>
+      <p class="foot-links">
+        <a href={listPath(lang)}>{t.foot.posts}</a>
+        <a href={lang === 'en' ? '/en/rss.xml' : '/rss.xml'}>RSS</a>
+        <a href="https://github.com/zehrabetulcuhadar" target="_blank" rel="noopener me">GitHub</a>
+        <a href={t.other.href} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}
+          >{t.other.label}</a
+        >
+      </p>
+      <p class="built">
+        <span>{t.foot.built}:</span>
+        {
+          stack.map((s) => (
+            <a href={s.url} target="_blank" rel="noopener">
+              {s.name}
+            </a>
+          ))
+        }
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .roof {
+    --r-haze: #5d74c8;
+    --r-haze-a: 0.36;
+    --r-far: #0b0f1b;
+    --r-far-win: #d9c7a0;
+    --r-mid: #0e121d;
+    --r-wall: #161b28;
+    --r-wall-line: #0e121c;
+    --r-cap: #262c3d;
+    --r-cap-hi: #4a536e;
+    --r-floor: #0f131d;
+    --r-floor-line: rgb(255 255 255 / 0.045);
+    --r-ink: #3a425a;
+    --r-hut: #1c2233;
+    --r-hut-side: #121724;
+    --r-door: #0f1420;
+    --r-warm: #ffd3a1;
+    --r-scarf: #aab6f2;
+    --r-scarf-fold: #7f8dd4;
+    --r-skin: #e6c3ae;
+    --r-tube: #e4e8f1;
+    --r-tube-dark: #343c53;
+    --r-cat: #d5d9e4;
+    --r-pot: #4a3b3f;
+    --r-brick: #2a2430;
+    --r-rug: #2a2238;
+    --r-rug-line: #5a4a78;
+    --r-guitar: #05060a;
+    --r-guitar-edge: #4b5470;
+    --r-glow: 1;
+    --r-chair: #4a4466;
+    --r-chair-dark: #36314e;
+    --r-chair-hi: #6a6390;
+    --r-dog: #d6cdbf;
+    --r-dog-dark: #5c4c44;
+    --r-snow: #c9d2e4;
+    --r-shade: rgb(0 0 0 / 0.45);
+    /* mevsime göre değişen renkler: Zehra'nın kıyafeti ve saksıdaki yapraklar. --r-lit: gece renkler koyulaşır */
+    --s-coat: #46527a;
+    --s-coat-dark: #2f3857;
+    --s-leaf: #3f7a62;
+    --r-lit: 66%;
+    --r-coat: color-mix(in srgb, var(--s-coat) var(--r-lit), #0a0d18);
+    --r-coat-dark: color-mix(in srgb, var(--s-coat-dark) var(--r-lit), #0a0d18);
+    --r-leaf: color-mix(in srgb, var(--s-leaf) var(--r-lit), #0a0d18);
+    position: relative;
+    margin-top: clamp(40px, 8vh, 110px);
+    view-timeline-name: --roof;
+    text-shadow: none;
+  }
+  /* gün batımı: şehir güneşin önünde koyu bir siluet, kenarlarda turuncu ışık */
+  :global([data-sky='dusk']) .roof {
+    --r-haze: #ffa25e;
+    --r-haze-a: 0.55;
+    --r-far: #4a3a4c;
+    --r-far-win: #ffd9a0;
+    --r-mid: #2f2a40;
+    --r-wall: #232439;
+    --r-wall-line: #1a1b2e;
+    --r-cap: #34354f;
+    --r-cap-hi: #f0a26c;
+    --r-floor: #1b1c30;
+    --r-floor-line: rgb(255 200 150 / 0.06);
+    --r-ink: #50506e;
+    --r-hut: #2b2c47;
+    --r-hut-side: #1d1e33;
+    --r-door: #15162a;
+    --r-brick: #4a3238;
+    --r-rug: #3a2c3c;
+    --r-rug-line: #8a6a70;
+    --r-scarf: #c9d1f5;
+    --r-glow: 0.85;
+    --r-lit: 84%;
+    --r-chair: #8a4f4c;
+    --r-chair-dark: #6a3a3c;
+    --r-chair-hi: #b06a5c;
+    --r-dog: #ecd6bd;
+    --r-dog-dark: #6e4c40;
+    --r-snow: #f7e9df;
+  }
+  :global([data-sky='day']) .roof {
+    --r-haze: #ffffff;
+    --r-haze-a: 0.5;
+    --r-far: #c2cad6;
+    --r-far-win: #aab5c6;
+    --r-mid: #aab4c3;
+    --r-wall: #d3d9e2;
+    --r-wall-line: #bcc4d0;
+    --r-cap: #eef1f5;
+    --r-cap-hi: #ffffff;
+    --r-floor: #c3cad5;
+    --r-floor-line: rgb(19 25 38 / 0.08);
+    --r-ink: #5b6679;
+    --r-hut: #e2e6ed;
+    --r-hut-side: #c4cbd7;
+    --r-door: #55607a;
+    --r-warm: #ffffff;
+    --r-lit: 100%;
+    --r-scarf: #6474d6;
+    --r-scarf-fold: #4a58b4;
+    --r-tube: #fbfcfd;
+    --r-tube-dark: #414b62;
+    --r-cat: #2f3647;
+    --r-dog: #f7f1e6;
+    --r-dog-dark: #6b5548;
+    --r-pot: #a8756a;
+    --r-snow: #ffffff;
+    --r-shade: rgb(20 30 50 / 0.2);
+    --r-brick: #b98f84;
+    --r-rug: #8a94c2;
+    --r-rug-line: #e6e9f4;
+    --r-guitar: #10131b;
+    --r-guitar-edge: #2a3142;
+    --r-glow: 0;
+  }
+  /* mevsimin renkleri (temadan sonra gelir): ilkbaharda adaçayı yeşili, yazın mavi, sonbaharda kiremit, kışın mürdüm */
+  :global([data-season='spring']) .roof {
+    --s-coat: #6f9c88;
+    --s-coat-dark: #4c6f62;
+    --s-leaf: #5c9a6c;
+  }
+  :global([data-season='summer']) .roof {
+    --s-coat: #7fa6d9;
+    --s-coat-dark: #48648f;
+    --s-leaf: #3f8a55;
+  }
+  :global([data-season='autumn']) .roof {
+    --s-coat: #b0603f;
+    --s-coat-dark: #5e4036;
+    --s-leaf: #c9762f;
+  }
+  :global([data-season='winter']) .roof {
+    --s-coat: #7a5680;
+    --s-coat-dark: #45324f;
+    --s-leaf: #5d6f68;
+  }
+  /* mevsime özgü parçalar: yalnızca kendi mevsiminde görünür */
+  .sp,
+  .su,
+  .au,
+  .wi {
+    display: none;
+  }
+  :global([data-season='spring']) .sp,
+  :global([data-season='summer']) .su,
+  :global([data-season='autumn']) .au,
+  :global([data-season='winter']) .wi {
+    display: block;
+  }
+
+  /* çatının üstünde, gökyüzünde duran davet */
+  .roof-cta {
+    position: relative;
+    z-index: 2;
+    width: var(--page);
+    margin: 0 auto;
+    text-align: center;
+  }
+  .roof-cta {
+    padding-top: clamp(40px, 12vh, 150px);
+  }
+  .roof-pre {
+    color: var(--soft);
+    font: italic 300 var(--fs-h4) / 1.4 var(--display);
+  }
+  .roof-cta a {
+    display: inline-grid;
+    justify-items: center;
+    gap: 18px;
+    margin-top: 10px;
+    text-decoration: none;
+  }
+  .roof-ask {
+    max-width: 16ch;
+    font: 300 var(--fs-big) / 1.08 var(--display);
+    text-wrap: balance;
+    transition: color 0.3s;
+  }
+  .roof-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px 12px 26px;
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    transition:
+      border-color 0.3s,
+      color 0.3s;
+  }
+  .roof-go :global(.arw) {
+    font-size: var(--fs-body);
+  }
+  .roof-cta a:hover .roof-ask,
+  .roof-cta a:focus-visible .roof-ask {
+    color: var(--accent);
+  }
+  .roof-cta a:hover .roof-go,
+  .roof-cta a:focus-visible .roof-go {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /*
+    Sahne hiçbir yerden kırpılmaz: yüksekliği genişliğe oranlıdır (çizimin tamamı sığar) ve taşan ışıklar
+    (güneşin halesi, grafitinin parıltısı, merceğin halkası) görünür kalır. Dar ekranda çizim yalnızca yanlardan taşar.
+  */
+  .scene {
+    margin-top: clamp(-120px, -7vw, -30px);
+    overflow-x: clip;
+  }
+  .scene svg {
+    display: block;
+    width: 100%;
+    height: max(460px, 47.5vw);
+    overflow: visible;
+  }
+
+  /* güneş ve ay */
+  .sun-g,
+  .moon,
+  .sun-shadow {
+    display: none;
+  }
+  .sun-shadow {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  :global([data-sky='dusk']) .sun-g {
+    display: block;
+    transform: translateY(34px);
+  }
+  .moon {
+    fill: #e9edf7;
+    opacity: 0.9;
+  }
+  :global([data-sky='night']) .moon {
+    display: block;
+  }
+  /* gün batımında ay, güneş battıkça belirir */
+  :global([data-sky='dusk']) .moon {
+    display: block;
+    fill: #fff1e0;
+    opacity: 0.8;
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      :global([data-sky='dusk']) .sun-g {
+        animation: sunset linear both;
+      }
+      :global([data-sky='dusk']) .moon {
+        animation: moonrise linear both;
+      }
+      /* zaman çizgisi ayrı kuralda: küçültücü ikisini tek kısaltmada birleştirince tarayıcı kuralı tanımıyor */
+      :global([data-sky='dusk']) .scene .sun-g,
+      :global([data-sky='dusk']) .scene .moon {
+        animation-timeline: --roof;
+        animation-range: entry 0% exit 0%;
+      }
+    }
+  }
+  @keyframes sunset {
+    from {
+      transform: translateY(-250px);
+    }
+    to {
+      transform: translateY(40px);
+    }
+  }
+  @keyframes moonrise {
+    0%,
+    35% {
+      opacity: 0;
+      transform: translateY(46px);
+    }
+    100% {
+      opacity: 0.85;
+      transform: translateY(0);
+    }
+  }
+  /* tutulma: ayın (ya da gölgenin) yeri --ecl değişkeninden gelir (bkz. SkyBackdrop.astro, scripts/home/env.ts) */
+  :global([data-eclipse='solar']) .sun-shadow {
+    display: block;
+    transform: translate(calc(var(--ecl) * 98px), var(--ecl-y, 0px)) scale(var(--ecl-s, 1));
+  }
+  :global([data-eclipse-kind='annular']) .sun-shadow {
+    --ecl-s: 0.9;
+  }
+  :global([data-eclipse-kind='partial']) .sun-shadow {
+    --ecl-y: -40px;
+  }
+  /* tutulma sırasında hilal çizilmez: güneş tutulmasında ay güneşin önündedir, ay tutulmasında dolunay gökyüzündedir */
+  :global([data-eclipse]) .scene .moon {
+    display: none;
+  }
+
+  /* zemine oturtan gölgeler, çamaşır, minderler, kablo */
+  .shade {
+    fill: var(--r-shade);
+  }
+  .cloth {
+    fill: var(--r-tube);
+    opacity: 0.9;
+  }
+  .cloth.c2 {
+    fill: var(--r-scarf);
+  }
+  .cloth.c3 {
+    fill: var(--r-rug-line);
+  }
+  .cushion.a {
+    fill: var(--r-scarf-fold);
+  }
+  .cushion.b {
+    fill: var(--r-scarf);
+  }
+  .book {
+    fill: var(--r-tube);
+  }
+  .cable {
+    fill: none;
+    stroke: var(--r-guitar);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .snow {
+    fill: var(--r-snow);
+  }
+  .peg {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  /* mevsim parçaları */
+  .bloom circle {
+    fill: #f7bfd0;
+  }
+  .bloom-eye {
+    stroke: #fff6e6;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+  .stem {
+    fill: none;
+    stroke: var(--r-leaf);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .geranium circle {
+    fill: color-mix(in srgb, #e25648 var(--r-lit), #0a0d18);
+  }
+  .tulip.t1 {
+    fill: color-mix(in srgb, #f08fb0 var(--r-lit), #0a0d18);
+  }
+  .tulip.t2 {
+    fill: color-mix(in srgb, #f4eef6 var(--r-lit), #0a0d18);
+  }
+  .petals {
+    fill: color-mix(in srgb, #f7c6d6 var(--r-lit), #0a0d18);
+    opacity: 0.85;
+  }
+  .pumpkin ellipse:not(.shade) {
+    fill: color-mix(in srgb, #d9772e var(--r-lit), #0a0d18);
+  }
+  .rib {
+    fill: none;
+    stroke: color-mix(in srgb, #8f4517 var(--r-lit), #0a0d18);
+    stroke-width: 1.6;
+  }
+  .stalk {
+    fill: none;
+    stroke: var(--r-leaf);
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .ball,
+  .ice {
+    fill: var(--r-snow);
+  }
+  .ice {
+    opacity: 0.85;
+  }
+  .twig {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+  .coal {
+    stroke: var(--r-door);
+    stroke-width: 3.6;
+    stroke-linecap: round;
+  }
+  .carrot {
+    fill: #e8833a;
+  }
+  .knit {
+    fill: color-mix(in srgb, #efe3d6 var(--r-lit), #1a1d2c);
+  }
+  .snowman .knit {
+    fill: var(--r-scarf);
+  }
+  .blanket path:first-child {
+    fill: color-mix(in srgb, #a8483f var(--r-lit), #0a0d18);
+  }
+  .plaid {
+    fill: none;
+    stroke: color-mix(in srgb, #f0d9c2 var(--r-lit), #0a0d18);
+    stroke-width: 1.6;
+    opacity: 0.6;
+  }
+  .glass {
+    fill: color-mix(in srgb, #f3ecb0 var(--r-lit), #0a0d18);
+    stroke: var(--r-tube);
+    stroke-width: 0.8;
+    opacity: 0.95;
+  }
+  .straw {
+    fill: none;
+    stroke: #e2574c;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .lemon {
+    fill: #f2dc6b;
+    stroke: var(--r-tube);
+    stroke-width: 0.8;
+  }
+  /* yazın çay yerine limonata içilir */
+  :global([data-season='summer']) :is(.tea, .saucer, .steam) {
+    display: none;
+  }
+  .pole {
+    fill: none;
+    stroke: var(--r-tube-dark);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .canopy {
+    fill: var(--r-scarf);
+  }
+  .canopy-b {
+    fill: var(--r-tube);
+    opacity: 0.85;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cloth {
+      transform-box: fill-box;
+      transform-origin: 50% 0;
+      animation: sway 4.2s ease-in-out infinite alternate;
+    }
+    .cloth.c2 {
+      animation-delay: -1.4s;
+    }
+    .cloth.c3 {
+      animation-delay: -2.6s;
+    }
+  }
+  @keyframes sway {
+    from {
+      transform: skewX(-4deg);
+    }
+    to {
+      transform: skewX(5deg);
+    }
+  }
+
+  .far rect,
+  .far path {
+    fill: var(--r-far);
+  }
+  .far-win rect {
+    fill: var(--r-far-win);
+    opacity: calc(0.55 * var(--r-glow) + 0.25);
+  }
+  .mid rect {
+    fill: var(--r-mid);
+  }
+  .mid path {
+    fill: none;
+    stroke: var(--r-mid);
+    stroke-width: 2;
+  }
+  .mid-win rect {
+    fill: var(--r-warm);
+    opacity: calc(0.75 * var(--r-glow) + 0.12);
+  }
+  .wall {
+    fill: var(--r-wall);
+  }
+  .wall-line {
+    fill: none;
+    stroke: var(--r-wall-line);
+    stroke-width: 1.2;
+  }
+  .cap {
+    fill: var(--r-cap);
+  }
+  .cap-hi {
+    fill: var(--r-cap-hi);
+    opacity: 0.6;
+  }
+  .floor {
+    fill: var(--r-floor);
+  }
+  .floor-line {
+    fill: none;
+    stroke: var(--r-floor-line);
+    stroke-width: 1;
+  }
+  .ink {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .ink.thick {
+    stroke-width: 4;
+  }
+  .brick {
+    fill: var(--r-brick);
+  }
+  .dish {
+    fill: var(--r-cap);
+    stroke: var(--r-ink);
+    stroke-width: 1.5;
+  }
+  .pot {
+    fill: var(--r-pot);
+  }
+  .leaf {
+    fill: var(--r-leaf);
+  }
+  .hut-wall {
+    fill: var(--r-hut);
+  }
+  .hut-side {
+    fill: var(--r-hut-side);
+  }
+  .door {
+    fill: var(--r-door);
+  }
+  .door-win {
+    fill: var(--r-warm);
+    opacity: calc(0.5 * var(--r-glow) + 0.25);
+  }
+  .door-line {
+    fill: none;
+    stroke: var(--r-door);
+    stroke-width: 3;
+  }
+  .knob {
+    fill: var(--r-cap-hi);
+  }
+  .step {
+    fill: var(--r-cap);
+  }
+  .glow {
+    opacity: var(--r-glow);
+  }
+  .lamp {
+    fill: var(--r-warm);
+  }
+
+  /* ZBÇ */
+  .tag-shadow {
+    stroke: #05060c;
+    opacity: 0.55;
+  }
+  .tag-hi {
+    stroke: #fff;
+    opacity: 0.7;
+  }
+  .tag-star {
+    fill: #fff;
+  }
+  .tag-drip {
+    fill: none;
+    stroke: url(#rf-tag);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    opacity: 0.85;
+  }
+
+  /* ampuller */
+  .wire {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 1.3;
+  }
+  .bulb {
+    fill: var(--c);
+  }
+  .bulb-glow {
+    fill: var(--c);
+    opacity: calc(0.6 * var(--r-glow));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bulb-glow {
+      animation: bulb 2.8s ease-in-out var(--d) infinite alternate;
+    }
+    .blink {
+      animation: window 9s steps(1) infinite;
+    }
+    .far-win .blink:nth-child(odd) {
+      animation-delay: -4s;
+    }
+  }
+  @keyframes bulb {
+    from {
+      opacity: calc(0.3 * var(--r-glow));
+    }
+    to {
+      opacity: calc(0.75 * var(--r-glow));
+    }
+  }
+  @keyframes window {
+    0%,
+    62% {
+      opacity: 0.85;
+    }
+    63%,
+    100% {
+      opacity: 0.08;
+    }
+  }
+
+  /* kedi */
+  .cat-walk,
+  .cat-tag {
+    transform: translate(1010px, 460px);
+  }
+  .cat-body path {
+    fill: var(--r-cat);
+  }
+  .cat-tail,
+  .cat-leg {
+    fill: none;
+    stroke: var(--r-cat);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cat-tail {
+    stroke-width: 4.2;
+    transform-origin: -20px -15px;
+  }
+  .cat-leg {
+    stroke-width: 4;
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+
+  /* kedi ve köpeğin isim etiketi: üzerine gelince, odaklanınca ya da dokununca açılır */
+  .pet {
+    cursor: help;
+    outline: none;
+  }
+  .pet-hit {
+    fill: transparent;
+  }
+  .name {
+    opacity: 0;
+    translate: 0 6px;
+    pointer-events: none;
+    transition:
+      opacity 0.3s,
+      translate 0.4s var(--ease);
+  }
+  .pet:hover .name,
+  .pet:focus .name,
+  svg:has(.cat-walk:is(:hover, :focus)) .cat-tag .name {
+    opacity: 1;
+    translate: 0 0;
+  }
+  .name rect,
+  .name path {
+    fill: var(--card);
+  }
+  .name rect {
+    stroke: var(--line-2);
+    stroke-width: 1;
+  }
+  .name-t {
+    fill: var(--fg);
+    font: 300 var(--fs-body) / 1 var(--display);
+  }
+  .name-s {
+    fill: var(--soft);
+    font: 400 var(--fs-label) / 1 var(--text);
+  }
+  .pet:focus-visible .pet-hit {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+  }
+  /* küçük ekranda sahne küçülür: etiket okunaklı kalsın diye büyütülür */
+  @media (max-width: 1000px) {
+    .name {
+      scale: 1.5;
+      transform-origin: 0 7px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cat-walk,
+    .cat-tag {
+      animation: cat-go 46s linear infinite;
+    }
+    /* üzerine gelince kedi durur (etiketi de onunla birlikte) */
+    svg:has(.cat-walk:is(:hover, :focus)) :is(.cat-walk, .cat-tag, .cat, .cat-leg) {
+      animation-play-state: paused;
+    }
+    .cat {
+      animation: cat-turn 46s steps(1) infinite;
+    }
+    .cat-leg {
+      animation: cat-step 0.62s ease-in-out infinite alternate;
+    }
+    .cat-leg.l2,
+    .cat-leg.l3 {
+      animation-delay: -0.62s;
+    }
+    .cat-body {
+      animation: cat-bob 0.31s ease-in-out infinite alternate;
+    }
+    .cat-tail {
+      animation: cat-tail 2.4s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes cat-go {
+    0%,
+    100% {
+      transform: translate(868px, 460px);
+    }
+    50% {
+      transform: translate(1290px, 460px);
+    }
+  }
+  @keyframes cat-turn {
+    0% {
+      transform: scaleX(1);
+    }
+    50% {
+      transform: scaleX(-1);
+    }
+  }
+  @keyframes cat-step {
+    from {
+      transform: rotate(-24deg);
+    }
+    to {
+      transform: rotate(24deg);
+    }
+  }
+  @keyframes cat-bob {
+    to {
+      transform: translateY(-1px);
+    }
+  }
+  @keyframes cat-tail {
+    from {
+      transform: rotate(-10deg);
+    }
+    to {
+      transform: rotate(14deg);
+    }
+  }
+
+  .rug {
+    fill: var(--r-rug);
+  }
+  .rug-line {
+    fill: none;
+    stroke: var(--r-rug-line);
+    stroke-width: 1.2;
+    opacity: 0.5;
+  }
+
+  /* Zehra: gökyüzünün saatine göre üç duruştan biri görünür */
+  .pose,
+  .lap-book,
+  :global([data-sky='dusk']) .on-desk,
+  :global([data-sky='day']) .lap-pc {
+    display: none;
+  }
+  /* gece teleskopta, gün batımında koltukta, gündüz hamakta; kış gündüzünde hamak yerine koltukta (kitapla) */
+  :global([data-sky='night']) .p-night,
+  :global([data-sky='dusk']) .p-dusk,
+  :global([data-sky='day']:not([data-season='winter'])) .p-day,
+  :global([data-sky='day'][data-season='winter']) .p-dusk,
+  :global([data-sky='day']) .lap-book {
+    display: block;
+  }
+  .arm,
+  .leg {
+    fill: none;
+    stroke: var(--r-coat-dark);
+    stroke-width: 12;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .arm.thin {
+    stroke: var(--r-coat);
+    stroke-width: 9;
+  }
+  .leg {
+    stroke-width: 14;
+  }
+  /* koltuk */
+  .chair {
+    fill: var(--r-chair);
+  }
+  .chair-dark {
+    fill: var(--r-chair-dark);
+  }
+  .chair-hi {
+    fill: var(--r-chair-hi);
+  }
+  .screen-lit {
+    fill: none;
+    stroke: #b9c9ff;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  /* hamak */
+  .stand {
+    fill: none;
+    stroke: var(--r-tube-dark);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .stand.thin {
+    stroke-width: 5;
+  }
+  .rope {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 1.6;
+  }
+  .ham {
+    fill: var(--r-scarf);
+  }
+  .ham-back {
+    fill: none;
+    stroke: var(--r-scarf-fold);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .ham-line {
+    fill: none;
+    stroke: var(--r-tube);
+    stroke-width: 2.4;
+    opacity: 0.7;
+  }
+  .pillow {
+    fill: var(--r-tube);
+  }
+  .book-line {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 1.4;
+  }
+  .swing {
+    transform-origin: 775px 556px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .swing {
+      animation: swing 4.6s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes swing {
+    from {
+      transform: rotate(-1.5deg);
+    }
+    to {
+      transform: rotate(1.5deg);
+    }
+  }
+
+  /* Sirius */
+  .dog-fur {
+    fill: var(--r-dog);
+  }
+  .dog-dark {
+    fill: var(--r-dog-dark);
+  }
+  .dog-paw {
+    fill: var(--r-dog);
+    stroke: var(--r-dog-dark);
+    stroke-width: 0.8;
+    stroke-opacity: 0.35;
+  }
+  .dog-tail {
+    fill: none;
+    stroke: var(--r-dog);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transform-origin: 1052px 664px;
+  }
+  .collar {
+    fill: none;
+    stroke: var(--r-scarf-fold);
+    stroke-width: 3.4;
+    stroke-linecap: round;
+  }
+  .collar-tag {
+    fill: var(--r-tube);
+  }
+  .dog-head {
+    transform-origin: 962px 640px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dog-tail {
+      animation: wag 0.46s ease-in-out infinite alternate;
+    }
+    .dog-head {
+      animation: dog-look 7s ease-in-out infinite;
+    }
+  }
+  @keyframes wag {
+    from {
+      transform: rotate(-12deg);
+    }
+    to {
+      transform: rotate(16deg);
+    }
+  }
+  @keyframes dog-look {
+    0%,
+    62%,
+    100% {
+      transform: rotate(0);
+    }
+    70%,
+    90% {
+      transform: rotate(7deg);
+    }
+  }
+
+  .stool {
+    fill: var(--r-cap);
+    stroke: var(--r-ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .coat {
+    fill: var(--r-coat);
+  }
+  .coat-dark {
+    fill: var(--r-coat-dark);
+  }
+  .shoe {
+    fill: var(--r-tube);
+  }
+  .scarf {
+    fill: var(--r-scarf);
+  }
+  .scarf-fold {
+    fill: none;
+    stroke: var(--r-scarf-fold);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .skin {
+    fill: var(--r-skin);
+  }
+
+  /* teleskop */
+  .scope {
+    cursor: pointer;
+  }
+  .scope-hit {
+    fill: transparent;
+  }
+  .tripod,
+  .tripod-foot {
+    fill: none;
+    stroke: var(--r-tube-dark);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .tripod.thin {
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+  }
+  .tripod-foot {
+    stroke: var(--r-ink);
+    stroke-width: 4;
+  }
+  .tube-shade {
+    fill: #0b1024;
+    opacity: 0.16;
+  }
+  .tube-ring {
+    fill: var(--accent);
+    opacity: 0.85;
+  }
+  .mount-hi {
+    fill: var(--r-cap-hi);
+  }
+  .tube {
+    fill: var(--r-tube);
+  }
+  .tube-dark,
+  .mount {
+    fill: var(--r-tube-dark);
+  }
+  .lens {
+    fill: #0a1030;
+  }
+  .lens-ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lens-ring {
+      animation: ping 3.2s var(--ease) infinite;
+    }
+  }
+  @keyframes ping {
+    0% {
+      scale: 1;
+      opacity: 0.9;
+    }
+    70%,
+    100% {
+      scale: 3.2;
+      opacity: 0;
+    }
+  }
+  .scope:hover .tube,
+  .scope:focus-visible .tube {
+    fill: #fff;
+  }
+  .scope:focus-visible {
+    outline: none;
+  }
+  .scope:focus-visible .scope-hit {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+  }
+
+  /* masa */
+  .table {
+    fill: var(--r-cap);
+    stroke: var(--r-ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .laptop {
+    fill: var(--r-tube-dark);
+  }
+  .screen {
+    fill: #0c1330;
+  }
+  .code {
+    fill: none;
+    stroke: #9fb6ff;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    opacity: 0.9;
+  }
+  .tea {
+    fill: #c8553d;
+    stroke: var(--r-tube);
+    stroke-width: 0.8;
+    opacity: 0.95;
+  }
+  .saucer {
+    stroke: var(--r-tube);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .steam {
+    fill: none;
+    stroke: var(--r-tube);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    opacity: 0.45;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .steam {
+      animation: steam 3.4s ease-in-out infinite;
+    }
+  }
+  @keyframes steam {
+    0% {
+      opacity: 0;
+      translate: 0 3px;
+    }
+    40% {
+      opacity: 0.5;
+    }
+    100% {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+
+  /* gitar */
+  .amp {
+    fill: var(--r-coat-dark);
+  }
+  .amp-grille {
+    fill: var(--r-wall-line);
+    stroke: var(--r-ink);
+    stroke-width: 1;
+  }
+  .amp-knob {
+    fill: none;
+    stroke: var(--r-cap-hi);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .guitar,
+  .headstock {
+    fill: var(--r-guitar);
+    stroke: var(--r-guitar-edge);
+    stroke-width: 1.4;
+  }
+  .neck {
+    fill: #6a4a3c;
+  }
+  .pickguard {
+    fill: #eef0f4;
+    opacity: 0.92;
+  }
+  .string {
+    fill: none;
+    stroke: #c9cfdc;
+    stroke-width: 0.7;
+    opacity: 0.8;
+  }
+
+  /* güneş enerjisi */
+  .tank {
+    fill: var(--r-tube);
+    opacity: 0.9;
+  }
+  .tank-line {
+    fill: none;
+    stroke: var(--r-ink);
+    stroke-width: 2;
+  }
+  .panel {
+    fill: #131a35;
+    stroke: var(--r-ink);
+    stroke-width: 2.5;
+  }
+  .panel-line {
+    fill: none;
+    stroke: #3a4a86;
+    stroke-width: 1;
+  }
+
+  /* çatının altı: binanın alnı */
+  /* binanın cephesi: footer'ın yazıları burada, çatının hemen altında */
+  .facade {
+    position: relative;
+    margin-top: -1px;
+    padding: clamp(28px, 5vw, 56px) max(var(--gutter), env(safe-area-inset-left))
+      calc(30px + env(safe-area-inset-bottom));
+    background: repeating-linear-gradient(180deg, transparent 0 27px, var(--r-wall-line) 27px 28px), var(--r-wall);
+  }
+  .windows {
+    display: flex;
+    justify-content: space-between;
+    gap: clamp(14px, 4vw, 60px);
+    width: var(--page);
+    margin: 0 auto clamp(30px, 5vw, 60px);
+  }
+  .windows i {
+    flex: 1 1 0;
+    max-width: 92px;
+    aspect-ratio: 5 / 7;
+    border: 3px solid var(--r-cap);
+    border-radius: 46px 46px 2px 2px;
+    background:
+      linear-gradient(var(--r-cap), var(--r-cap)) 50% 0 / 3px 100% no-repeat,
+      linear-gradient(var(--r-cap), var(--r-cap)) 0 56% / 100% 3px no-repeat,
+      var(--r-door);
+    box-shadow: 0 6px 0 -1px var(--r-cap);
+  }
+  .windows i.on {
+    background:
+      linear-gradient(var(--r-cap), var(--r-cap)) 50% 0 / 3px 100% no-repeat,
+      linear-gradient(var(--r-cap), var(--r-cap)) 0 56% / 100% 3px no-repeat,
+      color-mix(in srgb, var(--r-warm) calc(var(--r-glow) * 78%), var(--r-door));
+    box-shadow:
+      0 6px 0 -1px var(--r-cap),
+      0 0 calc(34px * var(--r-glow)) color-mix(in srgb, var(--r-warm) 34%, transparent);
+  }
+  @media (max-width: 700px) {
+    .windows i:nth-child(n + 6) {
+      display: none;
+    }
+  }
+  .foot {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 32px;
+    width: var(--page);
+    margin-inline: auto;
+    padding: 18px 22px;
+    background: color-mix(in srgb, var(--r-wall-line) 82%, transparent);
+    border: 1px solid var(--r-cap);
+    border-radius: 6px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  .foot a {
+    color: var(--fg);
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+  .foot a:hover {
+    color: var(--accent);
+  }
+  .foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    justify-content: flex-end;
+  }
+  .built {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-label);
+  }
+  @media (max-width: 700px) {
+    .foot {
+      grid-template-columns: minmax(0, 1fr);
+      /* yukarı dön düğmesi bağlantıların üstüne binmesin */
+      padding-right: 64px;
+    }
+    .foot-links {
+      justify-content: flex-start;
+    }
+  }
+</style>

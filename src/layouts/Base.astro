@@ -1,6 +1,10 @@
 ---
+import Seo from '../components/Seo.astro';
 import '../styles/fonts.css';
+import '../styles/cursor.css';
+import '../styles/tooltip.css';
 import '../styles/global.css';
+import '../styles/home-skin.css';
 
 interface Props {
   title: string;
@@ -30,12 +34,9 @@ const {
   jsonld,
   published,
   tags = [],
-  canonical: canonicalPath,
+  canonical,
   noindex = false,
 } = Astro.props;
-const abs = (p: string) => new URL(p, Astro.site).href;
-const canonical = abs(canonicalPath ?? Astro.url.pathname);
-const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
 ---
 
 <!doctype html>
@@ -43,42 +44,11 @@ const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="author" content="Zehra Betül Çuhadar" />
-    <meta name="copyright" content="© 2026 Zehra Betül Çuhadar. Tüm hakları saklıdır. All rights reserved." />
-    <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
-    {!noindex && <link rel="canonical" href={canonical} />}
-    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={abs(a.href)} />)}
-    <link
-      rel="alternate"
-      type="application/rss+xml"
-      title="Learning Galaxy by Zero"
-      href={lang === 'en' ? '/en/rss.xml' : '/rss.xml'}
-    />
-    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
-    <meta property="og:site_name" content="Learning Galaxy by Zero" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content={type} />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'tr_TR'} />
-    <meta property="og:image" content={abs('/og.png')} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    {published && <meta property="article:published_time" content={`${published}T09:00:00+03:00`} />}
-    {published && <meta property="article:author" content="Zehra Betül Çuhadar" />}
-    {tags.map((t) => <meta property="article:tag" content={t} />)}
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={abs('/og.png')} />
-    {ld && <script is:inline type="application/ld+json" set:html={ld} />}
+    <Seo {title} {description} {lang} {type} {alternates} {jsonld} {published} {tags} {canonical} {noindex} />
     <meta name="theme-color" content="#f6ece8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14112a" media="(prefers-color-scheme: dark)" />
-    <!-- Fontlar sitenin kendi içinde (public/fonts). Tek font: Winky Sans, önceden istenir. -->
-    <link rel="preload" href="/fonts/winky-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Fontlar sitenin kendi içinde (public/fonts). Tek font: Texturina, önceden istenir. -->
+    <link rel="preload" href="/fonts/texturina-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Tema, sayfa çizilmeden seçilir ki ekran bir an yanlış renkte yanıp sönmesin -->
     <script is:inline>
       (function () {
@@ -95,10 +65,29 @@ const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
           if (v === 'day' || v === 'night') t = v;
           else root.setAttribute('data-theme', t);
         }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+        // Ana sayfadaki teleskoptan gelindiyse (bkz. scripts/home/main.ts) sayfa, merceğin olduğu yerden daire olarak açılır
+        addEventListener('pagereveal', function (e) {
+          var at = null;
+          try {
+            at = JSON.parse(sessionStorage.getItem('lens'));
+            sessionStorage.removeItem('lens');
+          } catch (err) {}
+          if (!e.viewTransition || !at || typeof at.x !== 'number' || typeof at.y !== 'number') return;
+          root.style.setProperty('--lens-x', at.x + 'px');
+          root.style.setProperty('--lens-y', at.y + 'px');
+          root.classList.add('from-roof');
+          e.viewTransition.finished.finally(function () {
+            root.classList.remove('from-roof');
+          });
+        });
       })();
     </script>
   </head>
   <body>
     <slot />
+    <script>
+      import '../scripts/cursor-lens';
+      import '../scripts/tooltip';
+    </script>
   </body>
 </html>

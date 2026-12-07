@@ -1,0 +1,573 @@
+---
+/*
+  Bana ulaşın: kısa bir not formu ve diğer adresler.
+  Form, sayfadaki öne çıkan yazıyla aynı dildedir: kutu ya da kart yok, dört köşesinde ince vizör işaretleri var
+  (alanlardan birine girilince köşeler içeri kapanır). Her alanın sağ ucunda küçük bir yıldız durur; alan geçerli
+  biçimde doldurulunca yanar. Onay kutusu işaretlenince yıldıza döner. Gönderilince not, kayan bir yıldız olup göğe çıkar.
+  Gökyüzünün saatine uyar: gün batımında yıldızlar ve düğme batan güneşin renginde, gündüz işaretler kuş.
+  Doğrulama, bot ve tekrar gönderim önlemleri: scripts/home/form.ts.
+  Mesajı sitenin kendi sunucusu (worker/) denetleyip iletir; bot doğrulaması Cloudflare Turnstile ile yapılır
+  (bkz. data/home.ts → contactForm). Form betikle gönderilir: Turnstile ve sunucu JSON bekler.
+  Adres ve site anahtarı girilmemişse form çizilmez; PUBLIC_FORM_DEMO=1 ile derlenen önizlemede gösterilir ama göndermez.
+*/
+import Arrow from './Arrow.astro';
+import StarTitle from './StarTitle.astro';
+import { contactForm, type HomeCopy } from '../../data/home';
+import { links } from '../../data/site';
+interface Props {
+  t: HomeCopy;
+  lang: 'tr' | 'en';
+}
+const { t, lang } = Astro.props;
+const f = t.contact.form;
+const live = !!(contactForm.endpoint && contactForm.siteKey);
+const demo = !live && import.meta.env.PUBLIC_FORM_DEMO === '1';
+const showForm = live || demo;
+const copy = JSON.stringify({
+  sending: f.sending,
+  sent: f.sent,
+  error: f.error,
+  fix: f.fix,
+  wait: f.wait,
+  limit: f.limit,
+  busy: f.busy,
+  captcha: f.captcha,
+});
+---
+
+<section class="sec" id="iletisim" aria-labelledby="t-contact">
+  <StarTitle id="t-contact" text={t.contact.title} {lang} />
+  <div class:list={['sec-grid', !showForm && 'no-form']}>
+    <div>
+      <p class="lead rise">{t.contact.lead}</p>
+      <p class="prose rise">{t.contact.body}</p>
+      <div class="else rise">
+        <p class="label">{t.contact.elsewhere}</p>
+        <ul class="ways">
+          {
+            links.map((l) => (
+              <li>
+                <a href={l.url} target="_blank" rel="noopener me">
+                  <span class="way">{l.name}</span>
+                  <span class="handle">{l.handle}</span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4.5 11.5l7-7M5.5 4.5h6v6" />
+                  </svg>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+
+    {
+      showForm && (
+        <form
+          class="note rise"
+          action={contactForm.endpoint}
+          method="post"
+          data-note
+          data-demo={demo ? '' : undefined}
+          data-sitekey={contactForm.siteKey || undefined}
+          data-lang={lang}
+          data-copy={copy}
+        >
+          <i class="c tl" aria-hidden="true" />
+          <i class="c tr" aria-hidden="true" />
+          <i class="c bl" aria-hidden="true" />
+          <i class="c br" aria-hidden="true" />
+          <input type="hidden" name="lang" value={lang} />
+          {/* gizli kutu: insanlar görmez, botlar işaretler (bkz. scripts/home/form.ts) */}
+          <input type="checkbox" name="botcheck" class="sr" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <div class="f">
+            <label for="f-name">{f.name}</label>
+            <input
+              id="f-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              required
+              maxlength="80"
+              placeholder=" "
+              aria-describedby="e-name"
+              data-field
+              data-required={f.errors.name}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-name" aria-live="polite" />
+          </div>
+          <div class="f">
+            <label for="f-email">{f.email}</label>
+            <input
+              id="f-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              required
+              maxlength="120"
+              placeholder=" "
+              aria-describedby="e-email"
+              data-field
+              data-required={f.errors.email}
+              data-invalid={f.errors.emailInvalid}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-email" aria-live="polite" />
+          </div>
+          <div class="f">
+            <label for="f-message">{f.message}</label>
+            <textarea
+              id="f-message"
+              name="message"
+              rows="4"
+              required
+              minlength="10"
+              maxlength="3000"
+              placeholder=" "
+              aria-describedby="e-message"
+              data-field
+              data-required={f.errors.message}
+              data-short={f.errors.messageShort}
+            />
+            <i class="lit" aria-hidden="true" />
+            <p class="err" id="e-message" aria-live="polite" />
+          </div>
+          <div class="f consent">
+            <input
+              id="f-consent"
+              name="consent"
+              type="checkbox"
+              required
+              aria-describedby="e-consent"
+              data-field
+              data-required={f.consentError}
+            />
+            <label for="f-consent">{f.consent}</label>
+            <p class="err" id="e-consent" aria-live="polite" />
+          </div>
+          {/* Turnstile kutusu: çoğu ziyaretçide hiç görünmez; yalnızca şüphe olursa tek tık ister */}
+          <div class="ts" data-turnstile />
+          <div class="send">
+            <button type="submit">
+              <span>{f.send}</span>
+              <Arrow />
+            </button>
+            {f.privacy && <p class="privacy">{f.privacy}</p>}
+          </div>
+          <p class="status" role="status" aria-live="polite" />
+          <i class="meteor" aria-hidden="true" />
+        </form>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .prose {
+    margin-top: 22px;
+  }
+  .else {
+    margin-top: clamp(32px, 6vh, 56px);
+  }
+  .ways {
+    margin-top: 12px;
+  }
+  .ways li {
+    border-top: 1px solid var(--line);
+  }
+  .ways li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .ways a {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 13px;
+    text-decoration: none;
+  }
+  .way {
+    font: 300 var(--fs-h3) / 1.1 var(--display);
+    transition: color 0.3s;
+  }
+  a:hover .way {
+    color: var(--accent);
+  }
+  .handle {
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+  .ways svg {
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+    align-self: center;
+    fill: none;
+    stroke: var(--mute);
+    stroke-width: 1.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition:
+      translate 0.5s var(--ease),
+      stroke 0.3s;
+  }
+  a:hover svg {
+    translate: 3px -3px;
+    stroke: var(--accent);
+  }
+  /* form yokken adresler büyük dizilir */
+  .no-form .way {
+    font-size: var(--fs-big);
+  }
+  .no-form .ways a {
+    padding-block: 22px;
+  }
+
+  /* not formu: kart değil; köşeleri işaretli bir çerçeve (öne çıkan yazıyla aynı) */
+  .note {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: clamp(26px, 3.4vw, 44px);
+    --warn: #ffb3a6;
+  }
+  .c {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 0 solid var(--line-2);
+    pointer-events: none;
+    transition:
+      translate 0.5s var(--ease),
+      border-color 0.3s;
+  }
+  .tl {
+    left: 0;
+    top: 0;
+    border-width: 1px 0 0 1px;
+  }
+  .tr {
+    right: 0;
+    top: 0;
+    border-width: 1px 1px 0 0;
+  }
+  .bl {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1px 1px;
+  }
+  .br {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1px 1px 0;
+  }
+  .note:focus-within .c {
+    border-color: var(--accent);
+  }
+  .note:focus-within .tl {
+    translate: 8px 8px;
+  }
+  .note:focus-within .tr {
+    translate: -8px 8px;
+  }
+  .note:focus-within .bl {
+    translate: 8px -8px;
+  }
+  .note:focus-within .br {
+    translate: -8px -8px;
+  }
+  :global([data-sky='dusk']) .note {
+    --warn: #ffd2b8;
+  }
+  :global([data-sky='day']) .note {
+    --warn: #a3261a;
+  }
+  .f {
+    position: relative;
+    padding-bottom: 6px;
+  }
+  /* açıklama kendi alanına yakın, sonraki alanın etiketine uzak dursun */
+  .f + .f {
+    margin-top: 12px;
+  }
+  .f label {
+    display: block;
+    width: fit-content;
+    font: 500 var(--fs-label) / 1.4 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mute);
+    transition: color 0.3s;
+  }
+  .f:focus-within label {
+    color: var(--fg);
+  }
+  .f input,
+  .f textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 34px 10px 0;
+    font: 300 var(--fs-h4) / 1.4 var(--display);
+    color: var(--fg);
+    background: var(--trail) no-repeat 0 100% / 0 1.5px;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    border-radius: 0;
+    outline: none;
+    transition:
+      border-color 0.3s,
+      background-size 0.7s var(--ease);
+  }
+  .f textarea {
+    min-height: 5.4em;
+    padding-right: 0;
+    font: 300 var(--fs-body) / 1.6 var(--text);
+    resize: vertical;
+  }
+  /* tarayıcının otomatik doldurma rengi kâğıdın rengini bozmasın */
+  .f input:autofill {
+    -webkit-text-fill-color: var(--fg);
+    box-shadow: 0 0 0 100px var(--bg) inset;
+    caret-color: var(--fg);
+  }
+  /* odaklanınca alanın altından soldan sağa bir iz çekilir (gece yıldız izi, gün batımında sıcak ışık) */
+  .f input:focus-visible,
+  .f textarea:focus-visible {
+    background-size: 100% 1.5px;
+  }
+  .f [aria-invalid='true'] {
+    border-bottom-color: var(--warn);
+  }
+  /* alanın yıldızı: sağ uçta durur; boşken sönük, geçerli biçimde doldurulunca yanar */
+  .lit {
+    position: absolute;
+    right: 2px;
+    top: 34px;
+    width: 15px;
+    height: 15px;
+    background: var(--star);
+    clip-path: var(--mark);
+    opacity: 0.22;
+    scale: 0.7;
+    pointer-events: none;
+    transition:
+      opacity 0.4s,
+      scale 0.6s var(--ease),
+      rotate 0.8s var(--ease);
+  }
+  .f:has(textarea) .lit {
+    top: 2px;
+  }
+  .f:has(:valid:not(:placeholder-shown)) .lit {
+    opacity: 1;
+    scale: 1.2;
+    rotate: 90deg;
+  }
+  :global([data-sky='dusk']) .f:has(:valid:not(:placeholder-shown)) .lit {
+    background: #ffc98f;
+  }
+  :global([data-sky='day']) .f:has(:valid:not(:placeholder-shown)) .lit {
+    rotate: none;
+  }
+  .f:has([aria-invalid='true']) .lit {
+    opacity: 0.22;
+    scale: 0.7;
+    rotate: none;
+  }
+  /* alanın altındaki açıklama: yer her zaman ayrılıdır, form zıplamaz */
+  .err {
+    min-height: 1.5em;
+    margin-top: 5px;
+    color: var(--warn);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+
+  /* onay kutusu: ince çizgili küçük bir kare; işaretlenince yıldıza (gündüz kuşa) döner */
+  .consent {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 14px;
+    align-items: start;
+  }
+  .f.consent input {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin: 3px 0 0;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--line-2);
+    cursor: pointer;
+    transition:
+      border-color 0.3s,
+      scale 0.5s var(--ease),
+      rotate 0.7s var(--ease);
+  }
+  .f.consent input:hover {
+    border-color: var(--fg);
+  }
+  .f.consent input:checked {
+    border: 0;
+    background: var(--star);
+    clip-path: var(--mark);
+    scale: 1.35;
+    rotate: 90deg;
+  }
+  :global([data-sky='dusk']) .f.consent input:checked {
+    background: #ffc98f;
+  }
+  :global([data-sky='day']) .f.consent input:checked {
+    rotate: none;
+  }
+  .consent input:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .consent input[aria-invalid='true'] {
+    border-color: var(--warn);
+  }
+  .f.consent label {
+    width: auto;
+    font: 400 var(--fs-small) / 1.55 var(--text);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--soft);
+    cursor: pointer;
+  }
+  .consent .err {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  /* Turnstile kutusu yalnızca gerekirse yer kaplar */
+  .ts:empty {
+    display: none;
+  }
+  .ts {
+    margin-top: 6px;
+  }
+
+  .send {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 28px;
+    margin-top: 14px;
+  }
+  /* gönder: dolu düğme değil; sayfadaki diğer bağlantılar gibi altından yıldız izi geçen bir satır */
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 2px;
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: linear-gradient(90deg, transparent, var(--accent)) no-repeat 0 100% / 0 1px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: 0 1px 0 var(--line-2);
+    cursor: pointer;
+    transition:
+      opacity 0.3s,
+      color 0.3s,
+      background-size 0.5s var(--ease);
+  }
+  button:hover,
+  button:focus-visible {
+    color: var(--accent);
+    background-size: 100% 1px;
+  }
+  button :global(.arw) {
+    font-size: var(--fs-body);
+  }
+  .note[data-state='sending'] button {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .privacy {
+    flex: 1 1 200px;
+    color: var(--mute);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+  .status {
+    min-height: 1.6em;
+    margin-top: 14px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  .note[data-state='invalid'] .status,
+  .note[data-state='error'] .status {
+    color: var(--warn);
+  }
+  .note[data-state='sent'] .status {
+    color: var(--fg);
+    font: 300 var(--fs-h3) / 1.35 var(--display);
+  }
+  /* gönderilince: alanlar söner, not kayan yıldız olup yukarı çıkar */
+  .note[data-state='sent'] .f,
+  .note[data-state='sent'] .send {
+    opacity: 0.28;
+    pointer-events: none;
+    transition: opacity 0.8s;
+  }
+  .meteor {
+    position: absolute;
+    left: 0;
+    bottom: 70px;
+    width: 160px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--star));
+    opacity: 0;
+    rotate: -38deg;
+    transform-origin: right center;
+    pointer-events: none;
+  }
+  .meteor::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--star);
+    box-shadow: 0 0 calc(14px * var(--star-glow)) var(--star);
+  }
+  /* gündüz: not bir kuş olup uçar */
+  :global([data-sky='day']) .meteor {
+    background: none;
+  }
+  :global([data-sky='day']) .meteor::after {
+    right: -10px;
+    top: -7px;
+    width: 22px;
+    height: 16px;
+    border-radius: 0;
+    box-shadow: none;
+    clip-path: var(--mark);
+    rotate: 38deg;
+  }
+  .note[data-state='sent'] .meteor {
+    animation: note-fly 1.5s cubic-bezier(0.5, 0, 0.2, 1) both;
+  }
+  @keyframes note-fly {
+    0% {
+      opacity: 0;
+      translate: 0 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      translate: 70vw -55vw;
+    }
+  }
+</style>

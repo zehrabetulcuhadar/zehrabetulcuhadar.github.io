@@ -88,6 +88,7 @@ export class Galaxy {
   private dust: ReturnType<typeof createDust>;
   private alien: Alien;
   private meteors: Meteors;
+  private meteorCenter = new THREE.Vector3();
   private sgr;
   private ufo: Ufo;
   private cat: Character;
@@ -288,7 +289,7 @@ export class Galaxy {
     this.contact = this.add({
       key: 'contact',
       char: 'contact',
-      name: L('Bana ulaşın'),
+      name: L('Bana ulaş'),
       color: '#4FC7B8',
       surface: 'ice',
       orbit: 29.8,
@@ -1352,7 +1353,13 @@ export class Galaxy {
       hidden: reduce || this.intro >= 0 || this.introHold || !!this.flight,
       night: this.night,
     });
-    this.meteors.update(dt, this.camera, this.night, reduce || this.introHold || this.intro >= 0);
+    this.meteors.update(
+      dt,
+      this.camera,
+      this.night,
+      reduce || this.introHold || this.intro >= 0,
+      this.sun.getWorldPosition(this.meteorCenter),
+    );
     // açılış perdesi kapalıyken galaksi görünmez (tek bir nokta): karakter ekranları, ayrıntı ve etiketler
     // hesaplanmaz, açılış animasyonu telefonda bile akıcı kalır. Perde açılınca ilk karede hepsi güncellenir.
     const asleep = this.introHold && this.holdFrames >= 4;

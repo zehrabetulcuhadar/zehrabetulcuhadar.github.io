@@ -1,0 +1,349 @@
+---
+/*
+  Yazılar: son eklenen yıldızlar.
+  Solda en yeni yazı durur: kutu yerine teleskop vizörü gibi dört köşe işaretiyle çerçevelenir (gözlemevindeki
+  nişangâhın dili); üzerine gelince köşeler yazıya doğru kapanır, yıldız parlar. Sağda ondan öncekiler, dikey bir çizgiye
+  dizilmiş yıldızlar olarak sıralanır: sayfadaki takımyıldızlarla aynı dil (yıldızlar ve aralarındaki çizgi).
+  Her yazının yanında konusunun rengi vardır (galaksideki gezegeninin rengi). En altta bütün yazılara giden satır.
+  Başlığa tıklanınca başlık, yazı sayfasındaki başlığa dönüşerek geçer (View Transitions).
+*/
+import Arrow from './Arrow.astro';
+import StarTitle from './StarTitle.astro';
+import type { HomeCopy } from '../../data/home';
+import { listPath, postPath, type Lang, type SkyPost } from '../../data/sky';
+import { topics } from '../../data/site';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+  posts: SkyPost[];
+}
+const { t, lang, posts } = Astro.props;
+const fmt = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+const view = (p: SkyPost) => {
+  const topic = topics.find((x) => x.id === p.topic);
+  return {
+    p,
+    topic: topic?.name ?? '',
+    color: topic?.color ?? 'currentColor',
+    date: fmt.format(new Date(p.date + 'T12:00:00')),
+  };
+};
+const [first, ...rest] = posts.slice(0, 5).map(view);
+---
+
+<section class="sec" id="yazilar" aria-labelledby="t-writing">
+  <StarTitle id="t-writing" text={t.writing.title} {lang} />
+  <p class="lead head rise">{t.writing.lead}</p>
+  <div class="grid">
+    {
+      first && (
+        <a class="first rise" href={postPath(first.p, lang)} data-post style={`--c:${first.color}`}>
+          <i class="c tl" aria-hidden="true" />
+          <i class="c tr" aria-hidden="true" />
+          <i class="c bl" aria-hidden="true" />
+          <i class="c br" aria-hidden="true" />
+          <p class="meta top">
+            <span>{t.writing.newest}</span>
+            <time datetime={first.p.date}>{first.date}</time>
+          </p>
+          <i class="big-star" aria-hidden="true" />
+          <h3 data-post-title>{first.p.title[lang]}</h3>
+          <p class="sum">{first.p.summary[lang]}</p>
+          <p class="meta foot">
+            <span class="topic">{first.topic}</span>
+            <span>{t.writing.min(first.p.min[lang])}</span>
+            <span class="read">
+              {t.hero.read} <Arrow />
+            </span>
+          </p>
+        </a>
+      )
+    }
+    <ol class="list">
+      {
+        rest.map(({ p, topic, color, date }) => (
+          <li class="rise">
+            <a href={postPath(p, lang)} data-post style={`--c:${color}`}>
+              <i class="node" aria-hidden="true" />
+              <p class="meta">
+                <span class="topic">{topic}</span>
+                <time datetime={p.date}>{date}</time>
+              </p>
+              <h3 data-post-title>{p.title[lang]}</h3>
+              <Arrow />
+            </a>
+          </li>
+        ))
+      }
+      <li class="all rise">
+        <a href={listPath(lang)}>
+          <i class="node" aria-hidden="true"></i>
+          <p class="meta">{t.writing.count(posts.length)}</p>
+          <h3>{t.writing.all}</h3>
+          <Arrow />
+        </a>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .head {
+    margin-top: clamp(36px, 7vh, 80px);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    gap: clamp(28px, 5vw, 72px);
+    margin-top: clamp(30px, 5vh, 52px);
+  }
+  a {
+    text-decoration: none;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    font: 500 var(--fs-label) / 1.4 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  /* konunun rengi: galaksideki gezegeninin rengi */
+  .topic {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--soft);
+  }
+  .topic::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+
+  /* en yeni yazı: vizör çerçevesi */
+  .first {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: clamp(26px, 3.4vw, 44px);
+  }
+  /* dört köşe işareti */
+  .c {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 0 solid var(--line-2);
+    transition:
+      translate 0.5s var(--ease),
+      border-color 0.3s;
+  }
+  .tl {
+    left: 0;
+    top: 0;
+    border-width: 1px 0 0 1px;
+  }
+  .tr {
+    right: 0;
+    top: 0;
+    border-width: 1px 1px 0 0;
+  }
+  .bl {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1px 1px;
+  }
+  .br {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1px 1px 0;
+  }
+  .first:hover .c,
+  .first:focus-visible .c {
+    border-color: var(--accent);
+  }
+  .first:hover .tl,
+  .first:focus-visible .tl {
+    translate: 8px 8px;
+  }
+  .first:hover .tr,
+  .first:focus-visible .tr {
+    translate: -8px 8px;
+  }
+  .first:hover .bl,
+  .first:focus-visible .bl {
+    translate: 8px -8px;
+  }
+  .first:hover .br,
+  .first:focus-visible .br {
+    translate: -8px -8px;
+  }
+  .first .top {
+    justify-content: space-between;
+  }
+  /* yıldız: arkasında konunun renginde hafif bir ışık */
+  .big-star {
+    position: relative;
+    width: clamp(30px, 3.4vw, 42px);
+    aspect-ratio: 1;
+    margin-block: clamp(14px, 4vh, 44px) 4px;
+    transition: rotate 0.9s var(--ease);
+  }
+  .big-star::before {
+    content: '';
+    position: absolute;
+    inset: -160%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 34%, transparent), transparent);
+    opacity: 0.6;
+    transition:
+      opacity 0.5s,
+      scale 0.9s var(--ease);
+  }
+  .big-star::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  .first:hover .big-star,
+  .first:focus-visible .big-star {
+    rotate: 90deg;
+  }
+  .first:hover .big-star::before,
+  .first:focus-visible .big-star::before {
+    opacity: 1;
+    scale: 1.3;
+  }
+  :global([data-sky='day']) .first:hover .big-star {
+    rotate: -10deg;
+  }
+  .first h3 {
+    font: 300 var(--fs-big) / 1.1 var(--display);
+    text-wrap: balance;
+    transition: color 0.3s;
+  }
+  .sum {
+    max-width: 46ch;
+    color: var(--soft);
+    line-height: 1.6;
+  }
+  .first .foot {
+    margin-top: auto;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .read {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    color: var(--fg);
+    transition: color 0.3s;
+  }
+  .first:hover .read,
+  .first:focus-visible .read {
+    color: var(--accent);
+  }
+  .first:focus-visible {
+    outline: none;
+  }
+
+  /* öncekiler: dikey bir çizgiye dizilmiş yıldızlar */
+  .list {
+    position: relative;
+    display: grid;
+    align-content: start;
+  }
+  .list::before {
+    content: '';
+    position: absolute;
+    left: 6.5px;
+    top: 30px;
+    bottom: 34px;
+    width: 1px;
+    background: var(--line-2);
+  }
+  .list a {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 18px;
+    padding: 20px 4px 20px 38px;
+    border-bottom: 1px solid var(--line);
+  }
+  .list .meta {
+    grid-column: 1 / -1;
+  }
+  .list h3 {
+    font: 300 var(--fs-h4) / 1.25 var(--display);
+    text-wrap: balance;
+    transition: color 0.3s;
+  }
+  .list a :global(svg) {
+    color: var(--mute);
+    transition:
+      color 0.3s,
+      translate 0.5s var(--ease);
+  }
+  .node {
+    position: absolute;
+    left: 0;
+    top: 23px;
+    width: 14px;
+    height: 14px;
+    background: var(--star);
+    clip-path: var(--mark);
+    transition:
+      scale 0.5s var(--ease),
+      rotate 0.8s var(--ease);
+  }
+  .list a:hover h3,
+  .list a:focus-visible h3 {
+    color: var(--accent);
+  }
+  .list a:hover :global(svg),
+  .list a:focus-visible :global(svg) {
+    color: var(--accent);
+    translate: 6px 0;
+  }
+  .list a:hover .node,
+  .list a:focus-visible .node {
+    scale: 1.5;
+    rotate: 90deg;
+  }
+  :global([data-sky='day']) .list a:hover .node {
+    rotate: -12deg;
+  }
+  /* son satır: bütün yazılar. Yıldızın yerinde boş bir halka durur: gökyüzü büyümeye devam ediyor */
+  .all a {
+    border-bottom: 0;
+  }
+  .all .node {
+    left: 1.5px;
+    top: 25px;
+    width: 11px;
+    height: 11px;
+    background: none;
+    clip-path: none;
+    border: 1px solid var(--star);
+    border-radius: 50%;
+  }
+  @media (max-width: 860px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

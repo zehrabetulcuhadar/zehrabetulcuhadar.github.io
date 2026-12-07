@@ -1,0 +1,80 @@
+---
+/*
+  Ana sayfanın iskeleti. Galaksi ve yazı sayfalarının iskeletinden (Base.astro) ayrıdır:
+  kendi fontları, kendi renkleri ve üç saatli gökyüzü teması vardır; 3B sahnenin hiçbir stili ya da betiği yüklenmez.
+  Arama motoru etiketleri iki iskelette de aynı bileşenden gelir (components/Seo.astro).
+*/
+import '../styles/fonts.css';
+import '../styles/cursor.css';
+import '../styles/tooltip.css';
+import Seo from '../components/Seo.astro';
+import '../styles/home.css';
+
+interface Props {
+  title: string;
+  description: string;
+  lang: 'tr' | 'en';
+  alternates: { lang: string; href: string }[];
+  jsonld?: object;
+  /** Hızlandırılacak adresler: yazı sayfaları önceden hazırlanır, galaksi önceden indirilir */
+  prerender?: string[];
+  prefetch?: string[];
+}
+const { title, description, lang, alternates, jsonld, prerender = [], prefetch = [] } = Astro.props;
+const rules = JSON.stringify({
+  prerender: [{ where: { href_matches: prerender }, eagerness: 'moderate' }],
+  prefetch: [{ urls: prefetch, eagerness: 'moderate' }],
+});
+---
+
+<!doctype html>
+<html lang={lang} data-sky="night" data-season="summer">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <Seo {title} {description} {lang} {alternates} {jsonld} />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark light" />
+    <!-- Başka sitelere giden bağlantılar yalnızca alan adını görür; sayfanın tam adresi paylaşılmaz -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <!-- Fontlar sitenin kendi içinde (public/fonts). Tek font: Texturina, önceden istenir. -->
+    <link rel="preload" href="/fonts/texturina-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/texturina-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Gökyüzünün saati sayfa çizilmeden seçilir ki ekran bir an yanlış renkte görünmesin -->
+    <script is:inline define:vars={{ lang }}>
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem('sky');
+          // galaksi de bu sayfanın dilinde açılsın
+          localStorage.setItem('lang', lang);
+        } catch (e) {}
+        if (t !== 'night' && t !== 'dusk' && t !== 'day')
+          t = matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night';
+        var d = document.documentElement;
+        d.setAttribute('data-sky', t);
+        d.classList.add('js');
+        // mevsim: elle seçilmişse o, değilse Türkiye'nin mevsimi (Türkiye saati yıl boyunca UTC+3; bkz. scripts/home/env.ts)
+        var mo = new Date(Date.now() + 3 * 3600 * 1000).getUTCMonth();
+        var s = null;
+        try {
+          s = localStorage.getItem('season');
+        } catch (e) {}
+        if (s !== 'winter' && s !== 'spring' && s !== 'summer' && s !== 'autumn')
+          s = mo < 2 || mo > 10 ? 'winter' : mo < 5 ? 'spring' : mo < 8 ? 'summer' : 'autumn';
+        d.setAttribute('data-season', s);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.content = t === 'day' ? '#9fc5e8' : t === 'dusk' ? '#16264a' : '#000000';
+      })();
+    </script>
+    <!-- Speculation Rules: üzerine gelinen yazı önceden hazırlanır, tıklayınca anında açılır -->
+    <script is:inline type="speculationrules" set:html={rules} />
+  </head>
+  <body>
+    <slot />
+    <script>
+      import '../scripts/cursor-lens';
+      import '../scripts/tooltip';
+    </script>
+  </body>
+</html>
