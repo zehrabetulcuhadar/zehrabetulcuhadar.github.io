@@ -27,6 +27,17 @@ export const website = {
 
 export const homeLd = { '@context': 'https://schema.org', '@graph': [website, person] };
 
+/** Galaksi sayfası: sitenin bir alt sayfası (kişi bilgisi ana sayfada) */
+export const galaxyLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Galaksi · Learning Galaxy by Zero',
+  url: `${SITE}/galaksi/`,
+  inLanguage: 'tr',
+  isPartOf: { '@type': 'WebSite', url: `${SITE}/` },
+  author: { '@type': 'Person', name: AUTHOR, url: `${SITE}/` },
+};
+
 export const postLd = (p: SkyPost, l: Lang, topic: string) => ({
   '@context': 'https://schema.org',
   '@graph': [

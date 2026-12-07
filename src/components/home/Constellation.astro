@@ -1,0 +1,55 @@
+---
+/*
+  Takımyıldız yazısı: yıldızdan yıldıza çekilen çizgilerle yazılmış kelime(ler).
+  Şekil derlemede hesaplanır (src/data/constellation.ts) ve hazır SVG olarak gelir; tarayıcıda hesap yapılmaz.
+  Ekrana girince çizgiler sırayla çekilir, her çizgi vardığı yıldızı parlatır (CSS; bkz. styles/home.css → .con).
+  Betik çalışmıyorsa şekil çizilmiş hâliyle durur.
+  Açılıştaki ZBÇ (variant="hero") gündüz göğünde kuşlarla yazılır: her yıldızın yerinde kanat çırpan bir kuş durur.
+*/
+import { CON_BOX, HERO_OPTS, constellationWords } from '../../data/constellation';
+
+interface Props {
+  text: string;
+  lang: 'tr' | 'en';
+  variant?: 'hero' | 'title';
+}
+const { text, lang, variant = 'title' } = Astro.props;
+const hero = variant === 'hero';
+const words = constellationWords(text, lang, hero ? HERO_OPTS : {});
+const { padX: PAD_X, top: TOP, height: H } = CON_BOX;
+const f = (n: number) => +n.toFixed(1);
+---
+
+<span class:list={['con', hero && 'con-hero']} aria-hidden="true" data-con>
+  {
+    words.map((w) => (
+      <svg viewBox={`${-PAD_X} ${-TOP} ${f(w.w + PAD_X * 2)} ${H}`} style={`aspect-ratio:${f(w.w + PAD_X * 2)}/${H}`}>
+        {w.lines.map((l) => (
+          <line
+            class="cl"
+            pathLength="1"
+            x1={f(l.x1)}
+            y1={f(l.y1)}
+            x2={f(l.x2)}
+            y2={f(l.y2)}
+            style={`--at:${Math.round(l.at)}ms;--dur:${Math.round(l.dur)}ms`}
+          />
+        ))}
+        {w.stars.map((s, i) => (
+          <g transform={`translate(${f(s.x)} ${f(s.y)}) scale(${f(s.r)})`}>
+            <g class="cs" style={`--at:${Math.round(s.at)}ms;--tw:${(i * 0.37) % 3}s`}>
+              <circle class="cg" r="1" />
+              <path d="M0-1Q.14-.14 1 0Q.14.14 0 1Q-.14.14-1 0Q-.14-.14 0-1Z" />
+            </g>
+          </g>
+        ))}
+        {hero &&
+          w.stars.map((s, i) => (
+            <g transform={`translate(${f(s.x)} ${f(s.y)}) scale(${f(2.2 + s.r * 0.55)})`}>
+              <path class="cb" style={`--tw:${(i * 0.37) % 3}s`} d="M-1.5-.2Q-.7-1.2 0 .3Q.7-1.2 1.5-.2" />
+            </g>
+          ))}
+      </svg>
+    ))
+  }
+</span>

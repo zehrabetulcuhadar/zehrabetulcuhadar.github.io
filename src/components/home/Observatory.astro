@@ -1,0 +1,397 @@
+---
+/*
+  Gözlemevi: konular, galaksideki gözlemevinde olduğu gibi tek bir mercekten izlenir.
+  Çevredeki halkada her konunun bir boncuğu vardır; halka çevrilince (ya da boncuğa, oklara basılınca)
+  o konunun gezegeni merceğe gelir. Yanında konunun adı, tek satırlık açıklaması ve o gezegenin
+  "yıldızları", yani o konuda yazılmış son yazılar durur.
+
+  Gezegenler galaksidekilerin kendisidir: görüntüleri galaksi sayfasındaki gözlemevinden alınmıştır
+  (src/assets/home/planets; three.js bu sayfaya yüklenmez). Yalnızca merceğe gelen gezegenin görüntüsü indirilir.
+  Betik (scripts/home/main.ts → gözlemevi) yalnızca seçimi değiştirir; betik yoksa konular düz bir liste olarak görünür.
+*/
+import Arrow from './Arrow.astro';
+import { topicNotes, type HomeCopy } from '../../data/home';
+import { listPath, postPath, type Lang, type SkyPost } from '../../data/sky';
+import { topics } from '../../data/site';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+  posts: SkyPost[];
+}
+const { t, lang, posts } = Astro.props;
+const g = t.growth;
+const shots = import.meta.glob<{ default: ImageMetadata }>('../../assets/home/planets/*.webp', { eager: true });
+const shot = (id: string) => shots[`../../assets/home/planets/${id}.webp`]?.default.src ?? '';
+
+const rows = topics.map((tp) => {
+  const mine = posts.filter((p) => p.topic === tp.id);
+  return {
+    ...tp,
+    note: topicNotes[tp.id]?.[lang] ?? '',
+    count: mine.length,
+    latest: mine.slice(0, 3),
+    img: shot(tp.id),
+  };
+});
+const n = rows.length;
+---
+
+<div class="obs" data-obs style={`--n:${n}`}>
+  <div class="dial rise">
+    <div class="ring" data-obs-ring>
+      {
+        rows.map((r, i) => (
+          <button
+            type="button"
+            class:list={['bead', i === 0 && 'on']}
+            style={`--a:${(i * 360) / n}deg;--c:${r.color}`}
+            data-obs-go={i}
+            aria-label={r.name}
+            title={r.name}
+          />
+        ))
+      }
+    </div>
+    <i class="pointer" aria-hidden="true"></i>
+    <div class="glass">
+      {
+        rows.map((r, i) => (
+          <img
+            class:list={[i === 0 && 'on']}
+            src={i === 0 ? r.img : undefined}
+            data-src={i === 0 ? undefined : r.img}
+            alt=""
+            width="560"
+            height="560"
+            loading="lazy"
+            decoding="async"
+          />
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="side">
+    <p class="label count" aria-hidden="true">
+      {g.planet} · <span data-obs-at>1</span> / {n}
+    </p>
+    <ul class="panels" aria-live="polite">
+      {
+        rows.map((r, i) => (
+          <li class:list={[i === 0 && 'on']} style={`--c:${r.color}`}>
+            <h4>{r.name}</h4>
+            <p class="note">{r.note}</p>
+            <p class="label stars-h">
+              <i aria-hidden="true" />
+              {g.posts(r.count)}
+            </p>
+            <ul class="stars">
+              {r.latest.map((p) => (
+                <li>
+                  <a href={postPath(p, lang)}>{p.title[lang]}</a>
+                </li>
+              ))}
+            </ul>
+            <a class="link all" href={`${listPath(lang)}#${r.id}`}>
+              {g.topicAll} <Arrow />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="acts">
+      <button type="button" data-obs-step="-1" aria-label={g.prev} title={g.prev}>
+        <svg viewBox="0 0 34 12" aria-hidden="true"><path d="M34 6H3M8 1.5 3 6l5 4.5"></path></svg>
+      </button>
+      <button type="button" data-obs-step="1" aria-label={g.next} title={g.next}>
+        <svg viewBox="0 0 34 12" aria-hidden="true"><path d="M0 6h31M26 1.5 31 6l-5 4.5"></path></svg>
+      </button>
+      <p class="hint">{g.hint}</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .obs {
+    --lens: clamp(230px, 32vw, 380px);
+    --band: clamp(30px, 4vw, 44px);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(28px, 6vw, 88px);
+    margin-top: clamp(30px, 5vh, 52px);
+  }
+  .dial {
+    position: relative;
+    width: calc(var(--lens) + 2 * var(--band));
+    aspect-ratio: 1;
+  }
+  /* halka: ince çentikli bir kadran; üstünde her konunun boncuğu */
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line-2);
+    background: repeating-conic-gradient(from -0.4deg, var(--line-2) 0 0.8deg, transparent 0.8deg 6deg);
+    mask-image: radial-gradient(
+      closest-side,
+      transparent calc(100% - var(--band) + 7px),
+      #000 calc(100% - var(--band) + 8px)
+    );
+    rotate: var(--rot, 0deg);
+    cursor: grab;
+    touch-action: none;
+  }
+  .ring:active {
+    cursor: grabbing;
+  }
+  .ring.snap {
+    transition: rotate 0.7s var(--ease);
+  }
+  .bead {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 30px;
+    height: 30px;
+    margin: -15px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    transform: rotate(var(--a)) translateY(calc(-0.5 * var(--lens) - 0.5 * var(--band)));
+  }
+  .bead::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 40%, transparent);
+    transition:
+      scale 0.5s var(--ease),
+      box-shadow 0.5s;
+  }
+  .bead:hover::before {
+    scale: 1.25;
+  }
+  .bead.on::before {
+    scale: 1.45;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 34%, transparent);
+  }
+  /* tepedeki işaret: halkada bunun altına gelen konu seçilidir */
+  .pointer {
+    position: absolute;
+    left: 50%;
+    top: -15px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--fg);
+    clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+  }
+  /* mercek: içi her temada uzaydır (teleskoptan bakıyoruz) */
+  .glass {
+    position: absolute;
+    inset: var(--band);
+    overflow: hidden;
+    border-radius: 50%;
+    background: #0a0816;
+    box-shadow:
+      0 0 0 1px var(--line-2),
+      0 0 0 5px color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 46px 12px rgb(0 0 0 / 0.72);
+  }
+  .glass img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    scale: 0.9;
+    transition:
+      opacity 0.5s,
+      scale 0.9s var(--ease);
+  }
+  .glass img.on {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .panels {
+    display: grid;
+    margin-top: 10px;
+  }
+  .panels > li {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 8px;
+    transition:
+      opacity 0.3s,
+      translate 0.5s var(--ease),
+      visibility 0s 0.3s;
+  }
+  .panels > li.on {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity 0.5s 0.15s,
+      translate 0.6s var(--ease) 0.15s;
+  }
+  h4 {
+    margin: 0;
+    font: 300 clamp(34px, 4.6vw, 58px) / 1.08 var(--display);
+  }
+  .note {
+    margin-top: 10px;
+    max-width: 40ch;
+    color: var(--soft);
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+  .stars-h {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .stars-h i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .stars {
+    margin-top: 6px;
+  }
+  .stars li {
+    position: relative;
+    padding: 7px 0 7px 22px;
+  }
+  /* her yazı bir yıldız */
+  .stars li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 13px;
+    width: 11px;
+    height: 11px;
+    background: var(--star);
+    clip-path: var(--mark);
+    transition: rotate 0.7s var(--ease);
+  }
+  .stars li:hover::before {
+    rotate: 90deg;
+  }
+  .stars a {
+    font-size: 16.5px;
+    line-height: 1.4;
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+  .stars a:hover,
+  .stars a:focus-visible {
+    color: var(--accent);
+  }
+  .all {
+    margin-top: 12px;
+  }
+  .acts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 26px;
+  }
+  .acts button {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 44px;
+    padding: 0;
+    color: var(--fg);
+    background: none;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    cursor: pointer;
+    transition:
+      border-color 0.3s,
+      color 0.3s;
+  }
+  .acts button:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .acts svg {
+    width: 26px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hint {
+    margin-left: 8px;
+    color: var(--mute);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  /* betik yoksa: mercek ilk gezegende durur, konular alt alta listelenir */
+  :global(html:not(.js)) .panels {
+    gap: 28px;
+  }
+  :global(html:not(.js)) .panels > li {
+    grid-area: auto;
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+  }
+  :global(html:not(.js)) :is(.acts, .count) {
+    display: none;
+  }
+
+  @media (max-width: 760px) {
+    .obs {
+      --lens: min(62vw, 300px);
+      --band: 34px;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      gap: 30px;
+    }
+    /* dar ekranda oklar merceğin hemen altında durur: basınca gezegenin değiştiği görülür */
+    .side {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    .acts {
+      order: -1;
+      justify-content: center;
+      margin: 0 0 26px;
+    }
+    .hint {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring.snap,
+    .glass img,
+    .panels > li {
+      transition: none;
+    }
+  }
+</style>

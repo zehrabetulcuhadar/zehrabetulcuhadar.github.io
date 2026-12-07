@@ -1,0 +1,542 @@
+---
+/*
+  Açılış: gökyüzünde yıldızdan yıldıza çizgiler çekilir, ZBÇ takımyıldızı oluşur; altında ad ve iki satır.
+  ZBÇ'nin parlak yıldızları yazılardır: her biri gerçek bir yazıya gider. Üzerine gelince (dokunmatik ekranda
+  ilk dokunuşta) yazının kartı açılır: konu, tarih, başlık, özet. Böylece tıklamadan önce nereye gidileceği görülür.
+  Hangi yıldızın yazı olacağı derlemede seçilir: harflerin köşe ve uç yıldızlarından, birbirine değmeyecek aralıkta.
+  Gündüz göğünde yıldız yoktur: ZBÇ kuşlarla yazılır, yazılar iri kuşlardır.
+  Arkadaki gökyüzü gerçek yıldızlardır (bkz. scripts/home/sky-core.ts).
+*/
+import Arrow from './Arrow.astro';
+import Constellation from './Constellation.astro';
+import { CON_BOX, HERO_OPTS, constellationWords } from '../../data/constellation';
+import type { HomeCopy } from '../../data/home';
+import { postPath, type Lang, type SkyPost } from '../../data/sky';
+import { topics } from '../../data/site';
+
+interface Props {
+  t: HomeCopy;
+  lang: Lang;
+  posts: SkyPost[];
+}
+const { t, lang, posts } = Astro.props;
+
+// ZBÇ'nin yıldızları (Constellation bileşeniyle aynı hesap: aynı tohum, aynı yerler)
+const [zbc] = constellationWords('ZBÇ', lang, HERO_OPTS);
+const boxW = zbc.w + CON_BOX.padX * 2;
+/** En çok bu kadar yazı yıldız olur; aralarında en az bu kadar boşluk kalır (harf yüksekliği 100 birim). */
+const MAX = 12;
+const GAP = 27;
+const chosen: typeof zbc.stars = [];
+for (const s of [...zbc.stars].sort((a, b) => b.r - a.r)) {
+  if (chosen.length >= Math.min(MAX, posts.length)) break;
+  if (chosen.every((c) => Math.hypot(c.x - s.x, c.y - s.y) >= GAP)) chosen.push(s);
+}
+// soldan sağa: en yeni yazı Z'nin başında
+chosen.sort((a, b) => a.x - b.x || a.y - b.y);
+const fmt = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+const stars = chosen.map((s, i) => {
+  const p = posts[i];
+  const x = ((s.x + CON_BOX.padX) / boxW) * 100;
+  const y = ((s.y + CON_BOX.top) / CON_BOX.height) * 100;
+  return {
+    href: postPath(p, lang),
+    title: p.title[lang],
+    summary: p.summary[lang],
+    topic: topics.find((tp) => tp.id === p.topic)?.name ?? '',
+    date: fmt.format(new Date(p.date + 'T12:00:00')),
+    iso: p.date,
+    min: t.writing.min(p.min[lang]),
+    x,
+    y,
+    at: Math.round(s.at),
+    // kart, yıldızın ekranın ortasına bakan yanında açılır
+    side: x < 34 ? 'r' : x > 66 ? 'l' : 'c',
+    below: y < 46,
+  };
+});
+---
+
+<section class="hero" id="top">
+  <div class="hero-mid">
+    <div class="zbc">
+      <Constellation text="ZBÇ" {lang} variant="hero" />
+      <ul class="zbc-posts" aria-label={t.hero.legend}>
+        {
+          stars.map((s) => (
+            <li style={`--x:${s.x.toFixed(2)}%;--y:${s.y.toFixed(2)}%;--at:${s.at}ms`}>
+              <a
+                href={s.href}
+                aria-label={s.title}
+                data-post
+                data-star
+                class:list={[`tip-${s.side}`, s.below && 'tip-below']}
+              >
+                <svg viewBox="-12 -12 24 24" aria-hidden="true">
+                  <g class="as-star">
+                    <circle class="halo" r="11" />
+                    <path d="M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z" />
+                  </g>
+                  <g class="as-bird">
+                    <path class="wing" d="M0 1Q-4.5-6.5-11.5-3.5" />
+                    <path class="wing r" d="M0 1Q4.5-6.5 11.5-3.5" />
+                  </g>
+                </svg>
+                <span class="tip">
+                  <span class="tip-meta">
+                    {s.topic} · <time datetime={s.iso}>{s.date}</time>
+                  </span>
+                  <b data-post-title>{s.title}</b>
+                  <span class="tip-sum">{s.summary}</span>
+                  <span class="tip-go">
+                    {t.hero.read} · {s.min} <Arrow />
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <h1>Zehra Betül Çuhadar</h1>
+    <p class="hero-role"><span>{t.hero.role}</span><span>{t.hero.line}</span></p>
+  </div>
+
+  <p class="hero-legend label">
+    <span class="not-day">
+      <svg viewBox="-12 -12 24 24" aria-hidden="true"
+        ><path d="M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z"></path></svg
+      >{t.hero.legend}
+    </span>
+    <!-- gündüz yıldız görünmez: yazıların işareti kuştur -->
+    <span class="when-day">
+      <svg class="bird" viewBox="-12 -12 24 24" aria-hidden="true"
+        ><path d="M0 1Q-4.5-6.5-11.5-3.5M0 1Q4.5-6.5 11.5-3.5"></path></svg
+      >{t.hero.legendDay}
+    </span>
+  </p>
+  <!-- kaydırma daveti: ince bir iz boyunca kayan yıldız -->
+  <a class="hero-cue" href="#hakkimda">
+    <span>{t.hero.cue}</span>
+    <svg viewBox="-6 -6 12 58" aria-hidden="true">
+      <path class="cue-line" d="M0 0v46"></path>
+      <path class="cue-star" d="M0-5.5Q.5-.5 5.5 0Q.5.5 0 5.5Q-.5.5-5.5 0Q-.5-.5 0-5.5Z"></path>
+    </svg>
+  </a>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: max(100svh, 560px);
+    padding: 80px var(--gutter) 112px;
+    text-align: center;
+  }
+  .zbc {
+    --cap: min(clamp(64px, 26vw, 250px), 30vh);
+    --sw: 0.55;
+    --sr: 2.2;
+    position: relative;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .zbc :global(.con) {
+    margin: 0;
+  }
+  .zbc :global(.cl) {
+    stroke-opacity: 0.5;
+  }
+  /* gündüz: ZBÇ kuşlarla yazılır (her yıldızın yerinde bir kuş), çizgiler silikleşir */
+  .zbc :global(.cb) {
+    display: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 0.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  :global([data-sky='day']) .zbc :global(.cb) {
+    display: block;
+  }
+  :global([data-sky='day']) .zbc :global(.cg) {
+    display: none;
+  }
+  :global([data-sky='day']) .zbc :global(.cs) {
+    display: none;
+  }
+  :global([data-sky='day']) .zbc :global(.cl) {
+    stroke-opacity: 0.16;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global([data-sky='day']) .zbc :global(.con.in .cb) {
+      animation: flock 0.9s ease-in-out calc(var(--tw) * -1) infinite alternate;
+    }
+  }
+  @keyframes flock {
+    to {
+      transform: scaleY(0.35);
+    }
+  }
+
+  /* yazı yıldızları: ZBÇ'nin üstünde, aynı kutuda (yerler yüzde olarak gelir) */
+  .zbc-posts {
+    position: absolute;
+    inset: 0;
+    text-shadow: none;
+  }
+  .zbc-posts li {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+  }
+  .zbc-posts a {
+    position: absolute;
+    left: -22px;
+    top: -22px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--star);
+    text-decoration: none;
+  }
+  .zbc-posts svg {
+    width: clamp(17px, calc(var(--cap) * 0.13), 28px);
+    height: clamp(17px, calc(var(--cap) * 0.13), 28px);
+    overflow: visible;
+    fill: currentColor;
+    transition:
+      scale 0.5s var(--ease),
+      rotate 0.8s var(--ease);
+  }
+  .halo {
+    fill: url(#post-halo);
+    opacity: var(--star-glow);
+    scale: 1.9;
+  }
+  .as-bird,
+  :global([data-sky='day']) .as-star {
+    display: none;
+  }
+  :global([data-sky='day']) .as-bird {
+    display: block;
+  }
+  .wing {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    transform-origin: 0 1px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* yazı yıldızı, takımyıldızın çizgisi ona vardığında yanar */
+    :global(.js) .zbc-posts li {
+      animation: star-on 1s var(--ease) calc(var(--at) + 0.35s) backwards;
+    }
+    .zbc-posts svg {
+      animation: star-pulse 3.4s ease-in-out calc(var(--at) * -1) infinite alternate;
+    }
+    .wing {
+      animation: wing 0.7s ease-in-out calc(var(--at) * -1) infinite alternate;
+    }
+    .wing.r {
+      animation-name: wing-r;
+    }
+  }
+  @keyframes star-on {
+    from {
+      opacity: 0;
+      scale: 0.2;
+    }
+  }
+  @keyframes star-pulse {
+    from {
+      opacity: 0.72;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes wing {
+    to {
+      transform: rotate(-26deg) scaleX(0.92);
+    }
+  }
+  @keyframes wing-r {
+    to {
+      transform: rotate(26deg) scaleX(0.92);
+    }
+  }
+  .zbc-posts a:hover svg,
+  .zbc-posts a:focus-visible svg,
+  .zbc-posts a:global(.open) svg {
+    scale: 1.45;
+    rotate: 45deg;
+    animation-play-state: paused;
+    opacity: 1;
+  }
+  :global([data-sky='day']) .zbc-posts a:hover svg,
+  :global([data-sky='day']) .zbc-posts a:focus-visible svg,
+  :global([data-sky='day']) .zbc-posts a:global(.open) svg {
+    rotate: none;
+  }
+  .zbc-posts a:focus-visible {
+    outline-offset: -4px;
+    border-radius: 50%;
+  }
+
+  /* yazının kartı: opak zemin, okunaklı yazı; yıldızın yanında açılır */
+  .tip {
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% - 4px);
+    left: 50%;
+    display: grid;
+    gap: 6px;
+    width: min(320px, 78vw);
+    padding: 16px 18px 14px;
+    text-align: left;
+    color: var(--fg);
+    background: var(--card);
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    box-shadow:
+      0 24px 60px rgb(0 0 0 / 0.5),
+      0 2px 8px rgb(0 0 0 / 0.3);
+    opacity: 0;
+    visibility: hidden;
+    translate: -50% 8px;
+    transition:
+      opacity 0.25s,
+      translate 0.35s var(--ease),
+      visibility 0.25s;
+  }
+  .tip-below .tip {
+    bottom: auto;
+    top: calc(100% - 4px);
+  }
+  .tip-l .tip {
+    left: auto;
+    right: 6px;
+    translate: 0 8px;
+  }
+  .tip-r .tip {
+    left: 6px;
+    translate: 0 8px;
+  }
+  a:hover .tip,
+  a:focus-visible .tip,
+  a:global(.open) .tip {
+    opacity: 1;
+    visibility: visible;
+    translate: -50% 0;
+  }
+  .tip-l:hover .tip,
+  .tip-l:focus-visible .tip,
+  .tip-l:global(.open) .tip,
+  .tip-r:hover .tip,
+  .tip-r:focus-visible .tip,
+  .tip-r:global(.open) .tip {
+    translate: 0 0;
+  }
+  .zbc-posts li:has(a:hover, a:focus-visible, a:global(.open)) {
+    z-index: 6;
+  }
+  .tip-meta {
+    font: 500 11px/1.4 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  .tip b {
+    font: 300 20px/1.22 var(--display);
+    text-wrap: balance;
+  }
+  .tip-sum {
+    color: var(--soft);
+    font-size: 14px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tip-go {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  h1 {
+    margin-top: clamp(0px, 1vh, 14px);
+    font: 300 clamp(26px, 3.6vw, 44px) / 1.1 var(--display);
+    letter-spacing: 0.01em;
+  }
+  /* iki satır, ortada: önce ne yaptığım, altında tek cümle */
+  .hero-role {
+    display: grid;
+    gap: 4px;
+    margin-top: 14px;
+    color: var(--soft);
+    font-size: clamp(14.5px, 1.3vw, 16.5px);
+    line-height: 1.5;
+  }
+  .hero-role span:first-child {
+    color: var(--fg);
+  }
+  /* takımyıldız çizilirken ad ve cümle arkadan belirir */
+  @media (prefers-reduced-motion: no-preference) {
+    h1,
+    .hero-role,
+    .hero-legend,
+    .hero-cue {
+      animation: appear 1s var(--ease) 1.2s both;
+    }
+    .hero-role {
+      animation-delay: 1.5s;
+    }
+    .hero-legend,
+    .hero-cue {
+      animation-delay: 1.9s;
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  .hero-legend {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 30px;
+  }
+  .hero-legend span {
+    align-items: center;
+    gap: 10px;
+  }
+  .hero-legend svg {
+    width: 15px;
+    height: 15px;
+    fill: var(--star);
+  }
+  .hero-legend .bird {
+    fill: none;
+    stroke: var(--star);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+  }
+
+  /* kaydırma daveti: sayfanın yazı diliyle (ince italik), altında izinden kayan bir yıldız */
+  .hero-cue {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: 88px;
+    margin-left: -44px;
+    color: var(--soft);
+    font: italic 300 16px/1 var(--display);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+  .hero-cue:hover {
+    color: var(--fg);
+  }
+  .hero-cue svg {
+    width: 12px;
+    height: 58px;
+    overflow: visible;
+  }
+  .cue-line {
+    fill: none;
+    stroke: color-mix(in srgb, var(--star) 34%, transparent);
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+  .cue-star {
+    fill: var(--star);
+    translate: 0 46px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cue-star {
+      animation: cue-fall 2.6s cubic-bezier(0.5, 0, 0.3, 1) 3.2s infinite;
+    }
+  }
+  @keyframes cue-fall {
+    0% {
+      translate: 0 0;
+      opacity: 0;
+      scale: 0.5;
+    }
+    18% {
+      opacity: 1;
+      scale: 1;
+    }
+    70% {
+      translate: 0 46px;
+      opacity: 1;
+      scale: 1;
+    }
+    100% {
+      translate: 0 46px;
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  @media (max-width: 760px), (max-aspect-ratio: 4/5) {
+    .hero-legend {
+      left: 0;
+      right: 0;
+      bottom: 112px;
+      display: flex;
+      justify-content: center;
+    }
+    .zbc {
+      --sw: 0.9;
+      --sr: 3;
+    }
+  }
+  /* dokunmatik ve dar ekran: kart, ekranın altında sabit durur (yıldızın üstünü parmak kapatır) */
+  @media (hover: none), (max-width: 760px) {
+    .tip,
+    .tip-below .tip,
+    .tip-l .tip,
+    .tip-r .tip {
+      position: fixed;
+      inset: auto 0 calc(14px + env(safe-area-inset-bottom));
+      width: min(420px, 100vw - 28px);
+      margin-inline: auto;
+      translate: 0 12px;
+    }
+    a:hover .tip,
+    a:focus-visible .tip,
+    a:global(.open) .tip {
+      translate: 0 0;
+    }
+  }
+  @media (max-height: 620px) {
+    .hero-legend {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,80 @@
+---
+/* Yakında: henüz var olmayan işler. Bilerek sönük durur ve tıklanamaz; hazır olunca gerçek bağlantıya dönüşür. */
+import StarTitle from './StarTitle.astro';
+import type { HomeCopy } from '../../data/home';
+interface Props {
+  t: HomeCopy;
+  lang: 'tr' | 'en';
+}
+const { t, lang } = Astro.props;
+---
+
+<section class="sec" id="yakinda" aria-labelledby="t-soon">
+  <StarTitle id="t-soon" text={t.soon.title} {lang} />
+  <p class="lead rise intro">{t.soon.lead}</p>
+  <ul class="soon">
+    {
+      t.soon.items.map((it) => (
+        <li class="rise">
+          <p class="label">
+            <i aria-hidden="true" />
+            {t.soon.tag}
+          </p>
+          <h3>{it.name}</h3>
+          <p>{it.text}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .intro {
+    margin-top: clamp(36px, 7vh, 80px);
+    max-width: 26ch;
+  }
+  .soon {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(20px, 3.4vw, 48px);
+    margin-top: clamp(32px, 6vh, 56px);
+  }
+  .soon li {
+    padding: 26px 0 0;
+    border-top: 1px dashed var(--line-2);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  /* henüz yanmamış yıldız: içi boş halka */
+  .label i {
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--mute);
+    border-radius: 50%;
+  }
+  h3 {
+    margin-top: 14px;
+    font: 300 clamp(24px, 2.6vw, 32px) / 1.2 var(--display);
+    /* sönük: henüz yanmadı */
+    color: var(--mute);
+  }
+  h3 + p {
+    margin-top: 8px;
+    max-width: 38ch;
+    color: var(--mute);
+    font-size: 15.5px;
+  }
+  @media (max-width: 860px) {
+    .soon {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 620px) {
+    .soon {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
