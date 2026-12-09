@@ -1,78 +1,139 @@
-# Learning Galaxy
+# Learning Galaxy by Zero
 
-## Çalıştırma
+Source of my personal site: **https://zehrabetulcuhadar.github.io**
+
+The site has two faces built from the same repository: a light, fast home page, and a 3D galaxy where every
+topic I study is a planet and every post is a star. Posts are not written here; they come from the
+[`learning-sky`](https://github.com/zehrabetulcuhadar/learning-sky) repository at build time.
+
+## What lives where
+
+| URL                                       | What                                                                       | Built with                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `/` and `/en/`                            | Home page: one long page that goes from the night sky down to a rooftop    | Static HTML + CSS, a small script, one Svelte island. No Three.js.            |
+| `/galaksi/`                               | The galaxy: planets with characters, cat-moon, telescope, neighbor planets | Three.js. Loaded only on this URL.                                            |
+| `/odalar/`                                | Rooms you can land in from a planet                                        | A prebuilt single file in `public/odalar/` (built elsewhere, not edited here) |
+| `/yazi/…`, `/en/post/…`                   | One page per post                                                          | Static HTML, readable by search engines                                       |
+| `/yazilar/`, `/en/posts/`                 | All posts                                                                  | Static HTML                                                                   |
+| `/rss.xml`, `/en/rss.xml`, `/sitemap.xml` | Feeds and sitemap                                                          | Generated at build time                                                       |
+
+The telescope on the home page rooftop leads to the galaxy; the galaxy links back to the home page.
+
+## Tech choices, and why
+
+- **Astro 7, static output.** Every page is ready-made HTML at build time. Each language has its own URL
+  (`/`, `/en/`), so there is no client-side language switching on the home page.
+- **Three.js only on `/galaksi/`.** The 3D scene is heavy, so the home page never loads it. Planet characters are
+  drawn in code (not images) and loaded lazily (`src/scripts/galaxy/characters/index.ts`). Distant parts use
+  simplified geometry made with **meshoptimizer** (`src/scripts/galaxy/lod.ts`). **Lenis** smooths scrolling in the galaxy.
+- **Svelte 5, one island.** The sky settings panel (`SkySettings.svelte`: season, flying particles, eclipses) is the only
+  stateful part of the home page. Svelte compiles it to small plain JavaScript with no runtime library, and it loads
+  when the page is idle (`client:idle`). Everything else stays plain HTML.
+- **Web Worker + OffscreenCanvas.** The home sky (real stars around Orion, constellations, snow/petals/leaves) is drawn
+  off the main thread (`src/scripts/home/sky.worker.ts`), so scrolling and clicks never wait for drawing. Browsers without
+  OffscreenCanvas run the same code on the page.
+- **Modern platform features instead of libraries:** cross-document View Transitions, scroll-driven CSS animations,
+  the Popover API for menus and panels, and Speculation Rules to prerender a post before it is clicked.
+- **One font: Texturina,** self-hosted in `public/fonts/` (only Latin + Latin Extended, which covers Turkish).
+  Code blocks use **JetBrains Mono**. A metric-matched fallback keeps the page from jumping when the font arrives
+  (`src/styles/fonts.css`).
+- **Posts rendered at build time** with **marked** and **shiki** (syntax highlighting), so post pages ship no
+  highlighting code.
+- **Contact form on a Cloudflare Worker.** GitHub Pages cannot send email, so the form posts to a small Worker
+  (`worker/`) that checks the origin, a honeypot, **Cloudflare Turnstile** and rate limits, then sends the message
+  with **Resend**. Secrets stay in Cloudflare; the message itself is never stored.
+- **A content security policy** is written into the home page at build time (`integrations/home-csp.mjs`).
+
+## Getting started
+
+Requires Node.js 22.23.4 or newer (CI uses Node 24).
 
 ```bash
 npm install
-npm run dev      # http://localhost:4321
-npm run build    # dist/ klasörüne derler
+npm run dev           # http://localhost:4321
+npm run build         # builds into dist/
+npm run preview       # serves dist/
+npm run format        # Prettier
+npm run format:check
 ```
 
-## Sitenin yapısı
+Local settings go in `.env` (copy `.env.example`; `.env` is never committed). All values are optional:
 
-Site iki ayrı deneyimden oluşur ve ikisi aynı depodan derlenir:
+- `PUBLIC_CONTACT_ENDPOINT`, `PUBLIC_TURNSTILE_SITE_KEY`: the contact form. If either is empty, the form is not shown.
+  Turnstile only works on the live site, so keep them off locally.
+- `PUBLIC_FORM_DEMO=1`: shows the form locally without sending anything.
+- `SKY_DIR`: where to read posts from (see below). `SKY_BASE`: read posts from another URL (testing only).
 
-| Adres                                | Ne                                               | Nasıl                                                                                                   |
-| ------------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `/` ve `/en/`                        | Ana sayfa: gökyüzünden çatıya inen tek sayfa     | Düz HTML + CSS, tarayıcıda ~6 kB betik + boştayken yüklenen küçük bir Svelte adası. 3B sahne yüklenmez. |
-| `/galaksi/`                          | Galaksi: 3B sahne, gezegenler, kedi-ay, teleskop | Three.js. Yalnızca bu adreste yüklenir.                                                                 |
-| `/yazi/…`, `/en/post/…`, `/yazilar/` | Yazıların kendi sayfaları ve liste               | Düz HTML; arama motorları bunları okur.                                                                 |
+## Where the posts come from
 
-Ana sayfadaki çatıda duran teleskop galaksiye götürür; galaksinin üst çubuğundaki ev düğmesi ana sayfaya döner.
+`src/data/sky.ts` reads posts while the site builds:
 
-### Ana sayfada kullanılan teknolojiler ve nedenleri
+1. From `SKY_DIR`, or from a sibling `../learning-sky` folder if it exists. Locally this shows posts that are not pushed yet.
+2. Otherwise from GitHub (`sky.json` plus each post's `README.tr.md` / `README.en.md`). The live build uses this path,
+   and a failed fetch fails the build in CI.
 
-- **Astro** (statik çıktı): sayfa derlemede hazır HTML olur; her dil ayrı adrestir (`/`, `/en/`), tarayıcıda dil değiştiren betik yoktur.
-- **Astro Fonts API**: fontlar depodadır (`src/assets/fonts`), Astro ölçüsü eşleştirilmiş yedek font üretir, böylece font gelince sayfa zıplamaz. Başlıklar Newsreader, metin Commissioner.
-- **Derlemede üretilen SVG takımyıldızlar**: ZBÇ ve bölüm başlıkları yıldızdan yıldıza çekilen çizgilerle yazılır; harf şekilleri `src/data/constellation.ts` içinde hesaplanır, tarayıcıya hazır SVG gider, çizilme animasyonu yalnızca CSS'tir.
-- **OffscreenCanvas + Web Worker**: yıldız alanı ve havada uçuşanlar (kar, yağmur, yaprak, çiçek) ayrı bir iş parçacığında çizilir (`src/scripts/home/sky.worker.ts`); kaydırma ve tıklama çizimi beklemez. Desteklemeyen tarayıcıda aynı kod sayfanın içinde çalışır.
-- **View Transitions**: gökyüzünün saati değişirken dairesel açılma; ana sayfada tıklanan yazı başlığı, yazı sayfasındaki başlığa dönüşerek geçer (sayfalar arası geçiş, `@view-transition`).
-- **Kaydırmaya bağlı CSS animasyonları** (`animation-timeline`): içeriklerin belirmesi ve yukarı dön düğmesindeki okuma halkası JavaScript olmadan çalışır.
-- **Popover API**: telefon menüsü betiksiz açılıp kapanır.
-- **Speculation Rules**: üzerine gelinen yazı önceden hazırlanır, tıklayınca anında açılır.
-- **Svelte 5** (tek ada): gökyüzü ayarları paneli (`SkySettings.svelte`). Sayfanın durum tutan tek parçası burası: mevsim seçimi, internetten gelen hava durumu ve saate bağlı tutulma birbirine bağlı. Svelte seçildi çünkü çalışma zamanı kütüphanesi taşımaz, bileşeni derlemede küçük bir JavaScript'e çevirir (React ya da Vue aynı iş için birkaç kat fazla kod indirir). Ada, sayfa boştayken yüklenir (`client:idle`); sayfanın geri kalanı düz HTML kalır.
-- **Open-Meteo**: mevsim otomatikken gündüz göğü İstanbul'un o anki havasını gösterir (güneş, bulut, yağmur, kar). Ücretsizdir, anahtar ya da hesap gerekmez; ziyaretçiye ait bilgi gönderilmez. Cevap gelmezse sayfa parçalı bulutlu bir gökle devam eder.
-- **Tutulmalar**: `src/data/eclipses.ts` içindeki tarihler NASA'nın tutulma listesinden alınmıştır (2027–2030). O saatlerde sayfa gerçekten tutulma gösterir.
-- Ana sayfa GSAP, Lenis ya da Three.js yüklemez.
+Only posts with `status: "published"` and a date that has arrived are shown. Publishing a post means pushing it to
+`learning-sky`; that repository then triggers this site's deploy. **Never add post content to this repository.**
 
-Lighthouse (telefon ve masaüstü): performans, erişilebilirlik, en iyi uygulamalar ve SEO 100.
+## Project structure
 
-## Klasörler
+```text
+src/
+  pages/            routes: index (tr), en/, galaksi/, yazi/, yazilar/, en/post/, en/posts/, 404, rss, sitemap
+  layouts/          Home.astro (home page shell) · Base.astro (galaxy and post pages shell)
+  components/
+    HomePage.astro  the home page, shared by / and /en/
+    home/           home sections: Hero, About, Growth (+ Observatory), Writing, Soon, Contact, Rooftop;
+                    Nav, SkyDial, SkySettings.svelte, Constellation, Logo, ToTop
+    GalaxyPage.astro, Intro.astro, Reader.astro   the galaxy, its opening and its post reader
+    PostPage.astro, PostList.astro, PostShell.astro, Seo.astro
+  data/
+    home.ts         home page copy (tr + en)
+    site.ts         experience, skills, links, planets, Spotify playlists (shared by home and galaxy)
+    sky.ts          post loader (see above)
+    graph.ts        the "growth" knowledge graph; a topic's star lights up when a post carries its tag
+    constellation.ts  star-drawn lettering (ZBÇ and section titles), computed at build time
+    eclipses.ts     real solar/lunar eclipse times 2027–2030 (NASA); the home sky shows them live
+    real-sky.ts     GENERATED star data, do not edit (see scripts/)
+    seo.ts, rss.ts  structured data and feeds
+  scripts/
+    home/           home page script, sky drawing + worker, season/eclipse logic, contact form
+    galaxy/         the 3D scene; planet characters in galaxy/characters/
+    main.ts, intro.ts, i18n.ts, ...   galaxy page scripts and texts
+  styles/           home.css, home-skin.css, galaxy-skin.css, fonts.css, ...
+worker/             contact form server (Cloudflare Worker), deployed separately
+integrations/       home-csp.mjs (build-time content security policy)
+scripts/            make-real-sky.mjs: regenerates src/data/real-sky.ts (run by hand, not part of the build)
+public/             fonts, favicon, og image, robots.txt, llms.txt, prebuilt rooms (odalar/)
+design/             design experiments, not deployed
+```
 
-- `src/pages/index.astro`, `src/pages/en/index.astro`: ana sayfa (Türkçe, İngilizce); ikisi de `src/components/HomePage.astro` bileşenini kullanır
-- `src/components/home/`: ana sayfanın bölümleri (`Hero`, `About`, `Growth`, `Writing`, `Soon`, `Contact`), gökyüzü (`SkyBackdrop`, `SkyPosts`, `Constellation`), üst çubuk (`Nav`, `SkyDial`, `SkySettings.svelte`), imza (`Logo`), çatı katı (`Rooftop`) ve yukarı dön düğmesi (`ToTop`)
-- `src/data/home.ts`: ana sayfanın iki dildeki metinleri
-- `src/scripts/home/`: ana sayfanın betiği (`main.ts`), gökyüzü çizimi (`sky-core.ts`) ve onu çalıştıran worker (`sky.worker.ts`), mevsim, hava durumu ve tutulma kararları (`env.ts`)
-- `src/data/eclipses.ts`: tutulma tarihleri
-- `src/styles/home.css`: ana sayfanın renkleri (gece, gün batımı, gündüz) ve ortak stilleri
-- `src/layouts/Home.astro`: ana sayfanın iskeleti · `src/layouts/Base.astro`: galaksi ve yazı sayfalarının iskeleti · `src/components/Seo.astro`: ikisinin ortak arama motoru etiketleri
-- `src/pages/galaksi/index.astro` ve `src/components/GalaxyPage.astro`: galaksi (bölümler: giriş, hakkımda, gelişim, gökyüzü, iletişim)
-- `src/pages/404.astro`: bulunamayan sayfa
-- `src/data/site.ts`: deneyimler, beceriler, bağlantılar, gezegenler ve Spotify çalma listeleri (ana sayfa ve galaksi ortak kullanır)
-- `src/data/sky.ts`: yazıları [learning-sky](https://github.com/zehrabetulcuhadar/learning-sky) deposundan okur. Bilgisayarda bu klasörün yanında `learning-sky` klasörü varsa oradan (henüz göndermediğin yazıları da görürsün), yoksa GitHub'dan alır. Yalnızca `status: "published"` olan ve tarihi gelmiş yazılar görünür. Sitede elle yazı tutulmaz.
-- `src/components/`: açılış (`Intro.astro`), galaksideki yazı görünümü (`Reader.astro`) ve yazıların kendi sayfaları (`PostPage.astro`, `PostList.astro`, `PostShell.astro`)
-- `src/pages/yazi/` ve `src/pages/en/post/`: her yazının arama motorlarının okuyabildiği kendi sayfası; `yazilar/` ve `en/posts/` tüm yazılar listesi
-- `src/pages/sitemap.xml.ts`, `src/pages/rss.xml.ts`, `src/data/seo.ts`: site haritası, RSS ve yapısal veri (arama motorları için)
-- `src/scripts/galaxy/`: 3D sahne; gezegen karakterleri `characters/` altında
-- `src/scripts/intro.ts`: galaksinin açılış animasyonları (varsayılan: kod editörü ve bomba)
-- `src/scripts/theme-switch.ts`: galaksideki gece gündüz düğmesinin sahnesi
-- `src/scripts/i18n.ts`: galaksinin Türkçe ve İngilizce metinleri
-- `src/styles/`: renkler, temalar ve ortak düğme dili
-- `design/gece-gunduz-dugmesi.html`: gece gündüz düğmesi için üç tasarım denemesi (yayına girmez)
+## Handy for testing
 
-## Kısayollar
+- Add `?zaman=2027-08-02T10:07Z` to the home page URL to open it as if it were that moment (season and eclipse follow).
+  The sky settings panel can also play an eclipse right away.
 
-- Galakside açılışı yeniden izlemek için adresin sonuna `#kod`, `#terminal` ya da `#bomba` ekle.
-- Her gezegende çok sayıda yazı olunca nasıl göründüğünü denemek için `#dolu` ekle.
-- Ana sayfayı başka bir tarihte açılmış gibi görmek için adrese `?zaman=2027-08-02T10:07Z` ekle (mevsim ve tutulma o ana göre gelir). Tutulmayı beklemeden görmek için gökyüzü ayarlarındaki "Şimdi göster" de kullanılabilir.
+## Branches and contributing
 
-## Yayın
+`main` is the live site, `dev` collects finished work, and every change gets a short-lived branch from `dev`
+(`feat/…`, `fix/…`, `style/…`, `docs/…`, `chore/…`). Commit messages follow Conventional Commits.
+The full workflow (pull requests, releases, hotfixes, secrets) is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-`main` dalına her push'ta `.github/workflows/deploy.yml` siteyi derleyip yayınlar.
-Repo ayarlarında **Settings → Pages → Source: GitHub Actions** seçili olmalı.
+## Deployment
 
-## Lisans
+`.github/workflows/deploy.yml` builds and publishes the site to GitHub Pages:
 
-© 2026 Zehra Betül Çuhadar. Tüm hakları saklıdır. Bu depo açık kaynak değildir: kod, tasarım, karakterler, animasyonlar ve metinler izinsiz kopyalanamaz, değiştirilemez, dağıtılamaz ve ticari amaçla kullanılamaz. Ayrıntılar `LICENSE` dosyasında.
+- on every push to `main` (merging `dev → main` deploys),
+- when `learning-sky` publishes a post (`learning-sky-updated` event),
+- every day at 03:17 UTC as a fallback,
+- manually from the Actions tab.
 
-All rights reserved. This repository is not open source; see `LICENSE`.
+Pushing to `dev` or a work branch never deploys. The contact Worker is deployed by hand from `worker/` with
+`npx wrangler deploy`, independently of the site.
+
+## License
+
+© 2026 Zehra Betül Çuhadar. All rights reserved. This repository is public so the site can be built and so visitors
+can see how it works, but it is **not open source**: code, design, characters, animations and texts may not be copied,
+modified, redistributed or used commercially. See [LICENSE](LICENSE). Third-party libraries and fonts keep their own
+licenses.
