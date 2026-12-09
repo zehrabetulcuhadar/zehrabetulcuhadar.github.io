@@ -213,7 +213,13 @@ export function createDust(parent: THREE.Object3D) {
   const clumps = Array.from({ length: 46 }, (_, i) => {
     const t = Math.pow(Math.random(), 0.8);
     armPoint(i % 2, t, v);
-    return { x: v.x + gauss() * 1.4, z: v.z + gauss() * 1.4, s: 0.7 + Math.random() * 1.9, t, hii: t > 0.25 && Math.random() < 0.3 };
+    return {
+      x: v.x + gauss() * 1.4,
+      z: v.z + gauss() * 1.4,
+      s: 0.7 + Math.random() * 1.9,
+      t,
+      hii: t > 0.25 && Math.random() < 0.3,
+    };
   });
 
   /* 1 + 2) taneler */

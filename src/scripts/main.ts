@@ -68,8 +68,7 @@ const swap = (() => {
   }
 })();
 // yazı sayfasından dönüldüyse (html.no-intro, bkz. Intro.astro) galaksi açılış oynatmadan görünür
-const shortIntro =
-  !booting && !reduce && !swap && !root.classList.contains('no-intro') && scrollY < innerHeight * 0.5;
+const shortIntro = !booting && !reduce && !swap && !root.classList.contains('no-intro') && scrollY < innerHeight * 0.5;
 if (!booting) document.getElementById('intro')?.remove();
 if (shortIntro) {
   root.classList.add('intro');

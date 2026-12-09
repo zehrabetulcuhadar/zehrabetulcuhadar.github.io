@@ -134,7 +134,9 @@ export class Meteors {
     this.ndc.copy(center).project(camera);
     const depth = this.tmp.copy(center).sub(camera.position).dot(fwd);
     const centerOnScreen = depth > 20 && Math.abs(this.ndc.x) < 1.15 && Math.abs(this.ndc.y) < 1.15;
-    const d = centerOnScreen ? THREE.MathUtils.clamp(depth + (Math.random() - 0.5) * 16, 30, 150) : 70 + Math.random() * 45;
+    const d = centerOnScreen
+      ? THREE.MathUtils.clamp(depth + (Math.random() - 0.5) * 16, 30, 150)
+      : 70 + Math.random() * 45;
     const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d;
     const halfW = halfH * camera.aspect;
     const dir = Math.random() < 0.5 ? 1 : -1;
