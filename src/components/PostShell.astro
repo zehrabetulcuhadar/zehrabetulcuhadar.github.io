@@ -81,7 +81,7 @@ const en = lang === 'en';
         var k = kind(ref);
         // listeye gelince asıl geliş yeri (ana sayfa ya da galaksi) korunur; liste yalnızca yazı sayfası için hedeftir
         if (k === 'home' || k === 'galaxy') sessionStorage.setItem('zero-from', (from = k));
-        else if (!ref) sessionStorage.removeItem('zero-from'), (from = '');
+        else if (!ref) (sessionStorage.removeItem('zero-from'), (from = ''));
       } catch (err) {}
       var target = !isList && kind(ref) === 'list' ? 'list' : from === 'galaxy' ? 'galaxy' : 'home';
       var to = {
