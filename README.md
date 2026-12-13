@@ -1,6 +1,6 @@
 # Learning Galaxy by Zero
 
-Source of my personal site: **https://zehrabetulcuhadar.github.io**
+Source of my personal site: **https://zehrabetulcuhadar.com**
 
 The site has two faces built from the same repository: a light, fast home page, and a 3D galaxy where every
 topic I study is a planet and every post is a star. Posts are not written here; they come from the
