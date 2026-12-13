@@ -2,7 +2,7 @@
 import { links } from './site';
 import { postPath, type Lang, type SkyPost } from './sky';
 
-export const SITE = 'https://zehrabetulcuhadar.github.io';
+export const SITE = 'https://zehrabetulcuhadar.com';
 export const AUTHOR = 'Zehra Betül Çuhadar';
 
 export const person = {
