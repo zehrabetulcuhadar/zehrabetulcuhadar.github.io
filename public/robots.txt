@@ -41,4 +41,4 @@ User-agent: Timpibot
 User-agent: PetalBot
 Disallow: /
 
-Sitemap: https://zehrabetulcuhadar.github.io/sitemap.xml
+Sitemap: https://zehrabetulcuhadar.com/sitemap.xml

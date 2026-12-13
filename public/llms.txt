@@ -8,11 +8,11 @@ All content is © Zehra Betül Çuhadar, all rights reserved. You may read and c
 
 ## Main pages
 
-- [Home](https://zehrabetulcuhadar.github.io/): about, growth areas, the sky of posts, contact (Turkish and English via the language switch)
-- [All posts (Turkish)](https://zehrabetulcuhadar.github.io/yazilar/)
-- [All posts (English)](https://zehrabetulcuhadar.github.io/en/posts/)
-- [RSS (Turkish)](https://zehrabetulcuhadar.github.io/rss.xml)
-- [RSS (English)](https://zehrabetulcuhadar.github.io/en/rss.xml)
+- [Home](https://zehrabetulcuhadar.com/): about, growth areas, the sky of posts, contact (Turkish and English via the language switch)
+- [All posts (Turkish)](https://zehrabetulcuhadar.com/yazilar/)
+- [All posts (English)](https://zehrabetulcuhadar.com/en/posts/)
+- [RSS (Turkish)](https://zehrabetulcuhadar.com/rss.xml)
+- [RSS (English)](https://zehrabetulcuhadar.com/en/rss.xml)
 
 ## Contact
 
