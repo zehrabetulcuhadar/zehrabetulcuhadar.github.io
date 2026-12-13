@@ -40,11 +40,11 @@ If you are a visitor and spot a bug or a typo, an issue is very welcome. Please 
 
 ## Branches
 
-| Branch   | What it is                     | Who writes to it                     | Lifetime     |
-| -------- | ------------------------------ | ------------------------------------ | ------------ |
-| `main`   | Exactly what is live           | Only merges from `dev` (or a hotfix) | Permanent    |
-| `dev`    | Integration of finished work   | Merges from work branches            | Permanent    |
-| `feat/…` | One feature, fix, or change    | Me (and AI-assisted edits)           | Hours → days |
+| Branch   | What it is                   | Who writes to it                     | Lifetime     |
+| -------- | ---------------------------- | ------------------------------------ | ------------ |
+| `main`   | Exactly what is live         | Only merges from `dev` (or a hotfix) | Permanent    |
+| `dev`    | Integration of finished work | Merges from work branches            | Permanent    |
+| `feat/…` | One feature, fix, or change  | Me (and AI-assisted edits)           | Hours → days |
 
 ```
 main  ──●────────────────────────────●───────────  (v2.0.0)   live
@@ -71,17 +71,17 @@ Branch names use the same type prefixes as commit messages, then a slash, then a
 <type>/<short-description>
 ```
 
-| Prefix      | Use it for                                                     | Example                         |
-| ----------- | -------------------------------------------------------------- | ------------------------------- |
-| `feat/`     | A new feature, page, section or visible behaviour              | `feat/contact-form`             |
-| `fix/`      | Something that was broken and now works                        | `fix/galaxy-button-hover`       |
-| `style/`    | Visual or design changes with no new behaviour (CSS, fonts, layout, colours) | `style/galaxy-home-look` |
-| `docs/`     | README, this file, code comments, design notes                 | `docs/readme-tech`              |
-| `chore/`    | Dependencies, config, build, CI, cleanup                       | `chore/remove-gsap`             |
-| `refactor/` | Code restructured without changing what the user sees          | `refactor/split-scene-module`   |
-| `perf/`     | Speed, bundle size, loading                                    | `perf/lazy-planet-characters`   |
+| Prefix      | Use it for                                                                   | Example                       |
+| ----------- | ---------------------------------------------------------------------------- | ----------------------------- |
+| `feat/`     | A new feature, page, section or visible behaviour                            | `feat/contact-form`           |
+| `fix/`      | Something that was broken and now works                                      | `fix/galaxy-button-hover`     |
+| `style/`    | Visual or design changes with no new behaviour (CSS, fonts, layout, colours) | `style/galaxy-home-look`      |
+| `docs/`     | README, this file, code comments, design notes                               | `docs/readme-tech`            |
+| `chore/`    | Dependencies, config, build, CI, cleanup                                     | `chore/remove-gsap`           |
+| `refactor/` | Code restructured without changing what the user sees                        | `refactor/split-scene-module` |
+| `perf/`     | Speed, bundle size, loading                                                  | `perf/lazy-planet-characters` |
 
-Good names are short (2–4 words) and say *what*, not *how*: `feat/sky-settings-panel`, not `feat/new-svelte-component-for-the-settings`.
+Good names are short (2–4 words) and say _what_, not _how_: `feat/sky-settings-panel`, not `feat/new-svelte-component-for-the-settings`.
 
 Avoid: `Feat/ContactForm`, `contact_form`, `zehra-test`, `yeni-iletisim-formu` (keep names English, like the code), `fix` (no description), `dev2`.
 
@@ -107,19 +107,19 @@ Commits follow **Conventional Commits**, written in English, in the imperative m
 
 A scope is optional but helps when scanning history. Use the part of the site the change touches:
 
-| Scope      | Area                                                      |
-| ---------- | --------------------------------------------------------- |
-| `home`     | Home page (`/`, `/en/`), `src/components/home/`           |
-| `galaxy`   | 3D galaxy (`/galaksi/`), `src/scripts/galaxy/`            |
-| `posts`    | Post pages and list (`/yazi/…`, `/yazilar/`)              |
-| `contact`  | Contact form and `worker/`                                |
-| `seo`      | Sitemap, RSS, structured data, `robots.txt`, `llms.txt`   |
-| `fonts`    | Fonts and typography                                      |
-| `cursor`   | Custom cursor                                             |
-| `404`      | Not-found page                                            |
-| `i18n`     | Turkish / English texts                                   |
-| `deps`     | Dependency updates                                        |
-| `deploy`   | `.github/workflows/`                                      |
+| Scope     | Area                                                    |
+| --------- | ------------------------------------------------------- |
+| `home`    | Home page (`/`, `/en/`), `src/components/home/`         |
+| `galaxy`  | 3D galaxy (`/galaksi/`), `src/scripts/galaxy/`          |
+| `posts`   | Post pages and list (`/yazi/…`, `/yazilar/`)            |
+| `contact` | Contact form and `worker/`                              |
+| `seo`     | Sitemap, RSS, structured data, `robots.txt`, `llms.txt` |
+| `fonts`   | Fonts and typography                                    |
+| `cursor`  | Custom cursor                                           |
+| `404`     | Not-found page                                          |
+| `i18n`    | Turkish / English texts                                 |
+| `deps`    | Dependency updates                                      |
+| `deploy`  | `.github/workflows/`                                    |
 
 ### Examples
 
@@ -220,11 +220,11 @@ In VS Code, every step has a button: the branch name in the bottom-left corner s
 
 Releases use [Semantic Versioning](https://semver.org/) tags in the form `vMAJOR.MINOR.PATCH`. For a website the meaning is:
 
-| Part    | Bump when…                                                        | Example                                |
-| ------- | ----------------------------------------------------------------- | -------------------------------------- |
-| MAJOR   | The site is redesigned, or URLs / structure change in a breaking way | `v1.x` → `v2.0.0` (new home + `/galaksi/`) |
-| MINOR   | A new feature or section ships                                    | `v2.1.0` (contact form goes live)      |
-| PATCH   | Only fixes and small polish                                       | `v2.1.1` (hover fix)                   |
+| Part  | Bump when…                                                           | Example                                    |
+| ----- | -------------------------------------------------------------------- | ------------------------------------------ |
+| MAJOR | The site is redesigned, or URLs / structure change in a breaking way | `v1.x` → `v2.0.0` (new home + `/galaksi/`) |
+| MINOR | A new feature or section ships                                       | `v2.1.0` (contact form goes live)          |
+| PATCH | Only fixes and small polish                                          | `v2.1.1` (hover fix)                       |
 
 To release:
 
@@ -288,13 +288,13 @@ Much of this site is built together with an AI assistant (Claude). The assistant
 
 Where each kind of value lives:
 
-| Value                                         | Kind                 | Where it lives                                                                 |
-| --------------------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
-| `PUBLIC_CONTACT_ENDPOINT`                     | Public (in the page) | GitHub → Settings → Secrets and variables → Actions → **Variables**            |
-| `PUBLIC_TURNSTILE_SITE_KEY`                   | Public (in the page) | Same, **Variables**                                                            |
-| `TURNSTILE_SECRET`, `RESEND_API_KEY`, `MAIL_TO` | Secret             | **Cloudflare**, as Worker secrets: `npx wrangler secret put <NAME>` in `worker/` |
-| `ALLOWED_ORIGINS`, `MAIL_FROM`, `DAILY_CAP`   | Public config        | `worker/wrangler.jsonc` (`vars`)                                               |
-| Local development values                      | Local only           | `.env` (site) and `worker/.dev.vars` (worker), never committed                 |
+| Value                                           | Kind                 | Where it lives                                                                   |
+| ----------------------------------------------- | -------------------- | -------------------------------------------------------------------------------- |
+| `PUBLIC_CONTACT_ENDPOINT`                       | Public (in the page) | GitHub → Settings → Secrets and variables → Actions → **Variables**              |
+| `PUBLIC_TURNSTILE_SITE_KEY`                     | Public (in the page) | Same, **Variables**                                                              |
+| `TURNSTILE_SECRET`, `RESEND_API_KEY`, `MAIL_TO` | Secret               | **Cloudflare**, as Worker secrets: `npx wrangler secret put <NAME>` in `worker/` |
+| `ALLOWED_ORIGINS`, `MAIL_FROM`, `DAILY_CAP`     | Public config        | `worker/wrangler.jsonc` (`vars`)                                                 |
+| Local development values                        | Local only           | `.env` (site) and `worker/.dev.vars` (worker), never committed                   |
 
 Anything starting with `PUBLIC_` ends up in the built HTML and is visible to every visitor. That is fine for a site key or an endpoint URL, and never fine for an API key or password. If a value would be harmful in a stranger's hands, it is a secret and belongs in Cloudflare.
 
@@ -324,7 +324,7 @@ cd worker
 npx wrangler deploy
 ```
 
-Worker changes therefore go live when deployed with `wrangler`, independently of the site. Deploy the worker *after* its code is merged, so the live worker always matches a commit in the repository. To watch live requests when debugging: `npx wrangler tail`.
+Worker changes therefore go live when deployed with `wrangler`, independently of the site. Deploy the worker _after_ its code is merged, so the live worker always matches a commit in the repository. To watch live requests when debugging: `npx wrangler tail`.
 
 ---
 
