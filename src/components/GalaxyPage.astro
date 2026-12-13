@@ -75,8 +75,16 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       <button class="theme" id="theme" type="button" aria-label="Gece ve gündüz arasında geç">
         <span class="ts-scene" id="theme-scene" aria-hidden="true"></span>
         <span class="th-dial" aria-hidden="true">
-          <i class="th-n"><svg viewBox="0 0 20 20"><path d="M15.6 12.2A6.4 6.4 0 0 1 7.8 4.4a6.4 6.4 0 1 0 7.8 7.8z"></path></svg></i>
-          <i class="th-d"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"></circle><path d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"></path></svg></i>
+          <i class="th-n"
+            ><svg viewBox="0 0 20 20"><path d="M15.6 12.2A6.4 6.4 0 0 1 7.8 4.4a6.4 6.4 0 1 0 7.8 7.8z"></path></svg></i
+          >
+          <i class="th-d"
+            ><svg viewBox="0 0 20 20"
+              ><circle cx="10" cy="10" r="3.4"></circle><path
+                d="M10 2.6v1.8M10 15.6v1.8M2.6 10h1.8M15.6 10h1.8M4.8 4.8l1.2 1.2M14 14l1.2 1.2M4.8 15.2 6 14M14 6l1.2-1.2"
+              ></path></svg
+            ></i
+          >
         </span>
       </button>
     </div>
@@ -144,7 +152,13 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
             <path class="arw-s" d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path>
           </svg>
         </button>
-        <button type="button" id="scope-go" class="scope-go"><span>Yakından incele</span><svg class="arw" viewBox="0 0 34 12" aria-hidden="true"><path class="arw-l" d="M0 6h22"></path><path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg></button>
+        <button type="button" id="scope-go" class="scope-go"
+          ><span>Yakından incele</span><svg class="arw" viewBox="0 0 34 12" aria-hidden="true"
+            ><path class="arw-l" d="M0 6h22"></path><path
+              class="arw-s"
+              d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg
+          ></button
+        >
         <button type="button" id="scope-next" class="scope-step" aria-label="Sonraki gezegen">
           <svg class="arw" viewBox="0 0 34 12" aria-hidden="true">
             <path class="arw-l" d="M0 6h22"></path>
@@ -158,7 +172,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         <span class="touch">Halkayı parmağınla çevir, gezegenler arasında dolaş</span>
       </p>
     </div>
-    <button type="button" class="scope-x" id="scope-x" aria-label="Gözlemevini kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    <button type="button" class="scope-x" id="scope-x" aria-label="Gözlemevini kapat"
+      ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button
+    >
   </div>
 
   <main id="main">
@@ -171,7 +187,11 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         <p class="sub">Galaksime hoş geldin.</p>
         <div class="hero-row">
           <button class="cta" type="button" data-scope
-            >Keşfet <svg class="arw" viewBox="0 0 34 12" aria-hidden="true"><path class="arw-l" d="M0 6h22"></path><path class="arw-s" d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg></button
+            >Keşfet <svg class="arw" viewBox="0 0 34 12" aria-hidden="true"
+              ><path class="arw-l" d="M0 6h22"></path><path
+                class="arw-s"
+                d="M28 0Q28.6 5.4 34 6Q28.6 6.6 28 12Q27.4 6.6 22 6Q27.4 5.4 28 0Z"></path></svg
+            ></button
           >
           <button class="cta ghost" type="button" data-explore
             ><svg viewBox="0 0 24 24" aria-hidden="true"
@@ -199,19 +219,35 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
         {
           nbs.map((n) => (
             <li class="nb-row" style={`--c:${n.color}`}>
-              <img class="nb-ico" src={nbIcons[n.char]?.src} width="44" height="44" alt="" loading="lazy" decoding="async" />
+              <img
+                class="nb-ico"
+                src={nbIcons[n.char]?.src}
+                width="44"
+                height="44"
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
               <a href={n.url} target="_blank" rel="noopener">
                 <b>{n.name}</b>
                 <span>{n.host}</span>
               </a>
-              <button type="button" class="nb-show" data-nb={n.id} data-tip="Gözlemevinde gözetle" aria-label="Gözlemevinde gözetle">
+              <button
+                type="button"
+                class="nb-show"
+                data-nb={n.id}
+                data-tip="Gözlemevinde gözetle"
+                aria-label="Gözlemevinde gözetle"
+              >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4.5 13.5 15 7.5l2.2 3.8-10.5 6z" />
                   <path d="M15 7.5l2.6-1.5 2.2 3.8-2.6 1.5M9.5 16l-2.5 5M10.5 15.5l3.5 5.5" />
                 </svg>
               </button>
               <a class="nb-out" href={n.url} target="_blank" rel="noopener" data-tip="Siteyi aç" aria-label="Siteyi aç">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16.5 7.5M9.5 7.5h7v7" /></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 16 16.5 7.5M9.5 7.5h7v7" />
+                </svg>
               </a>
             </li>
           ))
@@ -221,7 +257,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   </footer>
 
   <aside class="drawer" id="drawer" aria-live="polite" aria-label="Gezegenin yazıları">
-    <button class="close" id="drawer-close" type="button" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    <button class="close" id="drawer-close" type="button" aria-label="Kapat"
+      ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button
+    >
     <div id="drawer-body"></div>
     <div class="insp-nav">
       <button type="button" id="insp-prev" class="insp-step" aria-label="Önceki gezegen" data-tip="Önceki gezegen">
@@ -239,7 +277,9 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
       </button>
       <button type="button" id="insp-poke" class="poke">
         <span>Canlandır</span>
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path></svg>
+        <svg viewBox="0 0 12 12" aria-hidden="true"
+          ><path d="M6 0Q6.6 5.4 12 6Q6.6 6.6 6 12Q5.4 6.6 0 6Q5.4 5.4 6 0Z"></path></svg
+        >
       </button>
     </div>
     <p class="insp-hint">

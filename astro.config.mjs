@@ -7,7 +7,7 @@ import homeCsp from './integrations/home-csp.mjs';
 const env = loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), 'PUBLIC_');
 
 export default defineConfig({
-  site: 'https://zehrabetulcuhadar.github.io',
+  site: 'https://zehrabetulcuhadar.com',
   devToolbar: { enabled: false },
   // Svelte yalnızca ana sayfadaki gökyüzü ayarları panelinde kullanılır (tek ada; sayfanın geri kalanı düz HTML'dir).
   // homeCsp: ana sayfaya içerik güvenlik politikası yazar (bkz. integrations/home-csp.mjs).
