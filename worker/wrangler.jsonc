@@ -11,8 +11,8 @@
     // formun bulunduğu sayfanın adresleri (virgülle ayrılır); başka sitelerden gelen istekler reddedilir.
     // github.io, alan adına geçiş sırasında güvenlik payı olarak bir süre listede kalır.
     "ALLOWED_ORIGINS": "https://zehrabetulcuhadar.com,https://www.zehrabetulcuhadar.com,https://zehrabetulcuhadar.github.io",
-    // e-postanın "kimden" satırı: alan adı doğrulanmadan Resend yalnızca bu adresten gönderir
-    "MAIL_FROM": "Learning Sky <onboarding@resend.dev>",
+    // e-postanın "kimden" satırı: alan adı Resend'de doğrulandı (İrlanda bölgesi, DKIM + SPF + DMARC)
+    "MAIL_FROM": "Learning Sky <form@zehrabetulcuhadar.com>",
     // bütün site için günde en çok kaç mesaj iletilir (gelen kutunu ve Resend kotasını korur)
     "DAILY_CAP": "25",
   },
