@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Marked } from 'marked';
+import { optimize } from 'svgo';
 import { bundledLanguages, createHighlighter, type Highlighter } from 'shiki';
 
 const OWNER = 'zehrabetulcuhadar';
@@ -101,6 +102,30 @@ async function fromRemote(): Promise<{ metas: Meta[]; read: (id: string) => Read
   return { metas, read: (id) => (rel) => get(`${RAW}posts/${id}/${rel}`) };
 }
 
+/**
+ * Sayfaya gömülecek SVG'yi temizler. Etiketleri svgo gerçek bir XML ayrıştırıcısıyla okur ve yalnızca
+ * removeScripts eklentisini çalıştırır: <script> öğeleri, on* olay öznitelikleri ve javascript: bağlantıları
+ * gider, çizim ve animasyonlar olduğu gibi kalır. (Eskiden bunu düzenli ifadeyle yapıyorduk; düzenli ifade
+ * "</script >" gibi yazımları kaçırabiliyordu.)
+ */
+const cleanSvg = (svg: string) =>
+  optimize(svg.replace(/<!DOCTYPE[^>]*>/gi, ''), {
+    multipass: false,
+    plugins: ['removeScripts'],
+    js2svg: { pretty: false },
+  }).data.replace(/<\?xml[^>]*\?>/g, '');
+
+/** Başlıktaki etiketleri atar; iç içe kalıntı kalmayana kadar tekrarlar ("<<b>b>" gibi). */
+const stripTags = (t: string) => {
+  let prev: string;
+  let out = t;
+  do {
+    prev = out;
+    out = out.replace(/<[^>]*>/g, '');
+  } while (out !== prev);
+  return out.replace(/</g, '').trim();
+};
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const isRel = (u: string) => !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(u);
 
@@ -162,11 +187,7 @@ async function render(md: string, id: string, read: ReadFile) {
     let out: string;
     const svg = isRel(u) && /\.svg$/i.test(u) ? await read(u.replace(/^\.\//, '')) : null;
     if (svg) {
-      const body = svg
-        .replace(/<\?xml[^>]*\?>/g, '')
-        .replace(/<!DOCTYPE[^>]*>/gi, '')
-        .replace(/<script[\s\S]*?<\/script>/gi, '')
-        .replace(/<svg /, `<svg role="img" aria-label="${esc(alt)}" `);
+      const body = cleanSvg(svg).replace(/<svg /, `<svg role="img" aria-label="${esc(alt)}" `);
       out = `<figure class="rd-fig rd-img">${body}${alt ? `<figcaption>${esc(alt)}</figcaption>` : ''}</figure>`;
     } else {
       const abs = isRel(u) ? `${RAW}posts/${id}/${u.replace(/^\.\//, '')}` : u;
@@ -181,7 +202,7 @@ async function render(md: string, id: string, read: ReadFile) {
   const toc: [string, string][] = [];
   html = html.replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t: string) => {
     const hid = `rd-s${toc.length + 1}`;
-    toc.push([hid, t.replace(/<[^>]+>/g, '').trim()]);
+    toc.push([hid, stripTags(t)]);
     return `<h2 id="${hid}">${t}</h2>`;
   });
 
