@@ -18,14 +18,12 @@ const esc = (t: unknown) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-/** Yalnızca http(s) ve site içi bağlantılara izin verir; başka her şey (ör. javascript:) zararsız "#" olur. */
-const safeUrl = (u: string) => {
-  try {
-    return ['http:', 'https:'].includes(new URL(u, location.href).protocol) ? u : '#';
-  } catch {
-    return '#';
-  }
-};
+/** Yazının learning-sky deposundaki klasörü. Adres veriden alınmaz, sabit kökten ve kodlanmış kimlikten kurulur. */
+const postSrc = (p: { id: string }) =>
+  `https://github.com/zehrabetulcuhadar/learning-sky/tree/main/posts/${encodeURIComponent(p.id)}`;
+/** Yazının sitedeki sayfası: yalnızca site içi bir yol ("/yazi/…") kabul edilir, yoksa yazılar listesi. */
+const sitePath = (p: string | undefined) =>
+  p && /^\/[a-z0-9/_-]*$/i.test(p) ? `/${p.slice(1).split('/').map(encodeURIComponent).join('/')}` : '/yazilar/';
 const fmtDate = (d: string, l: string = lang, long = false) =>
   d
     ? new Date(d + 'T12:00:00').toLocaleDateString(l === 'en' ? 'en-GB' : 'tr-TR', {
@@ -843,7 +841,7 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
         plist
           .map(
             (p, k) =>
-              `<button type="button" class="post" data-read="${k}" style="--k:${Math.min(k, 10)}"><small>${postMeta(p)}</small><b>${esc(p.title)}</b></button>`,
+              `<button type="button" class="post" data-read="${k}" style="--k:${Math.min(k, 10)}"><small>${esc(postMeta(p))}</small><b>${esc(p.title)}</b></button>`,
           )
           .join('')
       : sec
@@ -1474,8 +1472,8 @@ function fillReader() {
     .querySelectorAll<HTMLElement>('[data-rd-lang]')
     .forEach((b) => b.classList.toggle('on', b.dataset.rdLang === l));
   $('rd-tags').innerHTML = post.tags.map((t) => `<span>#${esc(t)}</span>`).join('');
-  ($('rd-src') as HTMLAnchorElement).href = safeUrl(post.url);
-  ($('rd-link') as HTMLAnchorElement).href = post.paths[l] ?? '/yazilar/';
+  ($('rd-src') as HTMLAnchorElement).href = postSrc(post);
+  ($('rd-link') as HTMLAnchorElement).href = sitePath(post.paths[l]);
   const body = $('rd-body');
   const toc = $('rd-toc');
   body.classList.add('loading');
@@ -1499,7 +1497,7 @@ function fillReader() {
         lang === 'en'
           ? 'The post could not be loaded right now. You can read it on GitHub:'
           : 'Yazı şu an yüklenemedi. GitHub üzerinden okuyabilirsin:'
-      } <a href="${esc(safeUrl(post.url))}" target="_blank" rel="noopener">learning-sky</a></p>`;
+      } <a href="${esc(postSrc(post))}" target="_blank" rel="noopener">learning-sky</a></p>`;
       body.classList.remove('loading');
     },
   );
