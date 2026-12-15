@@ -10,7 +10,22 @@ import { confetti } from './galaxy/effects';
 import { birthday, neighbors, playlists, posts, topics } from '../data/site';
 import { ScopeIntro } from './galaxy/scope3d';
 
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/** Metni HTML'e güvenle koyar: metin içinde de, tırnaklı bir özniteliğin içinde de. */
+const esc = (t: unknown) =>
+  String(t ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+/** Yalnızca http(s) ve site içi bağlantılara izin verir; başka her şey (ör. javascript:) zararsız "#" olur. */
+const safeUrl = (u: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(u, location.href).protocol) ? u : '#';
+  } catch {
+    return '#';
+  }
+};
 const fmtDate = (d: string, l: string = lang, long = false) =>
   d
     ? new Date(d + 'T12:00:00').toLocaleDateString(l === 'en' ? 'en-GB' : 'tr-TR', {
@@ -212,14 +227,14 @@ introMod
       .slice(0, 3)
       .map((p) => {
         const t = topics.find((x) => x.id === p.planet);
-        return `<button type="button" class="sky-post" data-read-id="${p.id}" style="--c:${t?.color ?? '#F7C548'}"><i></i><b>${esc(p.title)}</b><small>${t?.name ?? ''} · ${fmtDate(p.date)}</small></button>`;
+        return `<button type="button" class="sky-post" data-read-id="${esc(p.id)}" style="--c:${esc(t?.color ?? '#F7C548')}"><i></i><b>${esc(p.title)}</b><small>${esc(t?.name ?? '')} · ${esc(fmtDate(p.date))}</small></button>`;
       })
       .join('');
     $('sky-latest').hidden = false;
     $('sky-topics').innerHTML = topics
       .map((t) => {
         const n = real.filter((p) => p.planet === t.id).length;
-        return `<button type="button" data-topic="${t.id}" style="--c:${t.color}"><i></i>${t.name}<small>${n} ✦</small></button>`;
+        return `<button type="button" data-topic="${esc(t.id)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}<small>${n} ✦</small></button>`;
       })
       .join('');
     $('sky-topics').hidden = false;
@@ -817,7 +832,7 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
     ? ` · ${list.length} ${lang === 'en' ? (list.length === 1 ? 'star' : 'stars') : 'yıldız'}`
     : '';
   $('drawer-body').innerHTML =
-    `<p class="eyebrow"><i aria-hidden="true"></i>${kind}${count}</p><h3>${b.opts.name}</h3>` +
+    `<p class="eyebrow"><i aria-hidden="true"></i>${kind}${count}</p><h3>${esc(b.opts.name)}</h3>` +
     (b.opts.char && ROOMS.has(b.opts.char)
       ? `<a class="go room-go" href="/odalar/index.html?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room' : 'İn ve odasına gir'}${ARW}</a>`
       : '') +
@@ -1333,7 +1348,7 @@ function setExplore(on: boolean) {
     el.type = 'button';
     el.style.setProperty('--c', b.opts.color);
     const n = b.opts.posts?.length ?? 0;
-    el.innerHTML = `<i></i>${b.opts.name}${n ? `<small>${n} ✦</small>` : ''}`;
+    el.innerHTML = `<i></i>${esc(b.opts.name)}${n ? `<small>${n} ✦</small>` : ''}`;
     el.addEventListener('click', () => galaxy?.inspect(b));
     chips.append(el);
   });
@@ -1459,7 +1474,7 @@ function fillReader() {
     .querySelectorAll<HTMLElement>('[data-rd-lang]')
     .forEach((b) => b.classList.toggle('on', b.dataset.rdLang === l));
   $('rd-tags').innerHTML = post.tags.map((t) => `<span>#${esc(t)}</span>`).join('');
-  ($('rd-src') as HTMLAnchorElement).href = post.url;
+  ($('rd-src') as HTMLAnchorElement).href = safeUrl(post.url);
   ($('rd-link') as HTMLAnchorElement).href = post.paths[l] ?? '/yazilar/';
   const body = $('rd-body');
   const toc = $('rd-toc');
@@ -1471,7 +1486,9 @@ function fillReader() {
       body.lang = l;
       body.innerHTML = b.html;
       body.querySelectorAll<HTMLElement>('[data-rd-copy]').forEach((el) => (el.textContent = L('kopyala')));
-      toc.innerHTML = b.toc.map(([id, t]) => `<li><a href="#${id}" data-rd-jump="${id}">${esc(t)}</a></li>`).join('');
+      toc.innerHTML = b.toc
+        .map(([id, t]) => `<li><a href="#${esc(id)}" data-rd-jump="${esc(id)}">${esc(t)}</a></li>`)
+        .join('');
       body.classList.remove('loading');
       rdSpy();
     },
@@ -1482,7 +1499,7 @@ function fillReader() {
         lang === 'en'
           ? 'The post could not be loaded right now. You can read it on GitHub:'
           : 'Yazı şu an yüklenemedi. GitHub üzerinden okuyabilirsin:'
-      } <a href="${post.url}" target="_blank" rel="noopener">learning-sky</a></p>`;
+      } <a href="${esc(safeUrl(post.url))}" target="_blank" rel="noopener">learning-sky</a></p>`;
       body.classList.remove('loading');
     },
   );
