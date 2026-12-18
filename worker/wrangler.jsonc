@@ -9,8 +9,8 @@
   "observability": { "enabled": true },
   "vars": {
     // formun bulunduğu sayfanın adresleri (virgülle ayrılır); başka sitelerden gelen istekler reddedilir.
-    // github.io, alan adına geçiş sırasında güvenlik payı olarak bir süre listede kalır.
-    "ALLOWED_ORIGINS": "https://zehrabetulcuhadar.com,https://www.zehrabetulcuhadar.com,https://zehrabetulcuhadar.github.io",
+    // github.io artık alan adına yönlendiği için listede değil (2026-12-18).
+    "ALLOWED_ORIGINS": "https://zehrabetulcuhadar.com,https://www.zehrabetulcuhadar.com",
     // e-postanın "kimden" satırı: alan adı Resend'de doğrulandı (İrlanda bölgesi, DKIM + SPF + DMARC)
     "MAIL_FROM": "Learning Sky <form@zehrabetulcuhadar.com>",
     // bütün site için günde en çok kaç mesaj iletilir (gelen kutunu ve Resend kotasını korur)
