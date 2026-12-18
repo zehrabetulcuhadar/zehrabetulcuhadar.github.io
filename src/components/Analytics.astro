@@ -1,0 +1,23 @@
+---
+/*
+  Ziyaretçi sayımı: Cloudflare Web Analytics. Çerez koymaz, ziyaretçiyi tanımaz, IP adresini saklamaz;
+  yalnızca hangi sayfanın kaç kez açıldığını sayar. Sayılar yönetim panelinde (Ziyaretçiler) görünür.
+
+  Yalnızca gerçek alan adında sayar: yerelde `npm run dev` ya da `npm run preview` hiçbir şey saymaz.
+  Zehra'nın kendi ziyaretleri de sayılır ("beni sayma" işareti 2026-12-18'de istenmedi).
+
+  Betik ana sayfada CSP'ye özetiyle girer (integrations/home-csp.mjs); Cloudflare'in betiği ve sayım
+  isteği için orada iki adres izinli.
+*/
+---
+
+<script is:inline>
+  (function () {
+    if (location.hostname !== 'zehrabetulcuhadar.com') return;
+    var s = document.createElement('script');
+    s.defer = true;
+    s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    s.setAttribute('data-cf-beacon', '{"token":"688cea606a314eb1986405e3365065a0"}');
+    document.head.appendChild(s);
+  })();
+</script>

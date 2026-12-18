@@ -19,6 +19,9 @@ import { fileURLToPath } from 'node:url';
 const INLINE = /<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g;
 // iletişim formunun bot doğrulaması: Turnstile betiği ve çerçevesi bu adresten gelir
 const TURNSTILE = 'https://challenges.cloudflare.com';
+// ziyaretçi sayımı (components/Analytics.astro): Cloudflare Web Analytics betiği buradan gelir, sayımı şuraya yollar
+const INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
+const INSIGHTS_BEACON = 'https://cloudflareinsights.com';
 
 /**
  * @param {{ pages?: string[], form?: string }} [options]
@@ -41,8 +44,10 @@ export default function homeCsp({ pages = ['index.html', 'en/index.html'], form 
             if (/application\/ld\+json/.test(attrs)) continue;
             hashes.add(`'sha256-${createHash('sha256').update(code).digest('base64')}'`);
           }
-          const ts = formOrigin ? ` ${TURNSTILE}` : '';
-          const to = formOrigin ? ` ${formOrigin}` : '';
+          const ts = `${formOrigin ? ` ${TURNSTILE}` : ''} ${INSIGHTS_SCRIPT}`;
+          // fa: formun gönderildiği adres; to: sayfanın bağlanabildiği adresler (form + sayım)
+          const fa = formOrigin ? ` ${formOrigin}` : '';
+          const to = `${fa} ${INSIGHTS_BEACON}`;
           const policy = [
             `default-src 'self'`,
             `script-src 'self' ${[...hashes].join(' ')}${ts}`,
@@ -55,7 +60,7 @@ export default function homeCsp({ pages = ['index.html', 'en/index.html'], form 
             `frame-src ${formOrigin ? TURNSTILE : `'none'`}`,
             `object-src 'none'`,
             `base-uri 'self'`,
-            `form-action 'self'${to}`,
+            `form-action 'self'${fa}`,
             `upgrade-insecure-requests`,
           ].join('; ');
           const meta = `<meta http-equiv="content-security-policy" content="${policy}">`;
