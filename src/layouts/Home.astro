@@ -8,6 +8,7 @@ import '../styles/fonts.css';
 import '../styles/cursor.css';
 import '../styles/tooltip.css';
 import Seo from '../components/Seo.astro';
+import Analytics from '../components/Analytics.astro';
 import '../styles/home.css';
 
 interface Props {
@@ -69,6 +70,7 @@ const rules = JSON.stringify({
     </script>
     <!-- Speculation Rules: üzerine gelinen yazı önceden hazırlanır, tıklayınca anında açılır -->
     <script is:inline type="speculationrules" set:html={rules} />
+    <Analytics />
   </head>
   <body>
     <slot />

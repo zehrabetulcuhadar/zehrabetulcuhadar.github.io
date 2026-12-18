@@ -1,5 +1,6 @@
 ---
 import Seo from '../components/Seo.astro';
+import Analytics from '../components/Analytics.astro';
 import '../styles/fonts.css';
 import '../styles/cursor.css';
 import '../styles/tooltip.css';
@@ -82,6 +83,7 @@ const {
         });
       })();
     </script>
+    <Analytics />
   </head>
   <body>
     <slot />
