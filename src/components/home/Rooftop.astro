@@ -20,12 +20,15 @@ import Arrow from './Arrow.astro';
 import { stack, type HomeCopy } from '../../data/home';
 import type { Lang } from '../../data/sky';
 import { listPath } from '../../data/sky';
+import { gate } from '../../data/gate';
 
 interface Props {
   t: HomeCopy;
   lang: Lang;
+  /** Başka bir sayfada (ör. atölye): alttaki dil bağlantısı o sayfanın diğer dildeki eşine gider */
+  otherHref?: string;
 }
-const { t, lang } = Astro.props;
+const { t, lang, otherHref = t.other.href } = Astro.props;
 
 /** Sabit tohumlu rastgele sayı: siluet her derlemede aynı çıkar. */
 let seed = 54;
@@ -144,7 +147,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
 <footer class="roof">
   <div class="roof-cta rise">
     <p class="roof-pre">{t.roof.pre}</p>
-    <a href="/galaksi/" data-galaxy="scope">
+    <a href="/galaxy/" data-galaxy="scope">
       <span class="roof-ask">{t.roof.ask}</span>
       <span class="roof-go">{t.roof.go} <Arrow /></span>
     </a>
@@ -387,11 +390,19 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
           class="wi ice"
           d="M470 301l3 14 3-14zM492 301l2.5 9 2.5-9zM516 301l3.5 18 3.5-18zM548 301l2.5 8 2.5-8zM574 301l3 13 3-13zM606 301l2.5 10 2.5-10zM640 301l3.5 16 3.5-16zM672 301l2.5 9 2.5-9zM694 301l3 12 3-12z"
         ></path>
-        <!-- kapı -->
-        <rect class="door" x="614" y="392" width="66" height="154" rx="2"></rect>
-        <rect class="door-win" x="626" y="406" width="42" height="44" rx="2"></rect>
-        <path class="door-line" d="M647 406v44M626 428h42"></path>
-        <circle class="knob" cx="622" cy="476" r="2.6"></circle>
+        <!--
+          kapı: bağlantıdır, yönetim kapısına (/gate/) açılır. Üzerine gelince menteşesinden (sağ kenar) biraz aralanır,
+          aralıktan içerideki sıcak ışık görünür.
+        -->
+        <a class="gate-door" href={gate[lang].path} data-tip={t.foot.gate} aria-label={t.foot.gate}>
+          <rect class="door-in" x="614" y="392" width="66" height="154" rx="2"></rect>
+          <g class="door-leaf">
+            <rect class="door" x="614" y="392" width="66" height="154" rx="2"></rect>
+            <rect class="door-win" x="626" y="406" width="42" height="44" rx="2"></rect>
+            <path class="door-line" d="M647 406v44M626 428h42"></path>
+            <circle class="knob" cx="622" cy="476" r="2.6"></circle>
+          </g>
+        </a>
         <rect class="step" x="606" y="540" width="82" height="8"></rect>
         <!-- duvar lambası -->
         <circle class="glow" cx="647" cy="372" r="64" fill="url(#rf-lamp)"></circle>
@@ -541,7 +552,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
           arayıcı dürbün; arkada odaklayıcı, köşe aynası ve yukarı bakan göz merceği. Çatal başlıklı üç ayağın üstünde.
           Bağlantıdır: galaksiye açılır.
         -->
-        <a class="scope" href="/galaksi/" data-galaxy="scope" aria-label={`${t.roof.go}: ${t.nav.galaxy}`}>
+        <a class="scope" href="/galaxy/" data-galaxy="scope" aria-label={`${t.roof.go}: ${t.nav.galaxy}`}>
           <g transform="translate(28 18)">
             <circle class="scope-hit" cx="930" cy="330" r="112"></circle>
             <path class="tripod" d="M916 364l-44 182M916 364l2 182M916 364l42 182"></path>
@@ -739,9 +750,8 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
         <a href={listPath(lang)}>{t.foot.posts}</a>
         <a href={lang === 'en' ? '/en/rss.xml' : '/rss.xml'}>RSS</a>
         <a href="https://github.com/zehrabetulcuhadar" target="_blank" rel="noopener me">GitHub</a>
-        <a href={t.other.href} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}
-          >{t.other.label}</a
-        >
+        <a href={gate[lang].path}>{t.foot.gate}</a>
+        <a href={otherHref} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}>{t.other.label}</a>
       </p>
       <p class="built">
         <span>{t.foot.built}:</span>
@@ -1316,11 +1326,38 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
   .knob {
     fill: var(--r-cap-hi);
   }
+  /* kapı bağlantısı: aralanınca arkasında sıcak ışık */
+  .gate-door {
+    cursor: pointer;
+  }
+  /* kapının ardı: loş bir merdiven boşluğu, lambanın sıcak ışığıyla */
+  .door-in {
+    fill: color-mix(in srgb, var(--r-warm) 45%, #140d08);
+  }
+  .door-leaf {
+    transform-box: fill-box;
+    transform-origin: 100% 50%;
+    transition: scale 0.6s var(--ease);
+  }
+  .gate-door:hover .door-leaf,
+  .gate-door:focus-visible .door-leaf {
+    scale: 0.72 1;
+  }
+  .gate-door:focus-visible {
+    outline: none;
+  }
+  .gate-door:focus-visible .door-in {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+  }
   .step {
     fill: var(--r-cap);
   }
   .glow {
     opacity: var(--r-glow);
+    /* ışık halesi kapının üstüne taşar; tıklamayı kapıdan almasın */
+    pointer-events: none;
   }
   .lamp {
     fill: var(--r-warm);

@@ -687,6 +687,16 @@
   font-size-adjust: 0.42;
   color: var(--star);
 }
+/*
+  Orta genişlik: ağaç (230) + yazı (700) + sağda ağaç kadar boşluk ancak 1272 pikselde sığar. Daha darında sağ boşluk
+  kalkar, ağaç ile yazı birlikte ortalanır; yoksa ağaç ekranın solundan taşıp kesiliyordu.
+*/
+@media (min-width: 1081px) and (max-width: 1271px) {
+  .rd-wrap {
+    grid-template-columns: 230px minmax(0, 700px);
+    justify-content: center;
+  }
+}
 @media (max-width: 1080px) {
   .rd-wrap {
     grid-template-columns: minmax(0, 700px);

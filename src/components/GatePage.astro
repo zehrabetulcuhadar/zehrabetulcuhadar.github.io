@@ -1,0 +1,444 @@
+---
+/*
+  Yönetim kapısı: /gate/ (Türkçe) ve /en/gate/ (İngilizce) aynı bileşeni kullanır.
+  Yönetim paneline girmeden önceki şaka: kapıda nöbetçiler kimseyi içeri almak istemez, sonunda "dene bakalım" der.
+  Kapıyı çal bağlantısı panelin adresine gider; girişi Cloudflare Access ister (bu sayfa hiçbir şeyi korumaz).
+  Ana sayfanın iskeletini, gökyüzünü, üst çubuğunu ve çatı katını paylaşır; ortada sahne durur.
+  Arama motorlarına kapalıdır (noindex) ve site haritasında yoktur; bağlantısı çatı katındadır.
+
+  Sahnenin dört hâli (.stage[data-step]):
+    still  betik yoksa ya da hareket azaltılmışsa: sahnenin resmi, konuşma altında liste, Kapıyı çal görünür
+    ready  video oynatılabilir: ilk karede "Sesli izle" düğmesi
+    play   video ya da resimdeki balonlar oynuyor (alt yazı sahnenin altında)
+    end    sahne bitti: son cümle, Kapıyı çal, Bir daha izle
+  Hangisinin oynadığı .stage[data-media]: video ya da image. Video oynatılamazsa (tarayıcı biçimi açamaz,
+  dosyaya ulaşılamaz, 10 saniyede başlamaz) sahne kendiliğinden resme geçer ve konuşma balonlarla anlatılır.
+*/
+import Home from '../layouts/Home.astro';
+import Nav from './home/Nav.astro';
+import SkyBackdrop from './home/SkyBackdrop.astro';
+import StarTitle from './home/StarTitle.astro';
+import Arrow from './home/Arrow.astro';
+import Rooftop from './home/Rooftop.astro';
+import ToTop from './home/ToTop.astro';
+import { home } from '../data/home';
+import { gate, ADMIN_URL } from '../data/gate';
+import type { Lang } from '../data/sky';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = home[lang];
+const g = gate[lang];
+const homePath = lang === 'en' ? '/en/' : '/';
+---
+
+<Home
+  title={g.title}
+  description={g.description}
+  {lang}
+  alternates={[
+    { lang: 'tr', href: gate.tr.path },
+    { lang: 'en', href: gate.en.path },
+    { lang: 'x-default', href: gate.tr.path },
+  ]}
+  noindex
+>
+  <a class="skip" href="#main">{t.skip}</a>
+  <SkyBackdrop />
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <radialGradient id="post-halo">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"></stop>
+        <stop offset=".3" stop-color="#fff" stop-opacity=".14"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+  </svg>
+  <Nav {t} {lang} page={{ home: homePath, other: g.other, current: 'gate' }} />
+  <div class="page">
+    <main id="main">
+      <section class="sec gate-hero" id="top" aria-labelledby="t-gate">
+        <StarTitle id="t-gate" text={g.heading} {lang} />
+      </section>
+
+      <section class="stage-wrap" aria-label={g.scene}>
+        <div class="stage" data-step="still" data-media="image">
+          <i class="c tl" aria-hidden="true"></i>
+          <i class="c tr" aria-hidden="true"></i>
+          <i class="c bl" aria-hidden="true"></i>
+          <i class="c br" aria-hidden="true"></i>
+          <div class="screen">
+            <img class="still" src="/gate/gate-scene.webp" alt={g.alt} width="1344" height="756" fetchpriority="high" />
+            <video class="film" preload="none" playsinline poster="/gate/gate-scene.webp" aria-label={g.scene} hidden>
+              <source src="/gate/gate-scene.mp4" type='video/mp4; codecs="avc1.64001F, mp4a.40.2"' />
+            </video>
+            <ol class="bubbles">
+              {
+                g.lines.map((l) => (
+                  <li class:list={['b', `b-${l.who}`]} data-at={l.at.join(' ')}>
+                    {l.text}
+                  </li>
+                ))
+              }
+            </ol>
+            <button class="play" type="button" hidden>
+              <span class="ring" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M8.5 5.5v13l10.5-6.5z"></path></svg>
+              </span>
+              <span class="play-label">{g.play}</span>
+            </button>
+          </div>
+          <div class="under">
+            <p class="say" aria-hidden="true"></p>
+            <p class="last">{g.last}</p>
+            <p class="acts">
+              <a class="link knock" href={ADMIN_URL}>{g.knock} <Arrow /></a>
+              <button class="link again" type="button" hidden>{g.replay}</button>
+              <button class="link pass" type="button" hidden>{g.skip}</button>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <Rooftop {t} {lang} otherHref={g.other} />
+  <ToTop label={t.foot.top} />
+  <script>
+    import '../scripts/home/main.ts';
+    import '../scripts/gate.ts';
+  </script>
+</Home>
+
+<style>
+  .gate-hero {
+    padding-block: calc(64px + clamp(28px, 6vh, 72px)) clamp(18px, 3vh, 36px);
+  }
+  .gate-hero .star-title {
+    margin-bottom: 0;
+  }
+
+  /* sahne: ekrana sığacak kadar geniş (16:9), dört köşesinde vizör işaretleri (atölye tezgâhı ile aynı dil) */
+  .stage-wrap {
+    width: min(1040px, 100% - 2 * var(--gutter), (100svh - 400px) * 16 / 9);
+    min-width: min(100% - 2 * var(--gutter), 520px);
+    margin: 0 auto clamp(56px, 9vh, 110px);
+  }
+  .stage {
+    position: relative;
+    padding: clamp(10px, 1.6vw, 20px);
+  }
+  .c {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 0 solid var(--line-2);
+    pointer-events: none;
+    transition:
+      translate 0.5s var(--ease),
+      border-color 0.3s;
+  }
+  .tl {
+    left: 0;
+    top: 0;
+    border-width: 1px 0 0 1px;
+  }
+  .tr {
+    right: 0;
+    top: 0;
+    border-width: 1px 1px 0 0;
+  }
+  .bl {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1px 1px;
+  }
+  .br {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1px 1px 0;
+  }
+  /* sahne oynarken köşeler içeri yaklaşır ve vurgu rengini alır */
+  .stage[data-step='play'] .c {
+    border-color: var(--accent);
+  }
+  .stage[data-step='play'] .tl {
+    translate: 5px 5px;
+  }
+  .stage[data-step='play'] .tr {
+    translate: -5px 5px;
+  }
+  .stage[data-step='play'] .bl {
+    translate: 5px -5px;
+  }
+  .stage[data-step='play'] .br {
+    translate: -5px -5px;
+  }
+  @media (max-width: 600px) {
+    .stage-wrap {
+      width: calc(100% - 16px);
+      min-width: 0;
+    }
+    .stage {
+      padding: 6px;
+    }
+    .c {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .screen {
+    position: relative;
+    container-type: inline-size;
+  }
+  .still,
+  .film {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #05070d;
+  }
+  .film[hidden],
+  .stage[data-media='video'] .still {
+    display: none;
+  }
+
+  /* konuşma balonları: sahnenin resmi üzerinde, konuşanın başının yanında */
+  .bubbles {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .b {
+    font: 400 var(--fs-small) / 1.35 var(--display);
+    color: var(--fg);
+    text-wrap: balance;
+  }
+  /* resimde oynarken: balonlar sırayla, biri susunca öteki konuşur */
+  .stage[data-media='image']:is([data-step='play'], [data-step='end']) .b {
+    position: absolute;
+    max-width: 38%;
+    padding: 0.55em 0.85em;
+    border: 1px solid var(--line-2);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+    opacity: 0;
+    scale: 0.92;
+    transition:
+      opacity 0.25s,
+      scale 0.35s var(--ease);
+  }
+  .stage[data-media='image'] .b.on {
+    opacity: 1;
+    scale: 1;
+  }
+  /* kuyruk: konuşanın başını gösteren küçük üçgen (balonla aynı renk ve çizgi) */
+  .stage[data-media='image']:is([data-step='play'], [data-step='end']) .b::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border: inherit;
+    border-width: 0 1px 1px 0;
+    border-radius: 0 0 3px 0;
+  }
+  /* kırmızılı ziyaretçi: başının üstünde, kuyruk aşağıda sağda */
+  .b-visitor {
+    left: 7%;
+    top: 9%;
+    transform-origin: 80% 100%;
+  }
+  .b-visitor::after {
+    right: 22%;
+    bottom: -7px;
+    rotate: 45deg;
+  }
+  /* uzun saçlı nöbetçi: başının solunda yukarıda, kuyruk aşağıda sağda */
+  .b-guard {
+    right: 37%;
+    top: 12%;
+    transform-origin: 100% 100%;
+  }
+  .b-guard::after {
+    right: 14%;
+    bottom: -7px;
+    rotate: 45deg;
+  }
+  /* gözlüklü nöbetçi: başının solunda, kuyruk sağda */
+  .b-chief {
+    right: 27%;
+    top: 14%;
+    transform-origin: 100% 50%;
+  }
+  .b-chief::after {
+    right: -7px;
+    top: calc(50% - 6px);
+    rotate: -45deg;
+  }
+  /* dar sahnede balonlar küçülür ama yine sığar (aynı anda yalnızca biri görünür) */
+  @container (max-width: 560px) {
+    .b {
+      font-size: 12px;
+    }
+    .stage[data-media='image']:is([data-step='play'], [data-step='end']) .b {
+      max-width: 50%;
+      padding: 0.45em 0.7em;
+      border-radius: 10px;
+    }
+    .b-visitor {
+      left: 3%;
+      top: 6%;
+    }
+    .b-guard {
+      right: 34%;
+      top: 4%;
+    }
+    .b-chief {
+      right: 25%;
+      top: 6%;
+    }
+  }
+  /* betik yoksa ya da hareket azaltılmışsa: konuşma resmin altında, sırayla okunan bir liste */
+  .stage[data-step='still'] .bubbles {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .stage[data-step='still'] .b::before {
+    content: '— ';
+    color: var(--mute);
+  }
+  /* videoda konuşma sahnenin altında alt yazı olur; balonlar ekran okuyucuya kalır */
+  .stage[data-media='video'] .bubbles {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* "Sesli izle": sahnenin tamamı düğmedir; ortada ince bir halka, içinde oynat işareti, altında yazı */
+  .play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.42), transparent);
+    color: #fff;
+    cursor: pointer;
+  }
+  .play[hidden] {
+    display: none;
+  }
+  .ring {
+    display: grid;
+    place-items: center;
+    width: clamp(56px, 11cqi, 84px);
+    aspect-ratio: 1;
+    border: 1px solid rgb(255 255 255 / 0.7);
+    border-radius: 50%;
+    background: rgb(5 7 13 / 0.35);
+    backdrop-filter: blur(4px);
+    transition:
+      scale 0.5s var(--ease),
+      border-color 0.3s,
+      background-color 0.3s;
+  }
+  .ring svg {
+    width: 38%;
+    height: 38%;
+    fill: currentColor;
+    /* üçgenin görsel ortası, kutunun ortasının biraz sağındadır */
+    translate: 6% 0;
+  }
+  .play-label {
+    font: 500 var(--fs-label) / 1 var(--text);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+  }
+  .play:hover .ring,
+  .play:focus-visible .ring {
+    scale: 1.08;
+    border-color: #fff;
+    background-color: rgb(5 7 13 / 0.55);
+  }
+  .play:focus-visible {
+    outline: none;
+  }
+  .play:focus-visible .ring {
+    outline: 1px solid var(--accent);
+    outline-offset: 5px;
+  }
+
+  /* sahnenin altı: solda alt yazı ya da son cümle, sağda bağlantılar; hepsi aynı satırın ortasına hizalı */
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 28px;
+    min-height: 3.4em;
+    margin-top: clamp(12px, 2vh, 20px);
+  }
+  .say,
+  .last {
+    flex: 1 1 280px;
+    font: 300 var(--fs-h4) / 1.35 var(--display);
+    color: var(--soft);
+    text-wrap: balance;
+  }
+  .last {
+    color: var(--fg);
+  }
+  .say:empty,
+  .stage:not([data-step='play']) .say,
+  .stage:is([data-step='ready'], [data-step='play']) .last {
+    display: none;
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 28px;
+    margin-left: auto;
+  }
+  .acts .link {
+    font-size: var(--fs-small);
+    line-height: 1.4;
+  }
+  .stage:is([data-step='ready'], [data-step='play']) .knock {
+    display: none;
+  }
+  button.link {
+    border: 0;
+    padding-inline: 0;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button.link[hidden] {
+    display: none;
+  }
+  /* telefonda alt satır sahnenin hemen altından başlar (dikey ortalama boşluk bırakmasın) */
+  @media (max-width: 600px) {
+    .under {
+      align-items: flex-start;
+      min-height: 2.4em;
+      padding-inline: 4px;
+    }
+  }
+</style>

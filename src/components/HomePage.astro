@@ -4,7 +4,7 @@
   her dil derlemede ayrı, hazır HTML olarak üretilir.
 
   Yapı: sabit gökyüzü (renk katmanı + yıldız tuvali) → üst çubuk → açılış → bölümler → çatı katı (galaksiye açılan teleskop).
-  3B galaksi bu sayfada yüklenmez; /galaksi/ adresinde yaşar.
+  3B galaksi bu sayfada yüklenmez; /galaxy/ adresinde yaşar.
 */
 import Home from '../layouts/Home.astro';
 import Nav from './home/Nav.astro';
@@ -39,9 +39,25 @@ const posts = await loadSky();
     { lang: 'x-default', href: '/' },
   ]}
   jsonld={homeLd}
-  prerender={lang === 'en' ? ['/en/post/*', '/en/posts/'] : ['/yazi/*', '/yazilar/*']}
-  prefetch={['/galaksi/']}
+  prerender={lang === 'en' ? ['/en/post/*', '/en/posts/'] : ['/post/*', '/posts/*']}
+  prefetch={['/galaxy/']}
 >
+  <!--
+    Bölüm adresleri İngilizcedir (#about, #growth, #writing, #soon, #contact). Eski Türkçe adresle (ör. /#hakkimda)
+    gelen ziyaretçi aynı bölüme iner: adres çubuğu yeni adla değişir, sayfa o bölüme kayar.
+  -->
+  <script is:inline>
+    (function () {
+      var m = { hakkimda: 'about', gelisim: 'growth', yazilar: 'writing', yakinda: 'soon', iletisim: 'contact' };
+      var id = m[decodeURIComponent(location.hash.slice(1))];
+      if (!id) return;
+      history.replaceState(history.state, '', '#' + id);
+      addEventListener('DOMContentLoaded', function () {
+        var el = document.getElementById(id);
+        if (el) el.scrollIntoView();
+      });
+    })();
+  </script>
   <a class="skip" href="#main">{t.skip}</a>
   <SkyBackdrop />
   <canvas id="sky" aria-hidden="true"></canvas>

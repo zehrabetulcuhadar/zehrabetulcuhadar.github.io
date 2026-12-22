@@ -8,14 +8,14 @@ topic I study is a planet and every post is a star. Posts are not written here; 
 
 ## What lives where
 
-| URL                                       | What                                                                       | Built with                                                                    |
-| ----------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `/` and `/en/`                            | Home page: one long page that goes from the night sky down to a rooftop    | Static HTML + CSS, a small script, one Svelte island. No Three.js.            |
-| `/galaksi/`                               | The galaxy: planets with characters, cat-moon, telescope, neighbor planets | Three.js. Loaded only on this URL.                                            |
-| `/odalar/`                                | Rooms you can land in from a planet                                        | A prebuilt single file in `public/odalar/` (built elsewhere, not edited here) |
-| `/yazi/…`, `/en/post/…`                   | One page per post                                                          | Static HTML, readable by search engines                                       |
-| `/yazilar/`, `/en/posts/`                 | All posts                                                                  | Static HTML                                                                   |
-| `/rss.xml`, `/en/rss.xml`, `/sitemap.xml` | Feeds and sitemap                                                          | Generated at build time                                                       |
+| URL                                       | What                                                                       | Built with                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `/` and `/en/`                            | Home page: one long page that goes from the night sky down to a rooftop    | Static HTML + CSS, a small script, one Svelte island. No Three.js.           |
+| `/galaxy/`                                | The galaxy: planets with characters, cat-moon, telescope, neighbor planets | Three.js. Loaded only on this URL.                                           |
+| `/rooms/`                                 | Rooms you can land in from a planet                                        | A prebuilt single file in `public/rooms/` (built elsewhere, not edited here) |
+| `/post/…`, `/en/post/…`                   | One page per post                                                          | Static HTML, readable by search engines                                      |
+| `/posts/`, `/en/posts/`                   | All posts                                                                  | Static HTML                                                                  |
+| `/rss.xml`, `/en/rss.xml`, `/sitemap.xml` | Feeds and sitemap                                                          | Generated at build time                                                      |
 
 The telescope on the home page rooftop leads to the galaxy; the galaxy links back to the home page.
 
@@ -23,7 +23,7 @@ The telescope on the home page rooftop leads to the galaxy; the galaxy links bac
 
 - **Astro 7, static output.** Every page is ready-made HTML at build time. Each language has its own URL
   (`/`, `/en/`), so there is no client-side language switching on the home page.
-- **Three.js only on `/galaksi/`.** The 3D scene is heavy, so the home page never loads it. Planet characters are
+- **Three.js only on `/galaxy/`.** The 3D scene is heavy, so the home page never loads it. Planet characters are
   drawn in code (not images) and loaded lazily (`src/scripts/galaxy/characters/index.ts`). Distant parts use
   simplified geometry made with **meshoptimizer** (`src/scripts/galaxy/lod.ts`). **Lenis** smooths scrolling in the galaxy.
 - **Svelte 5, one island.** The sky settings panel (`SkySettings.svelte`: season, flying particles, eclipses) is the only
@@ -79,7 +79,7 @@ Only posts with `status: "published"` and a date that has arrived are shown. Pub
 
 ```text
 src/
-  pages/            routes: index (tr), en/, galaksi/, yazi/, yazilar/, en/post/, en/posts/, 404, rss, sitemap
+  pages/            routes: index (tr), en/, galaxy/, post/, posts/, en/post/, en/posts/, gate/, en/gate/, 404, rss, sitemap; old Turkish URLs redirect
   layouts/          Home.astro (home page shell) · Base.astro (galaxy and post pages shell)
   components/
     HomePage.astro  the home page, shared by / and /en/
@@ -104,7 +104,7 @@ src/
 worker/             contact form server (Cloudflare Worker), deployed separately
 integrations/       home-csp.mjs (build-time content security policy)
 scripts/            make-real-sky.mjs: regenerates src/data/real-sky.ts (run by hand, not part of the build)
-public/             fonts, favicon, og image, robots.txt, llms.txt, prebuilt rooms (odalar/)
+public/             fonts, favicon, og image, robots.txt, llms.txt, prebuilt rooms (rooms/; odalar/ redirects)
 design/             design experiments, not deployed
 ```
 

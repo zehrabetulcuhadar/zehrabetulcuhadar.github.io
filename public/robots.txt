@@ -1,8 +1,9 @@
 # Arama motorları: site tamamen açık
 User-agent: *
 Allow: /
-# okuma katmanının veri dosyaları (yazıların kendi sayfaları /yazi/ ve /en/post/ altında)
-Disallow: /posts/
+# okuma katmanının veri dosyaları (/posts/<yazı>.json; yazıların kendi sayfaları /post/ ve /en/post/ altında,
+# tüm yazılar /posts/ ve /en/posts/: onlar açık)
+Disallow: /posts/*.json$
 
 # Yapay zekâ arama ve alıntı botları: izinli
 # (kullanıcı bir soru sorduğunda sayfayı okuyup kaynak olarak bağlantı verirler; modeli eğitmek için veri toplamazlar)
@@ -15,7 +16,7 @@ User-agent: Perplexity-User
 User-agent: DuckAssistBot
 User-agent: MistralAI-User
 Allow: /
-Disallow: /posts/
+Disallow: /posts/*.json$
 
 # Yapay zekâ eğitimi ve toplu veri toplama botları: izin yok
 # (Google-Extended ve Applebot-Extended yalnızca yapay zekâ eğitimini kapatır; normal arama sonuçlarını etkilemez)

@@ -10,25 +10,35 @@ import Logo from './Logo.astro';
 import SkyDial from './SkyDial.astro';
 import SkySettings from './SkySettings.svelte';
 import type { HomeCopy } from '../../data/home';
+import { gate } from '../../data/gate';
 interface Props {
   t: HomeCopy;
   lang: 'tr' | 'en';
+  /**
+   * Başka bir sayfada (ör. atölye) kullanılırken: bölüm bağlantıları ana sayfaya gider (`/#about`),
+   * logo ana sayfaya döner, dil düğmesi bu sayfanın diğer dildeki eşine gider.
+   */
+  page?: { home: string; other: string; current?: 'workshop' | 'gate' };
 }
-const { t, lang } = Astro.props;
+const { t, lang, page } = Astro.props;
+const at = page ? page.home : '';
+const otherHref = page ? page.other : t.other.href;
+const g = gate[lang];
+const isGate = page?.current === 'gate';
 // işaret: gece ve gün batımında yıldız, gündüz tele konmuş kuş
 const STAR = 'M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z';
 const BIRD = 'M-10 3C-7-2-3-5 2-5C3-8 6-9.5 8.5-8L11.5-7L8.5-5.5C8.5 0 5 5-1 5C-4 5-7 5-11 8C-11 6-10.5 4-10 3Z';
 const items = [
-  ['#hakkimda', t.nav.about],
-  ['#gelisim', t.nav.growth],
-  ['#yazilar', t.nav.writing],
-  ['#yakinda', t.nav.soon],
-  ['#iletisim', t.nav.contact],
+  [`${at}#about`, t.nav.about],
+  [`${at}#growth`, t.nav.growth],
+  [`${at}#writing`, t.nav.writing],
+  [`${at}#soon`, t.nav.soon],
+  [`${at}#contact`, t.nav.contact],
 ];
 ---
 
 <header class="nav">
-  <a class="nav-brand" href="#top" aria-label="Zehra Betül Çuhadar">
+  <a class="nav-brand" href={page ? page.home : '#top'} aria-label="Zehra Betül Çuhadar">
     <Logo />
   </a>
   <nav class="nav-links" aria-label={t.nav.menu}>
@@ -43,7 +53,7 @@ const items = [
         </a>
       ))
     }
-    <a class="nav-galaxy" href="/galaksi/" data-galaxy>
+    <a class="nav-galaxy" href="/galaxy/" data-galaxy>
       <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2"></circle>
         <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"></ellipse>
@@ -54,7 +64,21 @@ const items = [
   <div class="nav-tools">
     <SkyDial t={t.theme} />
     <SkySettings client:idle t={t.sky} {lang} />
-    <a class="nav-lang" href={t.other.href} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}>
+    <!-- yönetim kapısı: yıldızlardan çizilmiş küçük bir anahtar; panelin girişine giden şakalı sayfa -->
+    <a
+      class="nav-gate"
+      href={g.path}
+      data-tip={g.heading}
+      aria-label={g.heading}
+      aria-current={isGate ? 'page' : undefined}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="7.5" cy="12" r="4"></circle>
+        <path d="M11.5 12h10M18 12v3.6M21.5 12v2.6"></path>
+        <circle class="st" cx="7.5" cy="12" r="1.1"></circle>
+      </svg>
+    </a>
+    <a class="nav-lang" href={otherHref} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}>
       <span aria-hidden="true">{t.other.code}</span><span class="sr">{t.other.label}</span>
     </a>
     <button class="nav-menu" type="button" popovertarget="menu" aria-label={t.nav.menu}>
@@ -76,18 +100,34 @@ const items = [
         </a>
       ))
     }
-    <a class="nav-galaxy" href="/galaksi/" data-galaxy>
+    <a class="nav-galaxy" href="/galaxy/" data-galaxy>
       <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2"></circle>
         <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)"></ellipse>
       </svg>
       <span>{t.nav.galaxy}</span>
     </a>
+    <!-- dar ekranda üst çubukta anahtara yer yok: yönetim kapısı menünün sonunda durur -->
+    <a class="menu-gate" href={g.path} aria-current={isGate ? 'page' : undefined}>
+      <svg class="key" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="7.5" cy="12" r="4"></circle>
+        <path d="M11.5 12h10M18 12v3.6M21.5 12v2.6"></path>
+      </svg>
+      <span>{g.heading}</span>
+    </a>
   </nav>
-  <button type="button" popovertarget="menu" popovertargetaction="hide" aria-label="×">×</button>
+  <button class="menu-x" type="button" popovertarget="menu" popovertargetaction="hide" aria-label={t.nav.close}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg>
+  </button>
 </div>
 
 <style>
+  /* çubuğun ölçüleri tek yerde: menü açıkken kapat düğmesi menü düğmesinin tam yerine oturur */
+  :global(:root) {
+    --nav-pad-l: max(var(--gutter), env(safe-area-inset-left));
+    --nav-pad-r: max(var(--gutter), env(safe-area-inset-right));
+    --nav-btn: 36px;
+  }
   .nav {
     position: fixed;
     inset: 0 0 auto;
@@ -96,7 +136,7 @@ const items = [
     align-items: center;
     gap: 24px;
     height: 64px;
-    padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+    padding-inline: var(--nav-pad-l) var(--nav-pad-r);
     /* içerik çubuğun altından geçerken yumuşakça kaybolur */
     text-shadow: none;
   }
@@ -191,6 +231,8 @@ const items = [
   :global([data-sky='day']) #menu .st {
     width: 17px;
     height: 17px;
+    /* kuş yıldızdan (13) büyüktür: fazlası iki yana taşar, yazılar gece ile aynı hizada başlar */
+    margin-inline: -2px;
   }
   .orbit {
     width: 17px;
@@ -251,11 +293,25 @@ const items = [
       gap: 7px;
     }
   }
+  /* en dar telefonlar (320–380 px): menü düğmesi ekrandan taşmasın diye boşluklar ve düğmeler biraz küçülür */
+  @media (max-width: 380px) {
+    :global(:root) {
+      --nav-pad-l: max(12px, env(safe-area-inset-left));
+      --nav-pad-r: max(12px, env(safe-area-inset-right));
+      --nav-btn: 32px;
+    }
+    .nav {
+      gap: 8px;
+    }
+    .nav-tools {
+      gap: 5px;
+    }
+  }
   .nav-lang {
     display: grid;
     place-items: center;
-    min-width: 36px;
-    height: 36px;
+    min-width: var(--nav-btn);
+    height: var(--nav-btn);
     font-size: var(--fs-label);
     font-weight: 500;
     letter-spacing: 0.1em;
@@ -271,10 +327,50 @@ const items = [
     color: var(--fg);
     border-color: var(--line-2);
   }
+  /* anahtar: dil düğmesiyle aynı halka; üzerine gelince anahtar kilitte döner gibi çeyrek tur atar */
+  .nav-gate {
+    display: grid;
+    place-items: center;
+    width: var(--nav-btn);
+    height: var(--nav-btn);
+    color: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    transition:
+      color 0.3s,
+      border-color 0.3s;
+  }
+  .nav-gate svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: rotate 0.6s var(--ease);
+  }
+  .nav-gate .st {
+    fill: currentColor;
+    stroke: none;
+  }
+  .nav-gate:hover,
+  .nav-gate:focus-visible,
+  .nav-gate[aria-current='page'] {
+    color: var(--fg);
+    border-color: var(--line-2);
+  }
+  .nav-gate[aria-current='page'] {
+    border-color: var(--accent);
+  }
+  .nav-gate:hover svg,
+  .nav-gate:focus-visible svg {
+    rotate: -90deg;
+  }
   .nav-menu {
     display: none;
-    width: 36px;
-    height: 36px;
+    width: var(--nav-btn);
+    height: var(--nav-btn);
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 50%;
@@ -340,6 +436,28 @@ const items = [
     width: 13px;
     height: 13px;
   }
+  #menu .key {
+    width: 22px;
+    height: 22px;
+    margin-left: -4.5px;
+    margin-right: -4.5px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+  /* geniş ekranda anahtar üst çubukta; menüdeki kopyası yalnızca dar ekranda (anahtar çubuktan kalkınca) görünür */
+  #menu .menu-gate {
+    display: none;
+  }
+  @media (max-width: 480px) {
+    .nav-gate {
+      display: none;
+    }
+    #menu .menu-gate {
+      display: flex;
+    }
+  }
   #menu .orbit {
     width: 22px;
     height: 22px;
@@ -356,21 +474,36 @@ const items = [
     height: calc(100% - 26px);
     background: var(--line-2);
   }
-  #menu > button {
+  /*
+    Kapat düğmesi: menü düğmesinin tam üstünde durur (aynı boy, aynı sağ boşluk, çubuğun dikey ortası).
+    İşaret yazı karakteri değil çizimdir: fontun × işareti satır içinde ortalanmıyordu.
+  */
+  #menu > .menu-x {
     position: absolute;
-    top: 14px;
-    right: max(var(--gutter), env(safe-area-inset-right));
-    width: 36px;
-    height: 36px;
+    top: calc((64px - var(--nav-btn)) / 2);
+    right: var(--nav-pad-r);
+    display: grid;
+    place-items: center;
+    width: var(--nav-btn);
+    height: var(--nav-btn);
+    padding: 0;
     border: 1px solid var(--line);
     border-radius: 50%;
     background: none;
     color: var(--fg);
-    font: 300 var(--fs-h4) / 1 var(--text);
     cursor: pointer;
   }
+  .menu-x svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+  }
 
-  @media (max-width: 1020px) {
+  /* bölüm bağlantıları + galaksi + sağdaki düğmeler (anahtar dahil) tek satıra ancak ~1140 pikselden sonra sığar */
+  @media (max-width: 1140px) {
     .nav > .nav-links {
       display: none;
     }

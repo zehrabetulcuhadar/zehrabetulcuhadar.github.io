@@ -33,9 +33,11 @@
         sessionStorage.removeItem('zero-back');
       } catch (err) {}
     });
+    // bölüm adresi İngilizcedir (#welcome); eski Türkçe adresle (#giris) gelenin adres çubuğu yeni adla değişir
+    if (location.hash === '#giris') history.replaceState(history.state, '', '#welcome');
     var h = location.hash;
     if (
-      (again || (!seen && !back && (!h || h === '#giris'))) &&
+      (again || (!seen && !back && (!h || h === '#welcome'))) &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches &&
       (again || scrollY < innerHeight * 0.5)
     ) {

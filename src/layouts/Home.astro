@@ -20,8 +20,10 @@ interface Props {
   /** Hızlandırılacak adresler: yazı sayfaları önceden hazırlanır, galaksi önceden indirilir */
   prerender?: string[];
   prefetch?: string[];
+  /** Arama motorları bu sayfayı dizine eklemesin (ör. yönetim kapısı) */
+  noindex?: boolean;
 }
-const { title, description, lang, alternates, jsonld, prerender = [], prefetch = [] } = Astro.props;
+const { title, description, lang, alternates, jsonld, prerender = [], prefetch = [], noindex = false } = Astro.props;
 const rules = JSON.stringify({
   prerender: [{ where: { href_matches: prerender }, eagerness: 'moderate' }],
   prefetch: [{ urls: prefetch, eagerness: 'moderate' }],
@@ -33,7 +35,7 @@ const rules = JSON.stringify({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <Seo {title} {description} {lang} {alternates} {jsonld} />
+    <Seo {title} {description} {lang} {alternates} {jsonld} {noindex} />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark light" />
     <!-- Başka sitelere giden bağlantılar yalnızca alan adını görür; sayfanın tam adresi paylaşılmaz -->

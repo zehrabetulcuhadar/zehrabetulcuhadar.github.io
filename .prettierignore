@@ -5,7 +5,8 @@ package-lock.json
 design
 # üretilen dosya (scripts/make-real-sky.mjs)
 src/data/real-sky.ts
-# derlenmiş oda sayfası (site-rooms çıktısı)
+# derlenmiş oda sayfası (site-rooms çıktısı) ve eski adresinden yönlendirme
+public/rooms
 public/odalar
 # iletişim sunucusunun yerel çıktıları
 worker/.wrangler
