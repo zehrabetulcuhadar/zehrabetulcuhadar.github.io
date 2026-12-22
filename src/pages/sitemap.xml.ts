@@ -22,7 +22,7 @@ export const GET: APIRoute = async () => {
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
     pair('/', '/en/', last) +
     '\n' +
-    `  <url>\n    <loc>${SITE}/galaksi/</loc>\n${last ? `    <lastmod>${last}</lastmod>\n` : ''}  </url>\n` +
+    `  <url>\n    <loc>${SITE}/galaxy/</loc>\n${last ? `    <lastmod>${last}</lastmod>\n` : ''}  </url>\n` +
     pair(listPath('tr'), listPath('en'), last) +
     '\n' +
     posts.map((p) => pair(postPath(p, 'tr'), postPath(p, 'en'), p.date)).join('\n') +

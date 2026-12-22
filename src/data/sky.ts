@@ -256,10 +256,10 @@ async function load(): Promise<SkyPost[]> {
 let cache: Promise<SkyPost[]> | null = null;
 export const loadSky = () => (cache ??= load());
 
-/** Yazının sitedeki kendi sayfası: /yazi/<slug>/ (Türkçe) ve /en/post/<slug>/ (İngilizce). */
-export const postPath = (p: { slug: Two }, l: Lang) => (l === 'en' ? `/en/post/${p.slug.en}/` : `/yazi/${p.slug.tr}/`);
+/** Yazının sitedeki kendi sayfası: /post/<slug>/ (Türkçe) ve /en/post/<slug>/ (İngilizce). */
+export const postPath = (p: { slug: Two }, l: Lang) => (l === 'en' ? `/en/post/${p.slug.en}/` : `/post/${p.slug.tr}/`);
 /** Tüm yazılar sayfası. */
-export const listPath = (l: Lang) => (l === 'en' ? '/en/posts/' : '/yazilar/');
+export const listPath = (l: Lang) => (l === 'en' ? '/en/posts/' : '/posts/');
 
 /** Sayfaya gömülen hafif liste (yazı gövdeleri ayrı dosyalarda durur). */
 export const skyIndex = (posts: SkyPost[]) =>

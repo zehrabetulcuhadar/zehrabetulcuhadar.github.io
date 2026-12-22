@@ -31,7 +31,7 @@ export interface Post {
   url: string;
   /** yazının sitedeki kendi sayfası, iki dilde */
   paths: Record<string, string>;
-  /** "#dolu" denemesinin örnek yıldızı: okuma sayfası açılmaz */
+  /** "#full" denemesinin örnek yıldızı: okuma sayfası açılmaz */
   demo?: boolean;
 }
 
@@ -128,14 +128,6 @@ export const posts: Post[] = (() => {
   }
 })();
 
-export const sections = [
-  { id: 'giris', label: 'Karşılama' },
-  { id: 'hakkimda', label: 'Hakkımda' },
-  { id: 'gelisim', label: 'Gelişim alanım' },
-  { id: 'gokyuzu', label: 'Gökyüzüm' },
-  { id: 'iletisim', label: 'Bana ulaş' },
-] as const;
-
 export const experience = [
   {
     company: 'Seyir Mobil',
@@ -187,9 +179,9 @@ export const badgeColors = ['#F2766B', '#F9A65A', '#F7C548', '#8FD694', '#4FC7B8
 /** Doğum günü 'AA-GG' biçiminde (ör. '12-05'). O gün rehber kutlama yapar. Boş bırakılırsa kapalı. */
 export const birthday = '11-25';
 
-// Deneme: sayfa "#dolu" ile açılırsa her konuya 50-100 örnek yazı eklenir.
+// Deneme: sayfa "#full" ile açılırsa her konuya 50-100 örnek yazı eklenir.
 // Amaç, galaksinin yıllar sonra (çok yazıyla) nasıl görüneceğini şimdiden görebilmek.
-if (typeof location !== 'undefined' && location.hash === '#dolu') {
+if (typeof location !== 'undefined' && location.hash === '#full') {
   topics.forEach((t, i) => {
     const n = 50 + ((i * 37) % 51);
     const have = posts.filter((p) => p.planet === t.id).length;

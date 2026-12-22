@@ -88,7 +88,7 @@ const stars = chosen.map((s, i) => {
                 </svg>
                 <span class="tip">
                   <span class="tip-meta">
-                    {s.topic} · <time datetime={s.iso}>{s.date}</time>
+                    <span lang="en">{s.topic}</span> · <time datetime={s.iso}>{s.date}</time>
                   </span>
                   <b data-post-title>{s.title}</b>
                   <span class="tip-sum">{s.summary}</span>
@@ -107,7 +107,7 @@ const stars = chosen.map((s, i) => {
   </div>
 
   <!-- kaydırma daveti: ince bir iz boyunca kayan yıldız -->
-  <a class="hero-cue" href="#hakkimda">
+  <a class="hero-cue" href="#about">
     <span>{t.hero.cue}</span>
     <svg viewBox="-6 -6 12 58" aria-hidden="true">
       <path class="cue-line" d="M0 0v46"></path>

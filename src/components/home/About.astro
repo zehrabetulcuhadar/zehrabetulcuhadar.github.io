@@ -109,7 +109,7 @@ const stars: { p: P; r: number; at: number }[] = [
 ];
 ---
 
-<section class="sec" id="hakkimda" aria-labelledby="t-about">
+<section class="sec" id="about" aria-labelledby="t-about">
   <StarTitle id="t-about" text={t.about.title} {lang} />
   <div class="sec-grid">
     <div>
@@ -173,7 +173,7 @@ const stars: { p: P; r: number; at: number }[] = [
           <li class="rise">
             <span class="c-name">{c[lang]}</span>
             <span class="c-by label">
-              {c.by} · {c.year}
+              <span lang={c.byLang}>{c.by}</span> · {c.year}
             </span>
           </li>
         ))

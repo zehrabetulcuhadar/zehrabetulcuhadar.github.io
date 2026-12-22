@@ -1593,7 +1593,7 @@ export class Galaxy {
       this.tip.style.top = `${this.pointer.py + 10}px`;
       if (this.tip.dataset.k !== 'st' + t) {
         this.tip.dataset.k = 'st' + t;
-        this.tip.innerHTML = `<small>${this.hoverStar.b.opts.name} · ${L('yıldız')}</small><span>✦ ${L(t).replace(/</g, '&lt;')}</span><span>${L('Okumak için tıkla')}</span>`;
+        this.tip.innerHTML = `<small><bdi lang="en">${this.hoverStar.b.opts.name}</bdi> · ${L('yıldız')}</small><span>✦ ${L(t).replace(/</g, '&lt;')}</span><span>${L('Okumak için tıkla')}</span>`;
       }
       return;
     }
@@ -1650,7 +1650,7 @@ export class Galaxy {
       this.tip.dataset.k = b.opts.name;
       const list = b.opts.posts ?? [];
       this.tip.innerHTML =
-        `<small>${b.opts.name} · ${list.length} ${lang === 'en' ? (list.length === 1 ? 'star' : 'stars') : 'yıldız'}</small>` +
+        `<small><bdi${b.opts.key === 'topic' ? ' lang="en"' : ''}>${b.opts.name}</bdi> · ${list.length} ${lang === 'en' ? (list.length === 1 ? 'star' : 'stars') : 'yıldız'}</small>` +
         list
           .slice(0, 5)
           .map((t) => `<span>✦ ${L(t).replace(/</g, '&lt;')}</span>`)

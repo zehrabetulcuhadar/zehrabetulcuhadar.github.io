@@ -1,5 +1,5 @@
 /**
- * Ana sayfaya (/ ve /en/) İçerik Güvenlik Politikası (CSP) ekleyen küçük Astro eklentisi.
+ * Ana sayfaya (/ ve /en/) ve yönetim kapısına İçerik Güvenlik Politikası (CSP) ekleyen küçük Astro eklentisi.
  *
  * Neden: GitHub Pages'te sunucu başlığı ayarlanamaz; politika sayfanın içine <meta> olarak yazılır.
  * Politika, sayfanın yalnızca kendi betiklerini çalıştırmasına ve yalnızca gerekli yerlere bağlanmasına izin verir.
@@ -8,7 +8,7 @@
  * Nasıl: derleme bittiğinde hazır HTML okunur, sayfanın içindeki her betiğin özeti (SHA-256) alınır ve
  * izin listesine yazılır. Sayfadaki bir betik değişirse özet de kendiliğinden değişir; elle bakım gerekmez.
  *
- * Yalnızca ana sayfaya uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
+ * Ana sayfaya ve yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler) uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
  * politikası ayrı düşünülmelidir. (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
  * `frame-ancestors` ve `X-Frame-Options` <meta> ile verilemez; onlar için sunucu başlığı gerekir.
  */
@@ -29,7 +29,10 @@ const INSIGHTS_BEACON = 'https://cloudflareinsights.com';
  *   politika hiçbir dış adrese izin vermez.
  * @returns {import('astro').AstroIntegration}
  */
-export default function homeCsp({ pages = ['index.html', 'en/index.html'], form = '' } = {}) {
+export default function homeCsp({
+  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html'],
+  form = '',
+} = {}) {
   const formOrigin = form ? new URL(form).origin : '';
   return {
     name: 'home-csp',

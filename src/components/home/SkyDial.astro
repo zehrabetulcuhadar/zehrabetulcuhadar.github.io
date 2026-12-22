@@ -74,8 +74,8 @@ const { t } = Astro.props;
   }
   @media (pointer: coarse) {
     button {
-      width: 36px;
-      height: 36px;
+      width: var(--nav-btn, 36px);
+      height: var(--nav-btn, 36px);
     }
   }
 </style>

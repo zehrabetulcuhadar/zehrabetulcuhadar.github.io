@@ -25,6 +25,13 @@
   transition: opacity 0.16s ease;
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.55);
 }
+/* yazı başlığı: yazıldığı gibi durur, uzunsa kutudan taşmaz, alt satıra iner */
+.ztip.keep {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  text-wrap: balance;
+}
 .ztip.on {
   opacity: 1;
 }

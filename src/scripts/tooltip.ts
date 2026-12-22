@@ -50,6 +50,8 @@ function show(el: HTMLElement) {
   }
   owner = el;
   tip.textContent = el.dataset.tip ?? '';
+  // yazı başlıkları yazıldığı gibi kalır: iki dil karışıktır, büyük harfte "review" → "REVİEW" olurdu
+  tip.classList.toggle('keep', 'tipKeep' in el.dataset);
   // popover içindeki öğelerde balon da en üst katmanda kalsın
   const top = el.closest<HTMLElement>(':popover-open, dialog[open]');
   (top ?? document.body).append(tip);

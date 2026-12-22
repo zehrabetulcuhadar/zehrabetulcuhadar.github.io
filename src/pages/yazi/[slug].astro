@@ -1,21 +1,25 @@
 ---
-// Her yazının kendi sayfası (tr). Yazılar learning-sky deposundan gelir (src/data/sky.ts).
-import PostPage from '../../components/PostPage.astro';
-import { loadSky } from '../../data/sky';
+/*
+  Eski adres: Türkçe yazı sayfaları /yazi/<slug>/ adresindeydi, artık /post/<slug>/ adresinde.
+  Her eski adrese küçük bir yönlendirme sayfası yazılır (Astro'nun kendi yönlendirme sayfasıyla aynı biçim:
+  meta refresh + canonical + noindex). Astro'nun `redirects` ayarı adresin sonundaki /'yi düşürdüğü için burada elle.
+  Paylaşılmış bağlantılar ve arama sonuçları kırılmasın diye en az bir yıl kalmalı.
+*/
+import { loadSky, postPath } from '../../data/sky';
 
 export async function getStaticPaths() {
   const posts = await loadSky();
-  return posts.map((post) => {
-    // aynı gezegenin yazıları, en yeniden eskiye
-    const list = posts.filter((p) => p.topic === post.topic);
-    const j = list.indexOf(post);
-    return {
-      params: { slug: post.slug.tr },
-      props: { post, older: list[j + 1], newer: list[j - 1], no: list.length - j },
-    };
-  });
+  return posts.map((post) => ({ params: { slug: post.slug.tr }, props: { to: postPath(post, 'tr') } }));
 }
-const { post, older, newer, no } = Astro.props;
+const { to } = Astro.props;
+const canonical = new URL(to, Astro.site).href;
 ---
 
-<PostPage {post} lang="tr" {older} {newer} {no} />
+<!doctype html>
+<title>{`Redirecting to: ${to}`}</title>
+<meta http-equiv="refresh" content={`0;url=${to}`} />
+<meta name="robots" content="noindex" />
+<link rel="canonical" href={canonical} />
+<body>
+  <a href={to}>{to}</a>
+</body>

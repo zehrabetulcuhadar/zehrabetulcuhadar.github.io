@@ -32,7 +32,7 @@ export const galaxyLd = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: 'Galaksi · Learning Galaxy by Zero',
-  url: `${SITE}/galaksi/`,
+  url: `${SITE}/galaxy/`,
   inLanguage: 'tr',
   isPartOf: { '@type': 'WebSite', url: `${SITE}/` },
   author: { '@type': 'Person', name: AUTHOR, url: `${SITE}/` },
