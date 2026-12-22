@@ -17,4 +17,13 @@ export default defineConfig({
   compressHTML: false,
   // stiller sayfanın içine gömülür: ayrı CSS dosyasını beklemeden ilk görüntü çizilir (render-blocking kalkar)
   build: { inlineStylesheets: 'always' },
+  // Eski Türkçe adresler (2026-12'ye kadar): yeni İngilizce adreslere yönlenir. GitHub Pages sunucu yönlendirmesi
+  // yapamadığı için Astro her eski adrese küçük bir sayfa yazar (meta refresh + canonical + noindex); arama motorları
+  // bunu kalıcı yönlendirme sayar. Paylaşılmış bağlantılar ve arama sonuçları kırılmasın diye en az bir yıl kalmalı.
+  // Eski yazı sayfaları (/yazi/<slug>/) src/pages/yazi/[slug].astro ile yönlenir (adresin sonundaki / korunsun diye);
+  // odalar ayrı derlenmiş tek dosya olduğu için onun yönlendirmesi elle yazıldı: public/odalar/index.html.
+  redirects: {
+    '/galaksi': '/galaxy/',
+    '/yazilar': '/posts/',
+  },
 });

@@ -52,7 +52,7 @@ const fmt = (d: string) =>
                 <ul>
                   {g.list.map((p) => (
                     <li>
-                      <a href={postPath(p, lang)} data-tip={p.title[lang]}>
+                      <a href={postPath(p, lang)} data-tip={p.title[lang]} data-tip-keep>
                         {p.title[lang]}
                       </a>
                     </li>
@@ -66,7 +66,7 @@ const fmt = (d: string) =>
     </aside>
     <main>
       <article class="rd-article rd-list">
-        <p class="rd-kicker">Learning Galaxy by Zero</p>
+        <p class="rd-kicker" lang="en">Learning Galaxy by Zero</p>
         <h1>{en ? 'All posts' : 'Tüm yazılar'}</h1>
         <p class="rd-lead">
           {

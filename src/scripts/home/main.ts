@@ -553,7 +553,7 @@ document.querySelectorAll<HTMLAnchorElement>('a[data-galaxy]').forEach((a) =>
         easing: 'cubic-bezier(0.7, 0, 0.2, 1)',
         fill: 'forwards',
       })
-      .finished.then(() => (location.href = a.getAttribute('href') ?? '/galaksi/'));
+      .finished.then(() => (location.href = a.getAttribute('href') ?? '/galaxy/'));
   }),
 );
 // geri tuşuyla dönülünce perde kalkmış olsun

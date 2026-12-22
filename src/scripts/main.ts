@@ -21,9 +21,9 @@ const esc = (t: unknown) =>
 /** Yazının learning-sky deposundaki klasörü. Adres veriden alınmaz, sabit kökten ve kodlanmış kimlikten kurulur. */
 const postSrc = (p: { id: string }) =>
   `https://github.com/zehrabetulcuhadar/learning-sky/tree/main/posts/${encodeURIComponent(p.id)}`;
-/** Yazının sitedeki sayfası: yalnızca site içi bir yol ("/yazi/…") kabul edilir, yoksa yazılar listesi. */
+/** Yazının sitedeki sayfası: yalnızca site içi bir yol ("/post/…") kabul edilir, yoksa yazılar listesi. */
 const sitePath = (p: string | undefined) =>
-  p && /^\/[a-z0-9/_-]*$/i.test(p) ? `/${p.slice(1).split('/').map(encodeURIComponent).join('/')}` : '/yazilar/';
+  p && /^\/[a-z0-9/_-]*$/i.test(p) ? `/${p.slice(1).split('/').map(encodeURIComponent).join('/')}` : '/posts/';
 const fmtDate = (d: string, l: string = lang, long = false) =>
   d
     ? new Date(d + 'T12:00:00').toLocaleDateString(l === 'en' ? 'en-GB' : 'tr-TR', {
@@ -311,7 +311,7 @@ const KIND: Record<string, string> = {
 };
 const SECTION_OF: Record<string, number> = { about: 1, growth: 2, contact: 4 };
 /** Bu üç gezegenin konusu ana sayfada: çekmecede oraya bağlantı verilir. */
-const HOME_ANCHOR: Record<string, string> = { about: 'hakkimda', growth: 'gelisim', contact: 'iletisim' };
+const HOME_ANCHOR: Record<string, string> = { about: 'about', growth: 'growth', contact: 'contact' };
 let inspBody: PlanetBody | null = null;
 /** Müzik gezegeni: Spotify çalma listeleri plak rafı olarak; seçilen plak aşağıdaki oynatıcıda açılır. */
 const VINYL = ['#F28AC0', '#F7C548', '#7C8CF2', '#4FC7B8', '#F2766B', '#B79BF5', '#8FD694', '#F9A65A', '#6CC5EE'];
@@ -785,7 +785,7 @@ function neighborCard(b: PlanetBody) {
   );
 }
 
-// her gezegenin içine girilebilen bir odası var (/odalar/, ayrı derlenmiş tek dosya)
+// her gezegenin içine girilebilen bir odası var (/rooms/, ayrı derlenmiş tek dosya)
 const ROOMS = new Set([
   'basics',
   'frontend',
@@ -832,7 +832,7 @@ function showInspect(b: PlanetBody | null, i: number, n: number) {
   $('drawer-body').innerHTML =
     `<p class="eyebrow"><i aria-hidden="true"></i>${kind}${count}</p><h3>${esc(b.opts.name)}</h3>` +
     (b.opts.char && ROOMS.has(b.opts.char)
-      ? `<a class="go room-go" href="/odalar/index.html?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room' : 'İn ve odasına gir'}${ARW}</a>`
+      ? `<a class="go room-go" href="/rooms/?land=${b.opts.char}">${lang === 'en' ? 'Land and enter its room' : 'İn ve odasına gir'}${ARW}</a>`
       : '') +
     (list.length
       ? (list.length > 10

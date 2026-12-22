@@ -246,8 +246,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: var(--nav-btn, 36px);
+    height: var(--nav-btn, 36px);
     padding: 0;
     border: 1px solid var(--line);
     border-radius: 50%;

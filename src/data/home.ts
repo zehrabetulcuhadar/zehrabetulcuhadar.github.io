@@ -10,7 +10,16 @@ export interface HomeCopy {
   title: string;
   description: string;
   skip: string;
-  nav: { about: string; growth: string; writing: string; soon: string; contact: string; galaxy: string; menu: string };
+  nav: {
+    about: string;
+    growth: string;
+    writing: string;
+    soon: string;
+    contact: string;
+    galaxy: string;
+    menu: string;
+    close: string;
+  };
   other: { label: string; href: string; code: string };
   theme: { label: string; night: string; dusk: string; day: string };
   /** Gökyüzü ayarları paneli (Svelte adasına gider: yalnızca düz metin, fonksiyon yok) */
@@ -122,7 +131,8 @@ export interface HomeCopy {
     };
   };
   roof: { pre: string; ask: string; go: string; cat: string; dog: string; alt: string };
-  foot: { rights: string; posts: string; built: string; top: string };
+  /** gate: yönetim paneline giden şakalı kapının bağlantısı (çatı katında) */
+  foot: { rights: string; posts: string; built: string; top: string; gate: string };
 }
 
 /** Konuların tek satırlık açıklamaları (konu adları ve renkleri site.ts'teki `topics` listesinden gelir). */
@@ -170,6 +180,7 @@ export const home: Record<Lang, HomeCopy> = {
       contact: 'İletişim',
       galaxy: 'Galaksi',
       menu: 'Menü',
+      close: 'Menüyü kapat',
     },
     other: { label: 'English', href: '/en/', code: 'EN' },
     theme: { label: 'Gökyüzünün saati', night: 'Gece', dusk: 'Gün batımı', day: 'Gündüz' },
@@ -334,6 +345,7 @@ export const home: Record<Lang, HomeCopy> = {
       posts: 'Tüm yazılar',
       built: 'Bu sayfa nasıl yapıldı',
       top: 'Gökyüzüne dön',
+      gate: 'Yönetim kapısı',
     },
   },
   en: {
@@ -349,6 +361,7 @@ export const home: Record<Lang, HomeCopy> = {
       contact: 'Contact',
       galaxy: 'Galaxy',
       menu: 'Menu',
+      close: 'Close menu',
     },
     other: { label: 'Türkçe', href: '/', code: 'TR' },
     theme: { label: 'Time of sky', night: 'Night', dusk: 'Sunset', day: 'Day' },
@@ -514,6 +527,7 @@ export const home: Record<Lang, HomeCopy> = {
       posts: 'All posts',
       built: 'How this page is built',
       top: 'Back to the sky',
+      gate: 'Admin gate',
     },
   },
 };
@@ -545,25 +559,39 @@ export const contactForm = {
 /** "Bu sitede" sütunu (Hakkımda → Kullandıklarım): sitenin yapımında kullanılanlar. */
 /**
  * Kurslar ve sertifikalar (LinkedIn profilindeki listeden; aynı serinin basamakları tek satırda toplandı).
- * Yeni bir kurs eklemek için en üste bir satır eklemek yeter.
+ * Yeni bir kurs eklemek için en üste bir satır eklemek yeter. Kurumun adında "i" varsa adın dilini `byLang` ile yaz:
+ * ad büyük harfle gösterilir; dil bilinmezse "Cisco" → "CİSCO", İngilizce sayfada "Geleceği" → "GELECEĞI" olurdu.
  */
-export const courses: { tr: string; en: string; by: string; year: number }[] = [
+export const courses: { tr: string; en: string; by: string; byLang?: 'tr' | 'en'; year: number }[] = [
   { tr: 'Angular: Başlangıçtan Uzmanlığa', en: 'Angular: Beginner to Expert', by: 'Udemy', year: 2024 },
-  { tr: 'React 101, 201 ve 301', en: 'React 101, 201 and 301', by: 'Turkcell Geleceği Yazanlar', year: 2023 },
+  {
+    tr: 'React 101, 201 ve 301',
+    en: 'React 101, 201 and 301',
+    by: 'Turkcell Geleceği Yazanlar',
+    byLang: 'tr',
+    year: 2023,
+  },
   {
     tr: 'Java ile Backend Web Development (başlangıç ve ileri seviye)',
     en: 'Backend Web Development with Java (beginner and advanced)',
     by: 'Patika.dev',
+    byLang: 'tr',
     year: 2023,
   },
-  { tr: 'CyberOps Associate', en: 'CyberOps Associate', by: 'Cisco Networking Academy', year: 2023 },
+  { tr: 'CyberOps Associate', en: 'CyberOps Associate', by: 'Cisco Networking Academy', byLang: 'en', year: 2023 },
   {
     tr: 'Siber Güvenlik Analisti Programı (6 ay)',
     en: 'Cybersecurity Analyst Program (6 months)',
     by: 'Akbank',
     year: 2023,
   },
-  { tr: 'Python for Machine Learning', en: 'Python for Machine Learning', by: 'Global AI Hub', year: 2023 },
+  {
+    tr: 'Python for Machine Learning',
+    en: 'Python for Machine Learning',
+    by: 'Global AI Hub',
+    byLang: 'en',
+    year: 2023,
+  },
 ];
 
 export const siteTools = [

@@ -85,6 +85,8 @@ Good names are short (2–4 words) and say _what_, not _how_: `feat/sky-settings
 
 Avoid: `Feat/ContactForm`, `contact_form`, `zehra-test`, `yeni-iletisim-formu` (keep names English, like the code), `fix` (no description), `dev2`.
 
+The same goes for the site itself: **URLs are English** (page paths like `/posts/` and `/gate/`, section anchors like `#about`, file names under `public/`), even on Turkish pages. When a URL changes, the old one keeps working as a redirect (see `redirects` in `astro.config.mjs`) for at least a year.
+
 ---
 
 ## Commit messages
@@ -110,8 +112,8 @@ A scope is optional but helps when scanning history. Use the part of the site th
 | Scope     | Area                                                    |
 | --------- | ------------------------------------------------------- |
 | `home`    | Home page (`/`, `/en/`), `src/components/home/`         |
-| `galaxy`  | 3D galaxy (`/galaksi/`), `src/scripts/galaxy/`          |
-| `posts`   | Post pages and list (`/yazi/…`, `/yazilar/`)            |
+| `galaxy`  | 3D galaxy (`/galaxy/`), `src/scripts/galaxy/`           |
+| `posts`   | Post pages and list (`/post/…`, `/posts/`)              |
 | `contact` | Contact form and `worker/`                              |
 | `seo`     | Sitemap, RSS, structured data, `robots.txt`, `llms.txt` |
 | `fonts`   | Fonts and typography                                    |
@@ -148,7 +150,7 @@ as plain spheres. Restored the version with LOD and lazy characters.
 **Breaking changes** (for example, a URL that stops working) get a `!` after the type and a footer:
 
 ```
-feat(posts)!: move post pages from /post/ to /yazi/
+feat(posts)!: move post pages from /yazi/ to /post/
 
 BREAKING CHANGE: old /post/… links now redirect; update external links.
 ```

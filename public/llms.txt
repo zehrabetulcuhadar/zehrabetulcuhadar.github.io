@@ -9,7 +9,7 @@ All content is © Zehra Betül Çuhadar, all rights reserved. You may read and c
 ## Main pages
 
 - [Home](https://zehrabetulcuhadar.com/): about, growth areas, the sky of posts, contact (Turkish and English via the language switch)
-- [All posts (Turkish)](https://zehrabetulcuhadar.com/yazilar/)
+- [All posts (Turkish)](https://zehrabetulcuhadar.com/posts/)
 - [All posts (English)](https://zehrabetulcuhadar.com/en/posts/)
 - [RSS (Turkish)](https://zehrabetulcuhadar.com/rss.xml)
 - [RSS (English)](https://zehrabetulcuhadar.com/en/rss.xml)

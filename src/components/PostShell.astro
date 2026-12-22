@@ -14,6 +14,8 @@ interface Props {
   description: string;
   tone: string;
   crumb: string;
+  /** Kırıntının dili sayfanınkinden farklıysa (gezegen adları İngilizcedir): büyük harfte i → I olsun, İ olmasın */
+  crumbLang?: 'en';
   /** Aynı sayfanın diğer dildeki adresi */
   other: string;
   alternates: { lang: string; href: string }[];
@@ -22,7 +24,8 @@ interface Props {
   published?: string;
   tags?: string[];
 }
-const { lang, title, description, tone, crumb, other, alternates, jsonld, type, published, tags } = Astro.props;
+const { lang, title, description, tone, crumb, crumbLang, other, alternates, jsonld, type, published, tags } =
+  Astro.props;
 const en = lang === 'en';
 ---
 
@@ -34,7 +37,7 @@ const en = lang === 'en';
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"></path></svg>
         <span data-back-label>{en ? 'Home' : 'Ana sayfa'}</span>
       </a>
-      <span class="rd-crumb"><i aria-hidden="true"></i><span>{crumb}</span></span>
+      <span class="rd-crumb"><i aria-hidden="true"></i><span lang={crumbLang}>{crumb}</span></span>
       <a class="rd-other" href={other} hreflang={en ? 'tr' : 'en'} lang={en ? 'tr' : 'en'}
         >{en ? 'Türkçe' : 'English'}</a
       >
@@ -43,9 +46,9 @@ const en = lang === 'en';
     <footer class="rd-foot">
       <a href={en ? '/en/' : '/'}>{en ? 'Home' : 'Ana sayfa'}</a>
       <span>·</span>
-      <a href="/galaksi/" data-galaxy-link>{en ? 'Galaxy' : 'Galaksi'}</a>
+      <a href="/galaxy/" data-galaxy-link>{en ? 'Galaxy' : 'Galaksi'}</a>
       <span>·</span>
-      <a href={en ? '/en/posts/' : '/yazilar/'}>{en ? 'All posts' : 'Tüm yazılar'}</a>
+      <a href={en ? '/en/posts/' : '/posts/'}>{en ? 'All posts' : 'Tüm yazılar'}</a>
       <span>·</span>
       <a href={en ? '/en/rss.xml' : '/rss.xml'}>RSS</a>
       <p class="rd-copy">© 2026 Zehra Betül Çuhadar · {en ? 'All rights reserved' : 'Tüm hakları saklıdır'}</p>
@@ -64,15 +67,15 @@ const en = lang === 'en';
       var back = document.querySelector('[data-back]');
       if (!back) return;
       var en = lang === 'en';
-      var isList = /^\/(yazilar|en\/posts)\/?$/.test(location.pathname);
+      var isList = /^\/(en\/)?posts\/?$/.test(location.pathname);
       var ref = '';
       try {
         if (document.referrer.indexOf(location.origin) === 0) ref = new URL(document.referrer).pathname;
       } catch (err) {}
       var kind = function (p) {
         if (/^\/(en\/)?$/.test(p)) return 'home';
-        if (/^\/(galaksi|en\/galaxy)\/?$/.test(p)) return 'galaxy';
-        if (/^\/(yazilar|en\/posts)\/?$/.test(p)) return 'list';
+        if (/^\/(en\/)?galaxy\/?$/.test(p)) return 'galaxy';
+        if (/^\/(en\/)?posts\/?$/.test(p)) return 'list';
         return '';
       };
       var from = '';
@@ -86,8 +89,8 @@ const en = lang === 'en';
       var target = !isList && kind(ref) === 'list' ? 'list' : from === 'galaxy' ? 'galaxy' : 'home';
       var to = {
         home: [en ? '/en/' : '/', en ? 'Home' : 'Ana sayfa'],
-        galaxy: ['/galaksi/', en ? 'To the galaxy' : 'Galaksiye git'],
-        list: [en ? '/en/posts/' : '/yazilar/', en ? 'All posts' : 'Tüm yazılar'],
+        galaxy: ['/galaxy/', en ? 'To the galaxy' : 'Galaksiye git'],
+        list: [en ? '/en/posts/' : '/posts/', en ? 'All posts' : 'Tüm yazılar'],
       }[target];
       back.setAttribute('href', to[0]);
       back.querySelector('[data-back-label]').textContent = to[1];

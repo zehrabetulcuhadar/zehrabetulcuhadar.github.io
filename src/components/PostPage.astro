@@ -32,6 +32,7 @@ const otherLang: Lang = en ? 'tr' : 'en';
   description={post.summary[lang]}
   tone={topic?.color ?? '#F7C548'}
   crumb={topic?.name ?? ''}
+  crumbLang="en"
   other={postPath(post, otherLang)}
   alternates={[
     { lang: 'tr', href: postPath(post, 'tr') },
@@ -59,7 +60,7 @@ const otherLang: Lang = en ? 'tr' : 'en';
     <main>
       <article class="rd-article">
         <p class="rd-kicker">
-          {topic?.name}
+          <span lang="en">{topic?.name}</span>
           {en ? `planet · star ${no}` : `gezegeni · ${no}. yıldız`}
         </p>
         <!-- ana sayfada tıklanan başlık bu başlığa dönüşerek geçer (sayfalar arası View Transition) -->

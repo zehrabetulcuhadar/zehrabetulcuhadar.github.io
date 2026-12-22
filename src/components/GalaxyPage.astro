@@ -7,7 +7,6 @@ import '../styles/intro-ide.css';
 import '../styles/ui.css';
 import '../styles/theme-switch.css';
 import '../styles/neighbors.css';
-import { sections } from '../data/site';
 import { loadNeighbors } from '../data/neighbors';
 import { loadSky, skyIndex } from '../data/sky';
 import { galaxyLd } from '../data/seo';
@@ -18,7 +17,7 @@ import '../styles/galaxy-skin.css';
 
 /*
   Galaksi deneyiminin tamamı (3B sahne, kedi-ay, gezegenler, teleskop, okuyucu).
-  /galaksi/ adresinde yaşar. Yeni hafif ana sayfa hazır olana kadar / adresi de bunu gösterir.
+  /galaxy/ adresinde yaşar. Yeni hafif ana sayfa hazır olana kadar / adresi de bunu gösterir.
 */
 interface Props {
   /** Arama motorlarına gösterilecek asıl adres (aynı içerik iki adreste varken tek adres sayılsın diye) */
@@ -38,7 +37,6 @@ const nbJson = JSON.stringify(nbs.map(({ id, url, host, title }) => ({ id, url, 
 /** Komşu listesindeki küçük görüntüler: gözlemevinden çekilmiş gerçek gezegen kareleri */
 const nbIcons: Record<string, ImageMetadata> = { garage: nbGarage, globe: nbGlobe, office: nbOffice };
 
-const scopeTargets = sections.slice(1);
 /** Her bölümün kendi rengi: o bölümün gezegeninden gelir, sadece küçük vurgularda kullanılır. */
 const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
 ---
@@ -60,7 +58,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   <div id="labels" class="labels" aria-hidden="true"></div>
 
   <header class="top">
-    <a class="brand" href="#giris" data-goto="0"
+    <a class="brand" href="#welcome" data-goto="0"
       >Learning <span>Galaxy</span> <em class="nick" data-tip="Lakabım">by Zero</em></a
     >
     <div class="top-actions">
@@ -178,7 +176,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   </div>
 
   <main id="main">
-    <section id="giris" style={`--tone:${tones[0]}`} data-sec="0" aria-label="Karşılama">
+    <section id="welcome" style={`--tone:${tones[0]}`} data-sec="0" aria-label="Karşılama">
       <div class="hero">
         <h1 class="kinetic" id="kinetic" aria-label="Merhaba, ben Zehra.">
           <span class="word" data-part="Merhaba,"></span>
@@ -210,7 +208,7 @@ const tones = ['#C2577E', '#F2766B', '#F7C548', '#7C8CF2', '#4FC7B8'];
   <!-- Alt şerit: komşular, tüm yazılar, açılışı yeniden izleme ve telif -->
   <footer class="gfoot">
     <button type="button" class="gf-btn" popovertarget="nb-pop">Komşularım</button>
-    <a class="gf-btn" id="sky-all" href="/yazilar/">Tüm yazılar</a>
+    <a class="gf-btn" id="sky-all" href="/posts/">Tüm yazılar</a>
     <button type="button" class="gf-btn gf-replay" data-replay="ide">Açılışı yeniden izle</button>
     <small class="gf-copy">© 2026 Zehra Betül Çuhadar</small>
     <div class="neighbors" id="nb-pop" popover aria-labelledby="h-nb">

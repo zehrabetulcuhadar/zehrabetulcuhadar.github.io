@@ -36,7 +36,7 @@ const view = (p: SkyPost) => {
 const [first, ...rest] = posts.slice(0, 5).map(view);
 ---
 
-<section class="sec" id="yazilar" aria-labelledby="t-writing">
+<section class="sec" id="writing" aria-labelledby="t-writing">
   <StarTitle id="t-writing" text={t.writing.title} {lang} />
   <p class="lead head rise">{t.writing.lead}</p>
   <div class="grid">
@@ -55,7 +55,9 @@ const [first, ...rest] = posts.slice(0, 5).map(view);
           <h3 data-post-title>{first.p.title[lang]}</h3>
           <p class="sum">{first.p.summary[lang]}</p>
           <p class="meta foot">
-            <span class="topic">{first.topic}</span>
+            <span class="topic" lang="en">
+              {first.topic}
+            </span>
             <span>{t.writing.min(first.p.min[lang])}</span>
             <span class="read">
               {t.hero.read} <Arrow />
@@ -71,7 +73,9 @@ const [first, ...rest] = posts.slice(0, 5).map(view);
             <a href={postPath(p, lang)} data-post style={`--c:${color}`}>
               <i class="node" aria-hidden="true" />
               <p class="meta">
-                <span class="topic">{topic}</span>
+                <span class="topic" lang="en">
+                  {topic}
+                </span>
                 <time datetime={p.date}>{date}</time>
               </p>
               <h3 data-post-title>{p.title[lang]}</h3>
