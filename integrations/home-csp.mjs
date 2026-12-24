@@ -8,7 +8,8 @@
  * Nasıl: derleme bittiğinde hazır HTML okunur, sayfanın içindeki her betiğin özeti (SHA-256) alınır ve
  * izin listesine yazılır. Sayfadaki bir betik değişirse özet de kendiliğinden değişir; elle bakım gerekmez.
  *
- * Ana sayfaya, yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler), commit gezegenine ve atölyeye uygulanır:
+ * Ana sayfaya, yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler), commit gezegenine, atölyeye ve
+ * "Neyi nasıl yaptım" sayfasına (/colophon/, /en/colophon/; ana sayfayla aynı izinler) uygulanır:
  * galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların politikası ayrı düşünülmelidir.
  * (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
  * `frame-ancestors` ve `X-Frame-Options` <meta> ile verilemez; onlar için sunucu başlığı gerekir.
@@ -42,7 +43,16 @@ const WORKSHOP_PAGES = ['workshop/index.html', 'en/workshop/index.html'];
  * @returns {import('astro').AstroIntegration}
  */
 export default function homeCsp({
-  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html', ...PLANET_PAGES, ...WORKSHOP_PAGES],
+  pages = [
+    'index.html',
+    'en/index.html',
+    'gate/index.html',
+    'en/gate/index.html',
+    'colophon/index.html',
+    'en/colophon/index.html',
+    ...PLANET_PAGES,
+    ...WORKSHOP_PAGES,
+  ],
   form = '',
 } = {}) {
   const formOrigin = form ? new URL(form).origin : '';

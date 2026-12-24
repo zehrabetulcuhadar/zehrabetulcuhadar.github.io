@@ -18,6 +18,8 @@ export const updated = {
   planet: '2026-12-24',
   /** /workshop/ ve /en/workshop/ */
   workshop: '2026-12-24',
+  /** /colophon/ ve /en/colophon/ ("Neyi nasıl yaptım"; bir iş akışı, araç ya da ayar değişince bu sayfa da güncellenir) */
+  colophon: '2026-12-24',
 } as const;
 
 /** İki YYYY-AA-GG tarihinden yenisi (biri yoksa öteki). */

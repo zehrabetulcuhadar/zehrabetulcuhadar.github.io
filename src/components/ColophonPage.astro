@@ -1,0 +1,990 @@
+---
+/*
+  "Neyi nasıl yaptım" sayfası: /colophon/ (Türkçe) ve /en/colophon/ (İngilizce) aynı bileşeni kullanır.
+  Sitenin perde arkası: depolar, dal düzeni, kendi kendine çalışan işler, araçlar ve ayarlar.
+  Metinler src/data/colophon.ts'te. Ana sayfanın iskeletini, gökyüzünü, üst çubuğunu ve çatı katını paylaşır;
+  bağlantısı çatı katındaki "Bu sayfa nasıl yapıldı" satırındadır (menüde yer yok, sekiz bağlantı yeter).
+
+  Dal çizimi derlemede hesaplanır (betik yok): başlıklar gibi yıldızdan yıldıza çekilmiş çizgiler.
+  Her commit bir yıldız, her dal bir şerit. Geniş ekranda şeritler yatay, telefonda dikey çizilir
+  (aynı veri, eksenler yer değiştirir), böylece yazılar küçülmez.
+*/
+import Home from '../layouts/Home.astro';
+import Nav from './home/Nav.astro';
+import SkyBackdrop from './home/SkyBackdrop.astro';
+import StarTitle from './home/StarTitle.astro';
+import Arrow from './home/Arrow.astro';
+import Rooftop from './home/Rooftop.astro';
+import ToTop from './home/ToTop.astro';
+import { home } from '../data/home';
+import { colophon, colophonRepo } from '../data/colophon';
+import { updated } from '../data/updated';
+import { SITE } from '../data/seo';
+import type { Lang } from '../data/sky';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = home[lang];
+const c = colophon[lang];
+const homePath = lang === 'en' ? '/en/' : '/';
+
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: c.hero.name,
+  description: c.description,
+  url: `${SITE}${c.path}`,
+  inLanguage: lang,
+  dateModified: updated.colophon,
+  isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/` },
+  author: { '@type': 'Person', '@id': `${SITE}/#zehra`, name: 'Zehra Betül Çuhadar', url: `${SITE}/` },
+};
+
+/*
+  Dal çizimi. Noktalar (sütun, şerit): şerit 0 main, 1 dev, 2 feat, 3 fix.
+  Hikâye soldan sağa: main'den dev doğar, dev'den bir feat dalı açılır ve squash ile döner,
+  sonra bir fix dalı aynı yolu izler, dev bir merge commit ile main'e geçer (sürüm etiketi), main dev'e geri eşitlenir.
+*/
+type Pt = [col: number, lane: number];
+const pts: Record<string, Pt> = {
+  m0: [0, 0],
+  d1: [1, 1],
+  f2: [2, 2],
+  f3: [3, 2],
+  f4: [4, 2],
+  d5: [5, 1],
+  x6: [6, 3],
+  d7: [7, 1],
+  m8: [8, 0],
+  d9: [9, 1],
+};
+const END = 10.2;
+// şerit çizgileri: nereden nereye (son sütun soluk biter, iş sürüyor)
+const laneRuns: [lane: number, from: number, to: number][] = [
+  [0, 0, END],
+  [1, 1, END],
+  [2, 2, 4],
+];
+// dallar arası geçişler; mark: çizginin yanına düşülen küçük not
+const hops: { a: string; b: string; mark?: 'squash' | 'release' | 'sync' }[] = [
+  { a: 'm0', b: 'd1' },
+  { a: 'd1', b: 'f2' },
+  { a: 'f4', b: 'd5', mark: 'squash' },
+  { a: 'd5', b: 'x6' },
+  { a: 'x6', b: 'd7', mark: 'squash' },
+  { a: 'd7', b: 'm8', mark: 'release' },
+  { a: 'm8', b: 'd9', mark: 'sync' },
+];
+const tags = ['m8'];
+
+const f = (n: number) => +n.toFixed(1);
+// iki yerleşim: yatay (geniş ekran) ve dikey (telefon)
+const layouts = {
+  wide: {
+    w: 1000,
+    h: 272,
+    at: ([col, lane]: Pt) => [214 + col * 73, 46 + lane * 62] as const,
+  },
+  tall: {
+    w: 400,
+    h: 660,
+    at: ([col, lane]: Pt) => [72 + lane * 86, 92 + col * 53] as const,
+  },
+};
+function draw(kind: keyof typeof layouts) {
+  const L = layouts[kind];
+  const runs = laneRuns.map(([lane, from, to]) => {
+    const [x1, y1] = L.at([from, lane]);
+    const [x2, y2] = L.at([to, lane]);
+    return { lane, x1, y1, x2, y2, open: to === END };
+  });
+  const paths = hops.map(({ a, b, mark }) => {
+    const [x1, y1] = L.at(pts[a]);
+    const [x2, y2] = L.at(pts[b]);
+    // yumuşak S eğrisi: yatayda x boyunca, dikeyde y boyunca kıvrılır
+    const d =
+      kind === 'wide'
+        ? `M${x1} ${y1}C${f((x1 + x2) / 2)} ${y1} ${f((x1 + x2) / 2)} ${y2} ${x2} ${y2}`
+        : `M${x1} ${y1}C${x1} ${f((y1 + y2) / 2)} ${x2} ${f((y1 + y2) / 2)} ${x2} ${y2}`;
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    return { d, mark, mx, my, right: Math.max(x1, x2), down: pts[b][1] > pts[a][1] };
+  });
+  const stars = Object.entries(pts).map(([id, p]) => {
+    const [x, y] = L.at(p);
+    return { id, x, y, lane: p[1] };
+  });
+  return { ...L, runs, paths, stars };
+}
+const wide = draw('wide');
+const tall = draw('tall');
+const markText = (m: 'squash' | 'release' | 'sync') => c.branches.marks[m];
+
+// otomatik işlerde depoya göre küçük renk işareti (iş kartlarının sol çizgisi)
+// iş adları İngilizce olanlar (Türkçe sayfada lang="en" taşır)
+const englishJobs = ['Update learning sky', 'CI', 'Commit planet'];
+const repoKey = (r: string) => (r === 'learning-sky' ? 'sky' : r === 'site' ? 'site' : 'profile');
+---
+
+<Home
+  title={c.title}
+  description={c.description}
+  {lang}
+  alternates={[
+    { lang: 'tr', href: colophon.tr.path },
+    { lang: 'en', href: colophon.en.path },
+    { lang: 'x-default', href: colophon.tr.path },
+  ]}
+  jsonld={ld}
+>
+  <a class="skip" href="#main">{t.skip}</a>
+  <SkyBackdrop />
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <radialGradient id="post-halo">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"></stop>
+        <stop offset=".3" stop-color="#fff" stop-opacity=".14"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+  </svg>
+  <Nav {t} {lang} page={{ home: homePath, other: c.other }} />
+  <div class="page">
+    <main id="main">
+      <section class="sec cl-hero" id="top" aria-labelledby="t-cl">
+        <p class="label kicker"><i aria-hidden="true"></i>{c.hero.kicker}</p>
+        <StarTitle id="t-cl" text={c.hero.name} {lang} />
+        <div class="sec-grid">
+          <div class="rise">
+            <p class="lead">{c.hero.lead}</p>
+            <p class="label stamp">{c.hero.updated}</p>
+          </div>
+          <div class="rise">
+            {c.hero.body.map((p) => <p class="prose">{p}</p>)}
+            <nav class="toc" aria-label={c.hero.jump}>
+              <p class="label">{c.hero.jump}</p>
+              <ul>
+                {
+                  c.toc.map(([id, label]) => (
+                    <li>
+                      <a class="link" href={`#${id}`}>
+                        {label}
+                        <Arrow />
+                      </a>
+                    </li>
+                  ))
+                }
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="repos" aria-labelledby="t-repos">
+        <StarTitle id="t-repos" text={c.repos.title} {lang} />
+        <p class="prose intro rise">{c.repos.intro}</p>
+        <ul class="repos">
+          {
+            c.repos.items.map((r) => (
+              <li class="rise">
+                <p class="label">
+                  <i aria-hidden="true" />
+                  {r.tag}
+                </p>
+                <h3>
+                  <a href={r.url} rel="noopener" lang="en">
+                    {r.name}
+                  </a>
+                </h3>
+                <p>{r.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="sec" id="branches" aria-labelledby="t-branches">
+        <StarTitle id="t-branches" text={c.branches.title} {lang} />
+        <p class="prose intro rise">{c.branches.intro}</p>
+        <figure class="tree rise">
+          {
+            [wide, tall].map((g, gi) => (
+              <svg
+                class:list={['branch', gi === 0 ? 'is-wide' : 'is-tall']}
+                viewBox={`0 0 ${g.w} ${g.h}`}
+                role="img"
+                aria-label={c.branches.alt}
+                aria-hidden={gi === 1 ? 'true' : undefined}
+              >
+                {/* şerit adları: yatayda solda, dikeyde üstte */}
+                {c.branches.lanes.map(([name, note], lane) => {
+                  const [x, y] = g === wide ? [0, 46 + lane * 62] : [72 + lane * 86, 34];
+                  return g === wide ? (
+                    <g class:list={['lane-name', `l${lane}`]}>
+                      <text x={x} y={y - 3} lang="en">
+                        {name}
+                      </text>
+                      <text class="note" x={x} y={y + 15}>
+                        {note}
+                      </text>
+                    </g>
+                  ) : (
+                    <g class:list={['lane-name', `l${lane}`]}>
+                      <text x={x} y={y} text-anchor="middle" lang="en">
+                        {name}
+                      </text>
+                    </g>
+                  );
+                })}
+                {g.runs.map((r) => (
+                  <line class:list={['run', `l${r.lane}`, r.open && 'open']} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+                ))}
+                {g.paths.map((p) => (
+                  <path class:list={['hop', p.mark]} d={p.d} />
+                ))}
+                {g.paths
+                  .filter((p) => p.mark)
+                  .map((p) =>
+                    g === wide ? (
+                      <text
+                        class="mark"
+                        x={p.mark === 'release' ? p.mx - 10 : p.mx + 10}
+                        y={p.down ? p.my - 4 : p.my + 4}
+                        text-anchor={p.mark === 'release' ? 'end' : 'start'}
+                        lang="en"
+                      >
+                        {markText(p.mark!)}
+                      </text>
+                    ) : (
+                      <text class="mark" x={p.right + 12} y={p.my + 5} lang="en">
+                        {markText(p.mark!)}
+                      </text>
+                    ),
+                  )}
+                {g.stars.map((s) => (
+                  <g class:list={['commit', `l${s.lane}`]}>
+                    <circle class="halo" cx={s.x} cy={s.y} r="9" />
+                    <circle cx={s.x} cy={s.y} r={s.lane === 0 ? 4.6 : 3.6} />
+                  </g>
+                ))}
+                {tags.map((id) => {
+                  const s = g.stars.find((x) => x.id === id)!;
+                  return g === wide ? (
+                    <text class="tag" x={s.x} y={s.y - 18} text-anchor="middle" lang="en">
+                      {c.branches.marks.tag}
+                    </text>
+                  ) : (
+                    <text class="tag" x={s.x - 14} y={s.y + 5} text-anchor="end" lang="en">
+                      {c.branches.marks.tag}
+                    </text>
+                  );
+                })}
+              </svg>
+            ))
+          }
+          <figcaption class="lanes-key">
+            {
+              c.branches.lanes.map(([name, note], lane) => (
+                <span class:list={['key', `l${lane}`]}>
+                  <i aria-hidden="true" />
+                  <b lang="en">{name}</b> {note}
+                </span>
+              ))
+            }
+          </figcaption>
+        </figure>
+        <ol class="flow">
+          {
+            c.branches.steps.map((s, i) => (
+              <li class="rise">
+                <p class="label">
+                  <i aria-hidden="true" />
+                  {String(i + 1).padStart(2, '0')}
+                </p>
+                <h3>{s.name}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="guard rise"><span class="shield" aria-hidden="true"></span>{c.branches.guard}</p>
+      </section>
+
+      <section class="sec" id="automation" aria-labelledby="t-auto">
+        <StarTitle id="t-auto" text={c.auto.title} {lang} />
+        <p class="prose intro rise">{c.auto.intro}</p>
+        <h3 class="sub rise">{c.auto.journeyTitle}</h3>
+        <ol class="journey rise">
+          {
+            c.auto.journey.map((s, i) => (
+              <li class:list={[i === c.auto.journey.length - 1 && 'last']}>
+                <span class="st" aria-hidden="true" />
+                <p>{s}</p>
+              </li>
+            ))
+          }
+        </ol>
+        <div class="jobs-head rise">
+          <h3 class="sub">{c.auto.jobsTitle}</h3>
+          <p class="label">{c.auto.jobsNote}</p>
+        </div>
+        <ul class="jobs">
+          {
+            c.auto.jobs.map((j) => (
+              <li class:list={['rise', `r-${repoKey(j.repo)}`]}>
+                <p class="label repo">
+                  <span lang={j.repo === 'learning-sky' ? 'en' : undefined}>{j.repo}</span>
+                  <code>{j.file}</code>
+                </p>
+                <h4 lang={lang === 'tr' && englishJobs.includes(j.name) ? 'en' : undefined}>{j.name}</h4>
+                <ul class="when" aria-label={lang === 'en' ? 'When it runs' : 'Ne zaman çalışır'}>
+                  {j.when.map((w) => (
+                    <li>{w}</li>
+                  ))}
+                </ul>
+                <p>{j.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="sec" id="tools" aria-labelledby="t-tools">
+        <StarTitle id="t-tools" text={c.tools.title} {lang} />
+        <p class="prose intro rise">{c.tools.intro}</p>
+        <div class="groups">
+          {
+            c.tools.groups.map((g) => (
+              <section class="group rise" aria-label={g.name}>
+                <h3 class="label">
+                  <i aria-hidden="true" />
+                  {g.name}
+                </h3>
+                <dl>
+                  {g.items.map((it) => (
+                    <div>
+                      <dt>
+                        {it.url ? (
+                          <a href={it.url} rel="noopener" lang="en">
+                            {it.name}
+                          </a>
+                        ) : (
+                          it.name
+                        )}
+                      </dt>
+                      <dd>{it.text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="sec" id="settings" aria-labelledby="t-settings">
+        <StarTitle id="t-settings" text={c.settings.title} {lang} />
+        <p class="prose intro rise">{c.settings.intro}</p>
+        <ul class="settings">
+          {
+            c.settings.items.map((s) => (
+              <li class="rise">
+                <h3>{s.name}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="sec more" aria-labelledby="t-more">
+        <div class="sec-grid">
+          <h2 id="t-more" class="lead rise">{c.more.title}</h2>
+          <div class="rise">
+            <p class="prose">{c.more.text}</p>
+            <p class="links">
+              <a class="link" href={`${colophonRepo}#readme`} rel="noopener">
+                {c.more.readme}
+                <Arrow />
+              </a>
+              <a class="link" href={`${colophonRepo}/blob/main/CONTRIBUTING.md`} rel="noopener">
+                {c.more.contributing}
+                <Arrow />
+              </a>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <Rooftop {t} {lang} otherHref={c.other} />
+  <ToTop label={t.foot.top} />
+  <script>
+    import '../scripts/home/main.ts';
+  </script>
+</Home>
+
+<style>
+  .cl-hero {
+    padding-block: calc(64px + clamp(28px, 6vh, 72px)) clamp(40px, 7vh, 80px);
+  }
+  .cl-hero .star-title {
+    margin-bottom: 0;
+  }
+  .cl-hero .sec-grid {
+    margin-top: clamp(20px, 4vh, 44px);
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(14px, 3vh, 26px);
+  }
+  .kicker i,
+  .repos .label i,
+  .flow .label i,
+  .group .label i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  .stamp {
+    margin-top: 18px;
+  }
+  .toc {
+    margin-top: 26px;
+  }
+  .toc ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    margin-top: 10px;
+    list-style: none;
+  }
+  .toc .link {
+    font-size: var(--fs-small);
+  }
+  .sec {
+    scroll-margin-top: 40px;
+  }
+  .intro {
+    margin-top: 8px;
+  }
+  h3,
+  h4 {
+    font-weight: 300;
+  }
+
+  /* depolar: ana sayfadaki "Yakında" kartlarıyla aynı dil (üstte kesik çizgi, yıldızlı etiket) */
+  .repos {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 40px);
+    margin-top: clamp(28px, 5vh, 52px);
+    list-style: none;
+  }
+  .repos li {
+    padding-top: 22px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .repos .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .repos h3 {
+    margin-top: 12px;
+    font: 300 var(--fs-h4) / 1.25 var(--display);
+    overflow-wrap: anywhere;
+  }
+  .repos h3 a,
+  .group dt a {
+    color: var(--fg);
+    text-decoration: none;
+    background: linear-gradient(90deg, transparent, var(--accent)) no-repeat 0 100% / 0 1px;
+    transition:
+      background-size 0.5s var(--ease),
+      color 0.3s;
+  }
+  .repos h3 a:hover,
+  .repos h3 a:focus-visible,
+  .group dt a:hover,
+  .group dt a:focus-visible {
+    background-size: 100% 1px;
+    color: var(--accent);
+  }
+  .repos h3 + p {
+    margin-top: 8px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 980px) {
+    .repos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .repos {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* dal çizimi */
+  .tree {
+    margin: clamp(28px, 5vh, 52px) 0 0;
+    padding: clamp(14px, 2.4vw, 30px);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+  }
+  .branch {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--text);
+  }
+  .is-tall {
+    display: none;
+    max-width: 420px;
+    margin-inline: auto;
+  }
+  @media (max-width: 700px) {
+    .is-wide {
+      display: none;
+    }
+    .is-tall {
+      display: block;
+    }
+  }
+  .branch {
+    --c0: var(--accent);
+    --c1: var(--star);
+    --c2: #9fe0c0;
+    --c3: #ffb38a;
+  }
+  :global([data-sky='day']) .branch,
+  :global([data-sky='day']) .lanes-key {
+    --c2: #12704a;
+    --c3: #b04a17;
+  }
+  :global([data-sky='dusk']) .branch,
+  :global([data-sky='dusk']) .lanes-key {
+    --c2: #b9f0d2;
+    --c3: #ffc79e;
+  }
+  .lanes-key {
+    --c0: var(--accent);
+    --c1: var(--star);
+    --c2: #9fe0c0;
+    --c3: #ffb38a;
+  }
+  .l0 {
+    --lc: var(--c0);
+  }
+  .l1 {
+    --lc: var(--c1);
+  }
+  .l2 {
+    --lc: var(--c2);
+  }
+  .l3 {
+    --lc: var(--c3);
+  }
+  .run {
+    stroke: var(--lc);
+    stroke-width: 1.6;
+    stroke-opacity: 0.75;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .run.open {
+    stroke-dasharray: 2 5;
+    stroke-opacity: 0.5;
+  }
+  .run.l0 {
+    stroke-width: 2.2;
+  }
+  .hop {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 1.3;
+    stroke-dasharray: 3 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .hop.squash,
+  .hop.release,
+  .hop.sync {
+    stroke: var(--soft);
+    stroke-opacity: 0.8;
+  }
+  .commit circle {
+    fill: var(--lc);
+  }
+  .commit .halo {
+    fill: url(#post-halo);
+    opacity: calc(0.6 * var(--star-glow));
+  }
+  .lane-name text {
+    fill: var(--lc);
+    font-size: 17px;
+    letter-spacing: 0.04em;
+  }
+  .is-tall .lane-name text {
+    font-size: 17px;
+  }
+  .is-tall .mark,
+  .is-tall .tag {
+    font-size: 15px;
+  }
+  .lane-name .note {
+    fill: var(--mute);
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .mark {
+    fill: var(--soft);
+    font-size: 13px;
+    font-style: italic;
+  }
+  .tag {
+    fill: var(--accent);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tree:hover .commit circle:not(.halo) {
+      animation: twinkle 1.8s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes twinkle {
+    to {
+      opacity: 0.45;
+    }
+  }
+  /* telefonda şeritlerin açıklaması çizimin altında; geniş ekranda çizimin içinde olduğu için gizli */
+  .lanes-key {
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 16px;
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+  .lanes-key b {
+    font-weight: 500;
+    color: var(--lc);
+  }
+  .key i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--lc);
+  }
+  @media (max-width: 700px) {
+    .lanes-key {
+      display: flex;
+    }
+  }
+
+  /* dal adımları: beş kısa adım, numaralı */
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(18px, 2.4vw, 34px);
+    margin-top: clamp(28px, 5vh, 52px);
+    list-style: none;
+  }
+  .flow li {
+    padding-top: 20px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .flow .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .flow h3 {
+    margin-top: 10px;
+    font: 300 var(--fs-h4) / 1.25 var(--display);
+  }
+  .flow h3 + p {
+    margin-top: 8px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 1080px) {
+    .flow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .flow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .guard {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    max-width: 78ch;
+    margin-top: clamp(24px, 4vh, 40px);
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+  /* küçük kalkan: korunan dallar */
+  .shield {
+    flex: none;
+    width: 10px;
+    height: 12px;
+    border: 1px solid currentColor;
+    border-radius: 2px 2px 6px 6px;
+    translate: 0 2px;
+  }
+
+  /* otomatik işler */
+  .sub {
+    margin-top: clamp(32px, 6vh, 60px);
+    font: 300 var(--fs-h3) / 1.2 var(--display);
+  }
+  /* bir yazının yolculuğu: yıldızlar bir çizgi üstünde, sonuncusu daha parlak */
+  .journey {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(14px, 2vw, 28px);
+    margin-top: 26px;
+    list-style: none;
+  }
+  .journey::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .journey li {
+    position: relative;
+    padding-top: 26px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  .journey .st {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 13px;
+    height: 13px;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  .journey .last .st {
+    width: 17px;
+    height: 17px;
+    top: -2px;
+    left: -2px;
+    background: var(--accent);
+  }
+  .journey .last {
+    color: var(--fg);
+  }
+  @media (max-width: 860px) {
+    .journey {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+    .journey::before {
+      top: 6px;
+      bottom: 6px;
+      left: 6px;
+      right: auto;
+      border-top: 0;
+      border-left: 1px dashed var(--line-2);
+    }
+    .journey li {
+      padding: 0 0 0 30px;
+    }
+  }
+  .jobs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 24px;
+  }
+  .jobs-head .sub {
+    margin-top: clamp(40px, 7vh, 72px);
+  }
+  .jobs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 2.4vw, 28px);
+    margin-top: 22px;
+    list-style: none;
+  }
+  .jobs > li {
+    --rc: var(--star);
+    padding: 18px 20px 20px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--rc);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+  }
+  .jobs > li.r-sky {
+    --rc: #9fe0c0;
+  }
+  .jobs > li.r-site {
+    --rc: var(--accent);
+  }
+  .jobs > li.r-profile {
+    --rc: #ffb38a;
+  }
+  :global([data-sky='day']) .jobs > li.r-sky {
+    --rc: #12704a;
+  }
+  :global([data-sky='day']) .jobs > li.r-profile {
+    --rc: #b04a17;
+  }
+  .repo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .repo code {
+    font:
+      400 12px/1.4 'JetBrains Mono',
+      ui-monospace,
+      monospace;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--soft);
+  }
+  .jobs h4 {
+    margin-top: 10px;
+    font: 300 var(--fs-h4) / 1.25 var(--display);
+  }
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    list-style: none;
+  }
+  .when li {
+    padding: 2px 9px;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    color: var(--fg);
+    font-size: 13px;
+  }
+  .when + p {
+    margin-top: 12px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 1000px) {
+    .jobs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 640px) {
+    .jobs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* araçlar: gruplar iki sütunda, her araç adı ve nerede kullanıldığı */
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(28px, 5vw, 72px) clamp(28px, 6vw, 96px);
+    margin-top: clamp(28px, 5vh, 52px);
+  }
+  .group .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--line-2);
+  }
+  .group dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+    gap: 4px 20px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .group dt {
+    font-size: var(--fs-body);
+  }
+  .group dd {
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 900px) {
+    .groups {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 480px) {
+    .group dl > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ayarlar: kısa notlar, üç sütun */
+  .settings {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 3vw, 44px);
+    margin-top: clamp(28px, 5vh, 52px);
+    list-style: none;
+  }
+  .settings li {
+    padding-top: 18px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .settings h3 {
+    font: 300 var(--fs-h4) / 1.25 var(--display);
+  }
+  .settings h3 + p {
+    margin-top: 8px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 980px) {
+    .settings {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .settings {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .more .sec-grid {
+    margin-top: 0;
+    align-items: baseline;
+  }
+  .more .links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .more .link {
+    font-size: var(--fs-small);
+  }
+</style>
