@@ -1,5 +1,7 @@
 ---
-/* Yakında: henüz var olmayan işler. Bilerek sönük durur ve tıklanamaz; hazır olunca gerçek bağlantıya dönüşür. */
+/* Yakında: henüz var olmayan işler. Bilerek sönük durur ve tıklanamaz; hazır olunca gerçek bağlantıya dönüşür.
+   Hazır olan ilk iş commit gezegeni: listenin üstünde, resmiyle ve yanmış yıldızıyla durur. */
+import PlanetTeaser from './PlanetTeaser.astro';
 import StarTitle from './StarTitle.astro';
 import type { HomeCopy } from '../../data/home';
 interface Props {
@@ -12,6 +14,7 @@ const { t, lang } = Astro.props;
 <section class="sec" id="soon" aria-labelledby="t-soon">
   <StarTitle id="t-soon" text={t.soon.title} {lang} />
   <p class="lead rise intro">{t.soon.lead}</p>
+  <PlanetTeaser {lang} />
   <ul class="soon">
     {
       t.soon.items.map((it) => (

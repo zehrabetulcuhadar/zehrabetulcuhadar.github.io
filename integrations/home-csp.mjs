@@ -1,5 +1,5 @@
 /**
- * Ana sayfaya (/ ve /en/) ve yönetim kapısına İçerik Güvenlik Politikası (CSP) ekleyen küçük Astro eklentisi.
+ * Ana sayfaya (/ ve /en/), yönetim kapısına ve commit gezegenine İçerik Güvenlik Politikası (CSP) ekleyen küçük Astro eklentisi.
  *
  * Neden: GitHub Pages'te sunucu başlığı ayarlanamaz; politika sayfanın içine <meta> olarak yazılır.
  * Politika, sayfanın yalnızca kendi betiklerini çalıştırmasına ve yalnızca gerekli yerlere bağlanmasına izin verir.
@@ -8,7 +8,7 @@
  * Nasıl: derleme bittiğinde hazır HTML okunur, sayfanın içindeki her betiğin özeti (SHA-256) alınır ve
  * izin listesine yazılır. Sayfadaki bir betik değişirse özet de kendiliğinden değişir; elle bakım gerekmez.
  *
- * Ana sayfaya ve yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler) uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
+ * Ana sayfaya, yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler) ve commit gezegenine uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
  * politikası ayrı düşünülmelidir. (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
  * `frame-ancestors` ve `X-Frame-Options` <meta> ile verilemez; onlar için sunucu başlığı gerekir.
  */
@@ -22,6 +22,12 @@ const TURNSTILE = 'https://challenges.cloudflare.com';
 // ziyaretçi sayımı (components/Analytics.astro): Cloudflare Web Analytics betiği buradan gelir, sayımı şuraya yollar
 const INSIGHTS_SCRIPT = 'https://static.cloudflareinsights.com';
 const INSIGHTS_BEACON = 'https://cloudflareinsights.com';
+/*
+  Commit gezegeni (/planet/, /en/planet/) iki ek izin ister: güncel planet.json GitHub'dan okunur ve
+  modelin sıkıştırmasını açan küçük WebAssembly kodu çalışır ('wasm-unsafe-eval' yalnızca WebAssembly'ye izin verir, eval'e değil).
+*/
+const PLANET_PAGES = ['planet/index.html', 'en/planet/index.html'];
+const PLANET_DATA = 'https://raw.githubusercontent.com';
 
 /**
  * @param {{ pages?: string[], form?: string }} [options]
@@ -30,7 +36,7 @@ const INSIGHTS_BEACON = 'https://cloudflareinsights.com';
  * @returns {import('astro').AstroIntegration}
  */
 export default function homeCsp({
-  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html'],
+  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html', ...PLANET_PAGES],
   form = '',
 } = {}) {
   const formOrigin = form ? new URL(form).origin : '';
@@ -39,6 +45,7 @@ export default function homeCsp({
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
         for (const page of pages) {
+          const planet = PLANET_PAGES.includes(page);
           const file = fileURLToPath(new URL(page, dir));
           const html = await readFile(file, 'utf8');
           const hashes = new Set();
@@ -53,12 +60,12 @@ export default function homeCsp({
           const to = `${fa} ${INSIGHTS_BEACON}`;
           const policy = [
             `default-src 'self'`,
-            `script-src 'self' ${[...hashes].join(' ')}${ts}`,
+            `script-src 'self' ${[...hashes].join(' ')}${ts}${planet ? ` 'wasm-unsafe-eval'` : ''}`,
             // stiller sayfaya gömülüdür ve öğelerde style özelliği kullanılır (yıldızların yeri, gecikmeler)
             `style-src 'self' 'unsafe-inline'`,
             `img-src 'self' data:`,
             `font-src 'self'`,
-            `connect-src 'self'${to}`,
+            `connect-src 'self'${to}${planet ? ` ${PLANET_DATA}` : ''}`,
             `worker-src 'self'`,
             `frame-src ${formOrigin ? TURNSTILE : `'none'`}`,
             `object-src 'none'`,
