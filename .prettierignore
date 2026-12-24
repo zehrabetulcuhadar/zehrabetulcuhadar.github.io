@@ -3,6 +3,8 @@ dist
 .astro
 package-lock.json
 design
+# commit gezegeninin Blender'dan dışa aktarılan modeli
+public/planet
 # üretilen dosya (scripts/make-real-sky.mjs)
 src/data/real-sky.ts
 # derlenmiş oda sayfası (site-rooms çıktısı) ve eski adresinden yönlendirme

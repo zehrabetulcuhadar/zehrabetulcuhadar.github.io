@@ -1,0 +1,82 @@
+---
+/* Yakında bölümünün hazır olan işi: commit gezegenine (/planet/) giden satır. Solda gezegenin resmi, sağda adı ve bağlantıları. */
+import Arrow from './Arrow.astro';
+import { PLANET_CODE, planetCopy } from '../../data/planet';
+interface Props {
+  lang: 'tr' | 'en';
+}
+const { lang } = Astro.props;
+const p = planetCopy[lang];
+---
+
+<div class="planet-row rise">
+  <a class="pic" href={p.path} tabindex="-1" aria-hidden="true">
+    <img src="/planet/planet-small.webp" alt="" width="512" height="480" loading="lazy" decoding="async" />
+  </a>
+  <div>
+    <p class="label"><i aria-hidden="true"></i>{p.teaser.tag}</p>
+    <h3>{p.heading}</h3>
+    <p class="say">{p.teaser.text}</p>
+    <p class="go">
+      <a class="link" href={p.path}>{p.teaser.link} <Arrow /></a>
+      <a class="link" href={PLANET_CODE} target="_blank" rel="noopener">{p.teaser.code} <Arrow /></a>
+    </p>
+  </div>
+</div>
+
+<style>
+  .planet-row {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(20px, 5vw, 72px);
+    max-width: 860px;
+    margin-top: clamp(32px, 6vh, 56px);
+  }
+  .pic img {
+    display: block;
+    width: 100%;
+    height: auto;
+    transition: scale 0.6s var(--ease);
+  }
+  .planet-row:hover img {
+    scale: 1.04;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--soft);
+  }
+  /* yanmış yıldız: alttaki sönük işlerin boş halkasının yerine */
+  .label i {
+    width: 9px;
+    height: 9px;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  h3 {
+    margin-top: 14px;
+    font: 300 var(--fs-h3) / 1.2 var(--display);
+  }
+  .say {
+    margin-top: 8px;
+    max-width: 44ch;
+    color: var(--soft);
+    font-size: var(--fs-body);
+  }
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 32px;
+    margin-top: 18px;
+  }
+  @media (max-width: 620px) {
+    .planet-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pic {
+      width: min(260px, 100%);
+    }
+  }
+</style>

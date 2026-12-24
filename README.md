@@ -13,6 +13,7 @@ topic I study is a planet and every post is a star. Posts are not written here; 
 | `/` and `/en/`                            | Home page: one long page that goes from the night sky down to a rooftop    | Static HTML + CSS, a small script, one Svelte island. No Three.js.           |
 | `/galaxy/`                                | The galaxy: planets with characters, cat-moon, telescope, neighbor planets | Three.js. Loaded only on this URL.                                           |
 | `/rooms/`                                 | Rooms you can land in from a planet                                        | A prebuilt single file in `public/rooms/` (built elsewhere, not edited here) |
+| `/planet/`, `/en/planet/`                 | My GitHub contributions as a furry, cat-headed planet you can turn         | Three.js, loaded only here. Data: `planet.json` from the profile repository  |
 | `/post/…`, `/en/post/…`                   | One page per post                                                          | Static HTML, readable by search engines                                      |
 | `/posts/`, `/en/posts/`                   | All posts                                                                  | Static HTML                                                                  |
 | `/rss.xml`, `/en/rss.xml`, `/sitemap.xml` | Feeds and sitemap                                                          | Generated at build time                                                      |
@@ -42,7 +43,13 @@ The telescope on the home page rooftop leads to the galaxy; the galaxy links bac
 - **Contact form on a Cloudflare Worker.** GitHub Pages cannot send email, so the form posts to a small Worker
   (`worker/`) that checks the origin, a honeypot, **Cloudflare Turnstile** and rate limits, then sends the message
   with **Resend**. Secrets stay in Cloudflare; the message itself is never stored.
-- **A content security policy** is written into the home page at build time (`integrations/home-csp.mjs`).
+- **A content security policy** is written into the home, gate and planet pages at build time (`integrations/home-csp.mjs`).
+- **The commit planet** (`/planet/`) is modelled in Blender in my
+  [profile repository](https://github.com/zehrabetulcuhadar/zehrabetulcuhadar/tree/main/planet) and exported as a small
+  mesh plus two cube maps (`public/planet/`). The browser adds the fur (the skin drawn up to 24 times, a little further
+  out each time) and builds everything that depends on data: collar, tree, satellites, butterflies, fireflies. The data is
+  the `planet.json` a nightly job writes there; it is read at build time and again in the browser, so the numbers match
+  the README picture. If neither works, the page still opens with a picture.
 
 ## Getting started
 
@@ -79,18 +86,20 @@ Only posts with `status: "published"` and a date that has arrived are shown. Pub
 
 ```text
 src/
-  pages/            routes: index (tr), en/, galaxy/, post/, posts/, en/post/, en/posts/, gate/, en/gate/, 404, rss, sitemap; old Turkish URLs redirect
+  pages/            routes: index (tr), en/, galaxy/, post/, posts/, en/post/, en/posts/, gate/, en/gate/, planet/, en/planet/, 404, rss, sitemap; old Turkish URLs redirect
   layouts/          Home.astro (home page shell) · Base.astro (galaxy and post pages shell)
   components/
     HomePage.astro  the home page, shared by / and /en/
     home/           home sections: Hero, About, Growth (+ Observatory), Writing, Soon, Contact, Rooftop;
                     Nav, SkyDial, SkySettings.svelte, Constellation, Logo, ToTop
     GalaxyPage.astro, Intro.astro, Reader.astro   the galaxy, its opening and its post reader
+    PlanetPage.astro  the commit planet, shared by /planet/ and /en/planet/
     PostPage.astro, PostList.astro, PostShell.astro, Seo.astro
   data/
     home.ts         home page copy (tr + en)
     site.ts         experience, skills, links, planets, Spotify playlists (shared by home and galaxy)
     sky.ts          post loader (see above)
+    planet.ts       commit planet: planet.json loader and page copy (tr + en)
     graph.ts        the "growth" knowledge graph; a topic's star lights up when a post carries its tag
     constellation.ts  star-drawn lettering (ZBÇ and section titles), computed at build time
     eclipses.ts     real solar/lunar eclipse times 2027–2030 (NASA); the home sky shows them live
@@ -99,12 +108,13 @@ src/
   scripts/
     home/           home page script, sky drawing + worker, season/eclipse logic, contact form
     galaxy/         the 3D scene; planet characters in galaxy/characters/
+    planet/         the commit planet: view.ts (scene), fur, eyes, collar, tree, orbiters
     main.ts, intro.ts, i18n.ts, ...   galaxy page scripts and texts
   styles/           home.css, home-skin.css, galaxy-skin.css, fonts.css, ...
 worker/             contact form server (Cloudflare Worker), deployed separately
 integrations/       home-csp.mjs (build-time content security policy)
 scripts/            make-real-sky.mjs: regenerates src/data/real-sky.ts (run by hand, not part of the build)
-public/             fonts, favicon, og image, robots.txt, llms.txt, prebuilt rooms (rooms/; odalar/ redirects)
+public/             fonts, commit planet model (planet/), favicon, og image, robots.txt, llms.txt, prebuilt rooms (rooms/; odalar/ redirects)
 design/             design experiments, not deployed
 ```
 

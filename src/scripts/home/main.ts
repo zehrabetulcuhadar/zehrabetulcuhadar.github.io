@@ -36,9 +36,9 @@ let send: (m: SkyMsg, transfer?: Transferable[]) => void = () => {};
 const skyCanvas = document.getElementById('sky') as HTMLCanvasElement | null;
 let offscreen = !!skyCanvas && 'transferControlToOffscreen' in skyCanvas && typeof Worker !== 'undefined';
 
-/** Açılıştaki yazıların kutusu: gökyüzü çizimi orada sakinleşir (takımyıldız çizgileri yazının üstünden geçmez). */
+/** Açılıştaki yazıların (ve data-quiet taşıyanların) kutusu: gökyüzü çizimi orada sakinleşir (takımyıldız çizgileri yazının üstünden geçmez). */
 function sendQuiet() {
-  const boxes = [...document.querySelectorAll('.zbc, .hero h1, .hero-role')].map((el) => {
+  const boxes = [...document.querySelectorAll('.zbc, .hero h1, .hero-role, [data-quiet]')].map((el) => {
     // yazının kendisi ölçülür (kutusu satır boyunca uzanır)
     const range = document.createRange();
     range.selectNodeContents(el);
