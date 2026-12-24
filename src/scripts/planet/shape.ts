@@ -1,6 +1,6 @@
 /**
  * Kedi başının biçimi, tasmanın yeri ve halkalar. Model Blender'da aynı formüllerle yapıldı
- * (profil deposu, planet/render/shape.py); burada yalnızca veriye bağlı parçaların (tasma, ağaç, halka)
+ * (planedaro/commit-planet, render/shape.py); burada yalnızca veriye bağlı parçaların (tasma, ağaç, halka)
  * modelin üstüne tam oturması için gereken kadarı var. Biri değişirse diğeri de değişmelidir.
  */
 import { Vector3 } from 'three';
