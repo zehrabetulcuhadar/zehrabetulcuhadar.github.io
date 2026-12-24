@@ -118,8 +118,8 @@ const host = 'zehrabetulcuhadar.com';
   }
   .soon {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(20px, 3.4vw, 48px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 40px);
     margin-top: clamp(32px, 6vh, 56px);
   }
   .soon li {
@@ -193,8 +193,10 @@ const host = 'zehrabetulcuhadar.com';
     height: 100%;
     overflow: visible;
   }
+  /* bağlantılar kartın dibinde: başlığı iki satıra inen kartta da yan kartlarla aynı hizada */
   .code {
-    margin-top: 14px;
+    margin-top: auto;
+    padding-top: 14px;
     font-size: var(--fs-small);
     color: var(--mute);
   }
@@ -206,7 +208,8 @@ const host = 'zehrabetulcuhadar.com';
   .go-wrap {
     position: relative;
     align-self: flex-start;
-    margin-top: 14px;
+    margin-top: auto;
+    padding-top: 14px;
   }
   .go {
     font-size: var(--fs-small);
@@ -316,7 +319,7 @@ const host = 'zehrabetulcuhadar.com';
     }
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 1100px) {
     .soon {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
