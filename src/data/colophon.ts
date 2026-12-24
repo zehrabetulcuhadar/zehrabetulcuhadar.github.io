@@ -75,8 +75,7 @@ export const colophon: Record<Lang, ColophonCopy> = {
       name: 'Neyi nasıl yaptım',
       lead: 'Bu siteyi nasıl yaptığımı ve nasıl yayına aldığımı burada anlatıyorum.',
       body: [
-        'Bir yazı gönderdiğimde arka planda neler oluyor, kod canlıya çıkana kadar hangi dallardan geçiyor, hangi aracı nerede kullanıyorum, hepsini bu sayfada topladım. Merak eden olursa diye.',
-        'Kodun çoğunu yapay zekâ asistanı Claude ile birlikte yazıyorum. Değişiklikleri o bilgisayarımdaki klasöre yazıyor, ben okuyup deniyorum ve commit’liyorum. Commit, push ve birleştirme her zaman benim elimden çıkıyor.',
+        'Bir yazı gönderdiğimde arka planda neler oluyor, kod canlıya çıkana kadar hangi dallardan geçiyor, hangi aracı nerede kullanıyorum, hepsini bu sayfada topladım.',
       ],
       updated: 'Son güncelleme: 24 Aralık 2026',
       jump: 'Bu sayfada',
@@ -232,11 +231,6 @@ export const colophon: Record<Lang, ColophonCopy> = {
               text: 'Commit, dal ve PR işlerini VS Code’un kaynak denetimi panelinden yapıyorum.',
             },
             {
-              name: 'Claude',
-              url: 'https://claude.ai/',
-              text: 'Kodu birlikte yazdığım yapay zekâ asistanı. Sayfaları farklı ekran genişliklerinde o deniyor. Son kararı ben veriyorum, commit’i ben atıyorum.',
-            },
-            {
               name: 'Prettier',
               url: 'https://prettier.io/',
               text: 'Kodun biçimini tek bir kurala bağlıyor. CI da aynı denetimi yapıyor.',
@@ -361,7 +355,7 @@ export const colophon: Record<Lang, ColophonCopy> = {
             {
               name: 'Playwright',
               url: 'https://playwright.dev/',
-              text: 'Her değişiklikten sonra sayfaları telefondan geniş ekrana kadar farklı genişliklerde, gece ve gündüz, iki dilde açıp deniyoruz.',
+              text: 'Her değişiklikten sonra sayfalar telefondan geniş ekrana kadar farklı genişliklerde, gece ve gündüz, iki dilde açılıp deneniyor.',
             },
             {
               name: 'Lighthouse',
@@ -432,8 +426,7 @@ export const colophon: Record<Lang, ColophonCopy> = {
       name: 'How I built this',
       lead: 'Here I explain how I build this site and how I publish it.',
       body: [
-        'What happens in the background when I send a post, which branches the code passes through before it goes live, which tool I use where: I put it all on this page, in case anyone is curious.',
-        'I write most of the code together with an AI assistant, Claude. It writes the changes into the folder on my computer, and I read them, try them and commit them. Commits, pushes and merges always come from me.',
+        'What happens in the background when I send a post, which branches the code passes through before it goes live, which tool I use where: I put it all on this page.',
       ],
       updated: 'Last updated: 24 December 2026',
       jump: 'On this page',
@@ -590,11 +583,6 @@ export const colophon: Record<Lang, ColophonCopy> = {
               text: 'I do commits, branches and pull requests from VS Code’s source control panel.',
             },
             {
-              name: 'Claude',
-              url: 'https://claude.ai/',
-              text: 'The AI assistant I write the code with. It tests the pages at different screen widths. I make the final decision and I make the commit.',
-            },
-            {
               name: 'Prettier',
               url: 'https://prettier.io/',
               text: 'Keeps the code format under one set of rules. CI runs the same check.',
@@ -719,7 +707,7 @@ export const colophon: Record<Lang, ColophonCopy> = {
             {
               name: 'Playwright',
               url: 'https://playwright.dev/',
-              text: 'After every change we open and try the pages at different widths, from phone to wide screen, at night and by day, in both languages.',
+              text: 'After every change the pages are opened and tried at different widths, from phone to wide screen, at night and by day, in both languages.',
             },
             {
               name: 'Lighthouse',
