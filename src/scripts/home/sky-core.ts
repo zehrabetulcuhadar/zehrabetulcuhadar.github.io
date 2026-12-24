@@ -465,6 +465,8 @@ export class Sky {
         ctx.fill();
       }
     const [lx, ly] = at([SKY_INSET.label[0], SKY_INSET.label[1]]);
+    // adı bir yazının altına denk geliyorsa yazılmaz (ikisi de okunmaz olur)
+    if (this.inQuiet(lx, ly + 18, 10)) return;
     ctx.textAlign = 'center';
     ctx.fillStyle = `rgba(160,168,186,${0.5 * a})`;
     ctx.fillText(SKY_INSET[this.lang].toLocaleUpperCase(this.lang), lx, ly + 22);

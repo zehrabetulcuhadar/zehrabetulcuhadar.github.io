@@ -1,6 +1,7 @@
 // Site haritası: arama motorlarına tüm sayfaları ve dil eşlerini bildirir.
 import type { APIRoute } from 'astro';
 import { listPath, loadSky, postPath } from '../data/sky';
+import { planetCopy } from '../data/planet';
 import { SITE, xml } from '../data/seo';
 
 export const GET: APIRoute = async () => {
@@ -24,6 +25,8 @@ export const GET: APIRoute = async () => {
     '\n' +
     `  <url>\n    <loc>${SITE}/galaxy/</loc>\n${last ? `    <lastmod>${last}</lastmod>\n` : ''}  </url>\n` +
     pair(listPath('tr'), listPath('en'), last) +
+    '\n' +
+    pair(planetCopy.tr.path, planetCopy.en.path) +
     '\n' +
     posts.map((p) => pair(postPath(p, 'tr'), postPath(p, 'en'), p.date)).join('\n') +
     `\n</urlset>\n`;

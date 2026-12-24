@@ -1,0 +1,404 @@
+---
+/*
+  Commit gezegeni: /planet/ (Türkçe) ve /en/planet/ (İngilizce) aynı bileşeni kullanır.
+  GitHub katkılarımdan büyüyen kedi başlı gezegen, üç boyutlu ve çevrilebilir. Profil README'sindeki resmin canlı hâli.
+  Ana sayfanın iskeletini, gökyüzünü, üst çubuğunu ve çatı katını paylaşır.
+
+  Sahnenin dört hâli (.stage[data-state]):
+    still    betik yoksa: gezegenin resmi
+    loading  üç boyutlu gezegen iniyor: resim soluk durur
+    ready    tuval açıldı: çevirme düğmeleri ve ipucu
+    failed   tarayıcı çizemedi ya da bağlantı koptu: resim ve kısa bir not
+  Veri: data/planet.ts. Tarayıcıda çalışan kod: scripts/planet/ (three.js yalnızca bu sayfada yüklenir).
+*/
+import Home from '../layouts/Home.astro';
+import Nav from './home/Nav.astro';
+import SkyBackdrop from './home/SkyBackdrop.astro';
+import Constellation from './home/Constellation.astro';
+import Arrow from './home/Arrow.astro';
+import Rooftop from './home/Rooftop.astro';
+import ToTop from './home/ToTop.astro';
+import { home } from '../data/home';
+import { PLANET_CODE, facts, loadPlanet, longDate, planetCopy, repoText } from '../data/planet';
+import type { Lang } from '../data/sky';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = home[lang];
+const p = planetCopy[lang];
+const planet = await loadPlanet();
+// veri yoksa sayılar gizli durur; tarayıcıdaki betik planet.json'u okuyabilirse doldurup açar
+const numbers = facts(planet, lang);
+const data = JSON.stringify(planet).replace(/</g, '\\u003c');
+const controls = [
+  { id: 'left', label: p.controls.left, d: 'M14.5 6.5L9 12l5.5 5.5' },
+  { id: 'right', label: p.controls.right, d: 'M9.5 6.5L15 12l-5.5 5.5' },
+  { id: 'farther', label: p.controls.farther, d: 'M6.5 12h11' },
+  { id: 'closer', label: p.controls.closer, d: 'M6.5 12h11M12 6.5v11' },
+];
+---
+
+<Home
+  title={p.title}
+  description={p.description}
+  {lang}
+  alternates={[
+    { lang: 'tr', href: planetCopy.tr.path },
+    { lang: 'en', href: planetCopy.en.path },
+    { lang: 'x-default', href: planetCopy.tr.path },
+  ]}
+>
+  <a class="skip" href="#main">{t.skip}</a>
+  <SkyBackdrop />
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <radialGradient id="post-halo">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"></stop>
+        <stop offset=".3" stop-color="#fff" stop-opacity=".14"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+  </svg>
+  <Nav {t} {lang} page={{ home: lang === 'en' ? '/en/' : '/', other: p.other }} />
+  <div class="page">
+    <main id="main">
+      <section class="planet-hero" id="top" aria-labelledby="t-planet">
+        <div class="intro">
+          <h2 class="star-title" id="t-planet">
+            <span class="sr">{p.heading}</span>
+            <Constellation text={p.headingStars} {lang} />
+          </h2>
+          <p class="lead" data-quiet>{p.lead}</p>
+        </div>
+
+        <div class="stage" data-state="still">
+          <div class="space">
+            <img class="picture" src="/planet/planet.webp" alt={p.alt} width="832" height="800" fetchpriority="high" />
+            <canvas class="live" role="img" aria-label={p.alt}></canvas>
+          </div>
+          <div class="under">
+            <p class="note" role="status"></p>
+            <div class="controls" role="group" aria-label={p.controls.label} hidden>
+              {
+                controls.map((c) => (
+                  <button type="button" data-do={c.id} data-tip={c.label} aria-label={c.label}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={c.d} />
+                    </svg>
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="numbers" data-needs-data hidden={!planet}>
+          <h3 class="sr">{p.statsLabel}</h3>
+          <dl>
+            {
+              numbers.map((n) => (
+                <div>
+                  <dt class="label">{n.label}</dt>
+                  <dd data-fact>{n.value}</dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="updated">
+            {p.updated}
+            <time data-updated datetime={planet?.today}>{planet && longDate(planet.today, lang)}</time>
+          </p>
+        </div>
+      </section>
+
+      <section class="sec legend" aria-labelledby="t-legend">
+        <h3 class="lead" id="t-legend">{p.legendTitle}</h3>
+        <dl>
+          {
+            p.legend.map((l, i) => (
+              <div class="rise">
+                <dt class="label">{l.name}</dt>
+                <dd>
+                  {l.text}
+                  {/* uydular: üç deponun adları */}
+                  {i === 2 && (
+                    <ul data-repos>
+                      {planet?.repos.map((repo) => (
+                        <li>
+                          {repo.name ? (
+                            <a href={`https://github.com/${repo.name}`} target="_blank" rel="noopener">
+                              {repoText(repo, lang)}
+                            </a>
+                          ) : (
+                            repoText(repo, lang)
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="more"><a class="link" href={PLANET_CODE} target="_blank" rel="noopener">{p.code} <Arrow /></a></p>
+      </section>
+    </main>
+  </div>
+  <Rooftop {t} {lang} otherHref={p.other} />
+  <ToTop label={t.foot.top} />
+  <script is:inline type="application/json" id="planet-data" set:html={data} />
+  <script>
+    import '../scripts/home/main.ts';
+    import '../scripts/planet/main.ts';
+  </script>
+</Home>
+
+<style>
+  /* geniş ekranda solda başlık ve sayılar, sağda ekran boyunca gezegen; dar ekranda alt alta */
+  .planet-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    grid-template-areas:
+      'intro stage'
+      'numbers stage';
+    grid-template-rows: 1fr auto;
+    column-gap: clamp(20px, 3vw, 48px);
+    width: min(1320px, 100% - 2 * var(--gutter));
+    min-height: min(100svh, 980px);
+    margin-inline: auto;
+    padding-top: 64px;
+  }
+  /* tuval yanlara taşar (bkz. .live): yazılar onun üstünde kalır, seçilebilir */
+  .intro,
+  .numbers {
+    position: relative;
+    z-index: 1;
+  }
+  .intro {
+    grid-area: intro;
+    align-self: end;
+    padding-top: clamp(20px, 4vh, 48px);
+  }
+  .planet-hero .star-title {
+    --cap: clamp(30px, 4.5vw, 62px);
+    margin-bottom: clamp(18px, 3vh, 32px);
+  }
+  .intro .lead {
+    max-width: 20ch;
+  }
+
+  .stage {
+    grid-area: stage;
+    display: flex;
+    flex-direction: column;
+    min-height: 560px;
+  }
+  .space {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .picture,
+  .live {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .picture {
+    object-fit: contain;
+    transition: opacity 0.6s;
+  }
+  /* uydular gezegenden uzaktan geçer: tuval sahnenin iki yanına taşar ki kenarda kesilmesinler */
+  .live {
+    left: -190px;
+    width: calc(100% + 380px);
+    opacity: 0;
+    /* betik yüklenene kadar dokunmayı sayfaya bırak */
+    pointer-events: none;
+    transition: opacity 0.6s;
+  }
+  .stage[data-state='loading'] .picture {
+    opacity: 0.55;
+  }
+  .stage[data-state='ready'] .picture {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.6s,
+      visibility 0s 0.6s;
+  }
+  .stage[data-state='ready'] .live {
+    opacity: 1;
+    pointer-events: auto;
+    cursor: grab;
+  }
+  .stage[data-state='ready'] .live:active {
+    cursor: grabbing;
+  }
+
+  /* gezegenin altı: solda ne yapılacağı, sağda düğmeler */
+  .under {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    min-height: 60px;
+    padding-block: 8px;
+  }
+  .note {
+    color: var(--mute);
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  .controls {
+    display: flex;
+    flex: none;
+    gap: 8px;
+  }
+  .controls[hidden] {
+    display: none;
+  }
+  .controls button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--soft);
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--card) 55%, transparent);
+    cursor: pointer;
+    transition:
+      color 0.3s,
+      border-color 0.3s;
+  }
+  .controls button:hover,
+  .controls button:focus-visible {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .controls svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .numbers {
+    grid-area: numbers;
+    padding-block: clamp(24px, 5vh, 56px) 22px;
+  }
+  .numbers[hidden] {
+    display: none;
+  }
+  .numbers dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 28px;
+    margin: 0;
+  }
+  dd {
+    margin: 0;
+  }
+  .numbers dd {
+    margin-top: 4px;
+    font: 300 var(--fs-h3) / 1.2 var(--display);
+  }
+  .updated {
+    margin-top: 22px;
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+
+  .legend dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(28px, 5vh, 48px) clamp(20px, 3.4vw, 48px);
+    margin: clamp(28px, 5vh, 52px) 0 0;
+  }
+  .legend dl > div {
+    padding-top: 18px;
+    border-top: 1px solid var(--line-2);
+  }
+  .legend dd {
+    margin-top: 8px;
+    color: var(--soft);
+    text-wrap: pretty;
+  }
+  .legend ul {
+    margin-top: 6px;
+  }
+  /* depo adları tarayıcıda da yeniden yazılır: stil öğenin kendisine değil listeye bağlı */
+  .legend ul :global(li) {
+    overflow-wrap: break-word;
+  }
+  .legend ul :global(a) {
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 4px;
+  }
+  .legend ul :global(a:hover) {
+    color: var(--accent);
+  }
+  .more {
+    margin-top: clamp(32px, 6vh, 60px);
+  }
+
+  @media (max-width: 960px) {
+    .planet-hero {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'intro' 'stage' 'numbers';
+      grid-template-rows: auto;
+      min-height: 0;
+    }
+    .intro .lead {
+      max-width: none;
+    }
+    .stage {
+      min-height: 0;
+    }
+    /* gezegen kenardan kenara: dar ekranda olabildiğince büyük; üstünde ve altında sayfayı kaydıracak yer kalır */
+    .space {
+      flex: none;
+      height: min(112vw, 68svh);
+      margin-inline: calc(-1 * var(--gutter));
+    }
+    .live {
+      left: 0;
+      width: 100%;
+    }
+    .numbers dl {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .legend dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 620px) {
+    /* düğmeler gezegenin hemen altında, açıklama onların altında ve tam satır */
+    .under {
+      flex-direction: column-reverse;
+      min-height: 0;
+      text-align: center;
+    }
+    .controls {
+      gap: 14px;
+    }
+    .numbers dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .legend dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
