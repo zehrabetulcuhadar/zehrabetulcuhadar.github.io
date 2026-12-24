@@ -44,12 +44,12 @@ The telescope on the home page rooftop leads to the galaxy; the galaxy links bac
   (`worker/`) that checks the origin, a honeypot, **Cloudflare Turnstile** and rate limits, then sends the message
   with **Resend**. Secrets stay in Cloudflare; the message itself is never stored.
 - **A content security policy** is written into the home, gate and planet pages at build time (`integrations/home-csp.mjs`).
-- **The commit planet** (`/planet/`) is modelled in Blender in my
-  [profile repository](https://github.com/zehrabetulcuhadar/zehrabetulcuhadar/tree/main/planet) and exported as a small
-  mesh plus two cube maps (`public/planet/`). The browser adds the fur (the skin drawn up to 24 times, a little further
-  out each time) and builds everything that depends on data: collar, tree, satellites, butterflies, fireflies. The data is
-  the `planet.json` a nightly job writes there; it is read at build time and again in the browser, so the numbers match
-  the README picture. If neither works, the page still opens with a picture.
+- **The commit planet** (`/planet/`) is modelled in Blender by
+  [planedaro/commit-planet](https://github.com/planedaro/commit-planet) and exported as a small mesh plus two cube maps
+  (`public/planet/`). The browser adds the fur (the skin drawn up to 24 times, a little further out each time) and builds
+  everything that depends on data: collar, tree, satellites, butterflies, fireflies. The data is the `planet.json` a
+  nightly job writes to my profile repository; it is read at build time and again in the browser, so the numbers match the
+  README picture. If neither works, the page still opens with a picture.
 
 ## Getting started
 

@@ -11,8 +11,8 @@ import type { Lang } from './sky';
 
 const REPO = 'zehrabetulcuhadar/zehrabetulcuhadar';
 export const PLANET_URL = `https://raw.githubusercontent.com/${REPO}/main/planet/data/planet.json`;
-/** Gezegenin kodu ve nasıl çizildiği (İngilizce README) */
-export const PLANET_CODE = `https://github.com/${REPO}/tree/main/planet`;
+/** Gezegenin kodu: herkesin kendi profiline ekleyebileceği GitHub Action */
+export const PLANET_CODE = 'https://github.com/planedaro/commit-planet';
 /** Üç boyutlu modelin dosyaları: public/planet/ */
 export const PLANET_FILES = '/planet/';
 
@@ -100,7 +100,7 @@ export const planetCopy: Record<Lang, PlanetCopy> = {
     privateRepo: 'özel bir depo',
     teaser: {
       tag: 'yeni',
-      text: "GitHub'daki her katkım bu gezegeni büyütüyor. Kodu açık, herkesin kendi profiline kolayca ekleyebileceği hali de yolda.",
+      text: "GitHub'a her commit attığımda bu gezegen biraz daha büyüyor. Birkaç gün ara verirsem kedi uyuyor. Sen de kendi profiline ekleyebilirsin.",
       link: 'Üç boyutlu gör',
       code: 'GitHub',
     },
@@ -152,7 +152,7 @@ export const planetCopy: Record<Lang, PlanetCopy> = {
     privateRepo: 'a private repository',
     teaser: {
       tag: 'new',
-      text: 'Every contribution I make on GitHub grows this planet. The code is public, and a version anyone can easily add to their own profile is on the way.',
+      text: 'This planet grows a little every time I commit on GitHub. If I take a few days off, the cat falls asleep. You can add one to your own profile too.',
       link: 'See it in 3D',
       code: 'GitHub',
     },
