@@ -1,0 +1,721 @@
+---
+/*
+  Atölye sayfası: /workshop/ (Türkçe) ve /en/workshop/ (İngilizce) aynı bileşeni kullanır.
+  Ana sayfanın iskeletini, gökyüzünü, üst çubuğunu ve çatı katını paylaşır; ortada atölyenin tezgâhı durur.
+
+  Atölyenin kendisi Planedaro kütüphanesinin <planedaro-workshop> öğesidir: tek bir dosya
+  (public/planedaro/planedaro-workshop.js, yanında LICENSE.txt). Kendi gölge kökünde (shadow DOM) çalışır,
+  sitenin CSS'i içine karışmaz; görünüşü yalnızca --planedaro-* özellikleriyle sitenin renklerine ayarlanır
+  (gökyüzünün saati değişince atölye de değişir). Dosya yalnızca bu sayfada yüklenir; ana sayfa hafif kalır.
+
+  Dosya henüz sitede yoksa (derlemede bakılır) tezgâhın yerinde "hazırlanıyor" notu durur ve hiçbir betik istenmez.
+  Şu anki dosya Planedaro 0.2.1'den derlendi (etiket v0.2.1). Güncellemek: Planedaro'da istenen etiketi aç,
+  `pnpm install`, `pnpm --filter @planedaro/kit build`, `pnpm --filter @planedaro/workshop build`; sonra
+  apps/workshop/dist-embed/ içindeki iki dosyayı public/planedaro/ içine kopyala.
+*/
+import fs from 'node:fs';
+import Home from '../layouts/Home.astro';
+import Nav from './home/Nav.astro';
+import SkyBackdrop from './home/SkyBackdrop.astro';
+import StarTitle from './home/StarTitle.astro';
+import Arrow from './home/Arrow.astro';
+import Rooftop from './home/Rooftop.astro';
+import ToTop from './home/ToTop.astro';
+import PlanedaroLogo from './home/PlanedaroLogo.astro';
+import { home } from '../data/home';
+import { workshop } from '../data/workshop';
+import { SITE } from '../data/seo';
+import type { Lang } from '../data/sky';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = home[lang];
+const w = workshop[lang];
+const homePath = lang === 'en' ? '/en/' : '/';
+const ready = fs.existsSync('public/planedaro/planedaro-workshop.js');
+// kaynak kodunun adresi tek yerde durur: ana sayfadaki "Yakında" Planedaro kartı (yoksa bağlantı çıkmaz)
+const codeHref = t.soon.items.find((i) => i.logo === 'planedaro')?.code?.href;
+
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: w.hero.name,
+  description: w.description,
+  url: `${SITE}${w.path}`,
+  inLanguage: lang,
+  applicationCategory: 'DesignApplication',
+  operatingSystem: 'Web browser',
+  offers: { '@type': 'Offer', price: '0' },
+  isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/` },
+  author: { '@type': 'Person', '@id': `${SITE}/#zehra`, name: 'Zehra Betül Çuhadar', url: `${SITE}/` },
+  ...(codeHref && {
+    isBasedOn: {
+      '@type': 'SoftwareSourceCode',
+      name: 'Planedaro',
+      codeRepository: codeHref,
+      license: 'https://opensource.org/licenses/MIT',
+    },
+  }),
+};
+
+/*
+  "Nasıl çalışır" adımlarının küçük çizimleri: zar, düzenleme halkası, doğum kartı. Başlıklar gibi yıldızdan yıldıza
+  çekilmiş çizgiler; köşelerde yıldız durur. viewBox 0 0 48 48.
+*/
+const icons: { lines: number[][]; stars: number[][] }[] = [
+  {
+    // zar: eğik bir kare ve üç nokta
+    lines: [
+      [10, 14, 32, 8],
+      [32, 8, 38, 30],
+      [38, 30, 16, 36],
+      [16, 36, 10, 14],
+    ],
+    stars: [
+      [10, 14, 1.6],
+      [32, 8, 1.6],
+      [38, 30, 1.6],
+      [16, 36, 1.6],
+      [17.5, 17, 2.2],
+      [24, 22, 2.2],
+      [30.5, 27, 2.2],
+    ],
+  },
+  {
+    // düzenle: bir kutu ve çevresinde döndürme halkası, halkanın üstünde tutamak
+    lines: [
+      [18, 20, 30, 20],
+      [30, 20, 30, 32],
+      [30, 32, 18, 32],
+      [18, 32, 18, 20],
+    ],
+    stars: [
+      [18, 20, 1.6],
+      [30, 20, 1.6],
+      [30, 32, 1.6],
+      [18, 32, 1.6],
+      [36.6, 17.8, 2.4],
+    ],
+  },
+  {
+    // doğum kartı: eğik bir kart, üstünde küçük bir gezegen
+    lines: [
+      [12, 10, 34, 6],
+      [34, 6, 40, 38],
+      [40, 38, 18, 42],
+      [18, 42, 12, 10],
+      [20, 33, 34, 30.5],
+    ],
+    stars: [
+      [12, 10, 1.6],
+      [34, 6, 1.6],
+      [40, 38, 1.6],
+      [18, 42, 1.6],
+      [25, 21, 3.6],
+    ],
+  },
+];
+
+/*
+  "Hazırlanıyor" çizimi: yıldızlardan çizilmiş bir gezegen ve halkası. Sabit tohumlu rastgele sayı ile
+  her derlemede aynı çıkar (ana sayfadaki takımyıldızlar gibi elle değil, hesapla bulunmuş gibi durur).
+*/
+let seed = 1009;
+const rnd = () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+const f = (n: number) => +n.toFixed(1);
+const R = 92;
+const rim = Array.from({ length: 13 }, (_, i) => {
+  const a = (i / 13) * Math.PI * 2 - Math.PI / 2 + (rnd() - 0.5) * 0.18;
+  const r = R + (rnd() - 0.5) * 6;
+  return [f(Math.cos(a) * r), f(Math.sin(a) * r)] as const;
+});
+// halka: eğik bir elips; gezegenin önünden geçen yarısı düz, arkasından geçen yarısı kesik çizgi
+const ring = Array.from({ length: 11 }, (_, i) => {
+  const a = (i / 11) * Math.PI * 2 + (rnd() - 0.5) * 0.12;
+  const x = Math.cos(a) * 168;
+  const y = Math.sin(a) * 40;
+  const k = -0.32;
+  return [f(x * Math.cos(k) - y * Math.sin(k)), f(x * Math.sin(k) + y * Math.cos(k))] as const;
+});
+const inner = [
+  [-38, -22],
+  [6, -46],
+  [30, 14],
+  [-12, 40],
+] as const;
+---
+
+<Home
+  title={w.title}
+  description={w.description}
+  {lang}
+  alternates={[
+    { lang: 'tr', href: workshop.tr.path },
+    { lang: 'en', href: workshop.en.path },
+    { lang: 'x-default', href: workshop.tr.path },
+  ]}
+  jsonld={ld}
+  prefetch={['/galaxy/']}
+>
+  <a class="skip" href="#main">{t.skip}</a>
+  <SkyBackdrop />
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <radialGradient id="post-halo">
+        <stop offset="0" stop-color="#fff" stop-opacity=".5"></stop>
+        <stop offset=".3" stop-color="#fff" stop-opacity=".14"></stop>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+      </radialGradient>
+    </defs>
+  </svg>
+  <Nav {t} {lang} page={{ home: homePath, other: w.other, current: 'workshop' }} />
+  <div class="page">
+    <main id="main">
+      <section class="sec ws-hero" id="top" aria-labelledby="t-ws">
+        <p class="label kicker">
+          <i aria-hidden="true"></i>
+          {w.behind.name} · {w.behind.tag}
+        </p>
+        <StarTitle id="t-ws" text={w.hero.name} {lang} />
+        <div class="sec-grid">
+          <p class="lead rise">{w.hero.lead}</p>
+          <div class="rise">
+            <p class="prose">{w.hero.body}</p>
+            <a class="link how" href="#how">{w.hero.how} <Arrow /></a>
+          </div>
+        </div>
+      </section>
+
+      <section class="bench-wrap" id="bench" aria-label={w.bench.label}>
+        <div class="bench">
+          <i class="c tl" aria-hidden="true"></i>
+          <i class="c tr" aria-hidden="true"></i>
+          <i class="c bl" aria-hidden="true"></i>
+          <i class="c br" aria-hidden="true"></i>
+          {
+            ready ? (
+              <>
+                <planedaro-workshop lang={lang} share-url={`${SITE}${w.path}`} hide-title />
+                <p class="wait" role="status">
+                  <span class="spin" aria-hidden="true" />
+                  {w.bench.loading}
+                </p>
+                <noscript>
+                  <p class="note">{w.bench.noscript}</p>
+                </noscript>
+              </>
+            ) : (
+              <div class="soon-bench">
+                <svg class="drawn" viewBox="-200 -130 400 260" aria-hidden="true">
+                  <g class="lines">
+                    {rim.map(([x, y], i) => {
+                      const [x2, y2] = rim[(i + 1) % rim.length];
+                      return <line x1={x} y1={y} x2={x2} y2={y2} pathLength="1" style={`--d:${i * 90}ms`} />;
+                    })}
+                    {ring.map(([x, y], i) => {
+                      const [x2, y2] = ring[(i + 1) % ring.length];
+                      // halkanın gezegenin arkasında kalan parçası çizilmez (gezegen onu örter)
+                      if (y + y2 < 0 && Math.abs(x) < R && Math.abs(x2) < R) return null;
+                      return (
+                        <line
+                          class:list={[y + y2 < 0 && 'back']}
+                          x1={x}
+                          y1={y}
+                          x2={x2}
+                          y2={y2}
+                          pathLength="1"
+                          style={`--d:${1200 + i * 80}ms`}
+                        />
+                      );
+                    })}
+                  </g>
+                  <g class="dots">
+                    {[...rim, ...ring, ...inner].map(([x, y], i) => (
+                      <circle cx={x} cy={y} r={i % 4 === 0 ? 2.6 : 1.7} style={`--d:${(i % 13) * 140}ms`} />
+                    ))}
+                  </g>
+                </svg>
+                <div class="soon-copy">
+                  <p class="lead">{w.bench.soonTitle}</p>
+                  <p class="prose">{w.bench.soonBody}</p>
+                  <a class="link" href={homePath}>
+                    {w.bench.soonBack}
+                    <Arrow />
+                  </a>
+                </div>
+              </div>
+            )
+          }
+        </div>
+        {
+          ready && (
+            <p class="privacy">
+              <span class="lock" aria-hidden="true" />
+              {w.how.privacy}
+            </p>
+          )
+        }
+      </section>
+
+      <section class="sec" id="how" aria-labelledby="t-how">
+        <StarTitle id="t-how" text={w.how.title} {lang} />
+        <ol class="steps">
+          {
+            w.how.steps.map((s, i) => (
+              <li class="rise">
+                <svg class="ic" viewBox="0 0 48 48" aria-hidden="true">
+                  {icons[i].lines.map(([x1, y1, x2, y2]) => (
+                    <line {x1} {y1} {x2} {y2} />
+                  ))}
+                  {icons[i].stars.map(([cx, cy, r]) => (
+                    <circle {cx} {cy} {r} />
+                  ))}
+                  {i === 1 && <circle class="hollow ring" cx="24" cy="26" r="15" />}
+                  {i === 2 && <circle class="hollow" cx="25" cy="21" r="7" />}
+                </svg>
+                <p class="label">
+                  <i aria-hidden="true" />
+                  {String(i + 1).padStart(2, '0')}
+                </p>
+                <h3>{s.name}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="sec behind" id="behind" aria-labelledby="t-behind">
+        <p class="label">{w.behind.kicker}</p>
+        <div class="sec-grid">
+          <div class="rise">
+            <h2 id="t-behind"><span class="logo"><PlanedaroLogo /></span>{w.behind.name}</h2>
+            <p class="label tag">
+              <i aria-hidden="true"></i>
+              {w.behind.tag}
+            </p>
+          </div>
+          <div class="rise">
+            <p class="prose">{w.behind.body}</p>
+            <p class="links">
+              {
+                codeHref && (
+                  <a class="link" href={codeHref} rel="noopener">
+                    {w.behind.code}
+                    <Arrow />
+                  </a>
+                )
+              }
+              {
+                ready && (
+                  <a class="link" href="/planedaro/LICENSE.txt">
+                    {w.behind.licenses}
+                    <Arrow />
+                  </a>
+                )
+              }
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <Rooftop {t} {lang} otherHref={w.other} />
+  <ToTop label={t.foot.top} />
+  {ready && <script is:inline type="module" src="/planedaro/planedaro-workshop.js" />}
+  <script>
+    import '../scripts/home/main.ts';
+  </script>
+</Home>
+
+<style>
+  /* açılış: tezgâh ilk ekranda görünsün diye ana sayfanın bölümlerinden daha sıkı */
+  .ws-hero {
+    padding-block: calc(64px + clamp(28px, 6vh, 72px)) clamp(28px, 5vh, 56px);
+  }
+  .ws-hero .star-title {
+    margin-bottom: 0;
+  }
+  .ws-hero .sec-grid {
+    margin-top: clamp(20px, 4vh, 44px);
+    align-items: end;
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: clamp(14px, 3vh, 26px);
+  }
+  /* gelişmekte: yarı yanmış yıldız (ana sayfadaki "Yakında" ile aynı işaret) */
+  .kicker i,
+  .tag i {
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--star);
+    border-radius: 50%;
+    background: linear-gradient(90deg, var(--star) 50%, transparent 50%);
+  }
+  .how {
+    margin-top: 18px;
+    font-size: var(--fs-small);
+  }
+
+  /* tezgâh: sayfadan biraz daha geniş, dört köşesinde vizör işaretleri (yazılar ve form ile aynı dil) */
+  .bench-wrap {
+    width: min(1320px, 100% - 2 * var(--gutter));
+    margin-inline: auto;
+    scroll-margin-top: 72px;
+  }
+  .bench {
+    position: relative;
+    padding: clamp(10px, 1.6vw, 22px);
+  }
+  /* telefonda gezegene yer: kenar boşluğu incelir, köşeler küçülür */
+  @media (max-width: 600px) {
+    .bench-wrap {
+      width: calc(100% - 16px);
+    }
+    .bench {
+      padding: 6px;
+    }
+    .c {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .c {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border: 0 solid var(--line-2);
+    pointer-events: none;
+    transition:
+      translate 0.5s var(--ease),
+      border-color 0.3s;
+  }
+  .tl {
+    left: 0;
+    top: 0;
+    border-width: 1px 0 0 1px;
+  }
+  .tr {
+    right: 0;
+    top: 0;
+    border-width: 1px 1px 0 0;
+  }
+  .bl {
+    left: 0;
+    bottom: 0;
+    border-width: 0 0 1px 1px;
+  }
+  .br {
+    right: 0;
+    bottom: 0;
+    border-width: 0 1px 1px 0;
+  }
+  /* tezgâhta çalışırken köşeler içeri yaklaşır ve vurgu rengini alır */
+  .bench:focus-within .c {
+    border-color: var(--accent);
+  }
+  .bench:focus-within .tl {
+    translate: 5px 5px;
+  }
+  .bench:focus-within .tr {
+    translate: -5px 5px;
+  }
+  .bench:focus-within .bl {
+    translate: 5px -5px;
+  }
+  .bench:focus-within .br {
+    translate: -5px -5px;
+  }
+
+  /*
+    Atölyenin görünüşü: sitenin renkleri. Özellikler kalıtımla gölge köküne geçer, bu yüzden gökyüzünün
+    saati (gece, gün batımı, gündüz) değişince atölye de kendiliğinden değişir.
+    Özellikler kaba (.bench) yazılır ve öğeye kalıtımla geçer. (0.1.0'da öğenin üstüne yazmak döngüye giriyordu;
+    0.2.0'dan beri atölyenin iç adları --pw- ile başlıyor, artık iki yer de çalışır.)
+    Gezegenin arkası her saatte koyu kalır: gezegen uzayda durur.
+    Telefonda atölye ekranı doldurur, bölümleri alttan açılan bir panelde durur; yüksekliği üst çubuğa yer bırakır.
+  */
+  .bench {
+    --planedaro-font: var(--display);
+    --planedaro-bg: color-mix(in srgb, var(--card) 94%, transparent);
+    --planedaro-panel: color-mix(in srgb, var(--fg) 4%, var(--card));
+    --planedaro-ink: var(--fg);
+    --planedaro-muted: var(--mute);
+    --planedaro-accent: var(--accent);
+    --planedaro-on-accent: var(--bg);
+    --planedaro-line: var(--line-2);
+    --planedaro-stage: radial-gradient(120% 120% at 50% 40%, #0c1226 0%, #03050b 62%, #000 100%);
+    --planedaro-radius: 6px;
+    --planedaro-height: min(calc(100svh - 84px), 820px);
+  }
+  planedaro-workshop {
+    display: block;
+    text-shadow: none;
+  }
+  :global([data-sky='day']) .bench {
+    --planedaro-on-accent: #fff;
+    --planedaro-stage: radial-gradient(120% 120% at 50% 40%, #1d2c52 0%, #0b1226 62%, #060a16 100%);
+  }
+  :global([data-sky='dusk']) .bench {
+    --planedaro-on-accent: #2a1b24;
+  }
+  /* betik yüklenene kadar: tezgâh yerini tutar, ortasında "kuruluyor" yazar */
+  planedaro-workshop:not(:defined) {
+    min-height: min(78vh, 760px);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--card) 70%, transparent);
+  }
+  .wait {
+    display: none;
+  }
+  .bench:has(planedaro-workshop:not(:defined)) .wait {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--soft);
+    font-size: var(--fs-small);
+  }
+  .spin {
+    width: 9px;
+    height: 9px;
+    background: var(--star);
+    clip-path: var(--mark);
+    animation: spin 1.6s var(--ease) infinite;
+  }
+  @keyframes spin {
+    to {
+      rotate: 180deg;
+    }
+  }
+  .note {
+    position: absolute;
+    inset: auto 0 40%;
+    text-align: center;
+    color: var(--soft);
+  }
+
+  /* atölye dosyası henüz yokken: yıldızlardan çizilmiş bir gezegen ve kısa not */
+  .soon-bench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 80px);
+    min-height: min(62vh, 560px);
+    padding: clamp(24px, 4vw, 56px);
+  }
+  .drawn {
+    width: 100%;
+    max-width: 460px;
+    justify-self: center;
+    overflow: visible;
+    color: var(--star);
+  }
+  .drawn line {
+    stroke: currentColor;
+    stroke-width: 1.1;
+    stroke-opacity: 0.55;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .drawn line.back {
+    stroke-opacity: 0.3;
+  }
+  .drawn circle {
+    fill: currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .drawn line {
+      stroke-dashoffset: 1;
+      animation: draw 1.4s cubic-bezier(0.45, 0, 0.3, 1) var(--d) forwards;
+    }
+    .js .drawn circle {
+      opacity: 0;
+      animation:
+        dot 0.9s var(--ease) var(--d) forwards,
+        twinkle 3.4s ease-in-out calc(var(--d) + 2.4s) infinite alternate;
+    }
+  }
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes dot {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes twinkle {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.45;
+    }
+  }
+  .soon-copy .prose {
+    margin-top: 14px;
+  }
+  .soon-copy .link {
+    margin-top: 22px;
+    font-size: var(--fs-small);
+  }
+  @media (max-width: 760px) {
+    .soon-bench {
+      grid-template-columns: minmax(0, 1fr);
+      text-align: left;
+    }
+    .drawn {
+      max-width: 300px;
+    }
+  }
+
+  /* nasıl çalışır: ana sayfadaki "Yakında" kartlarıyla aynı düzen, bu kez yıldızlar yanıyor */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(20px, 3.4vw, 48px);
+  }
+  .steps li {
+    padding-top: 26px;
+    border-top: 1px dashed var(--line-2);
+  }
+  /* adım çizimi: başlıklardaki takımyıldız dili, küçük boyda */
+  .ic {
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 14px;
+    overflow: visible;
+    color: var(--star);
+  }
+  .ic line,
+  .ic .hollow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.1;
+    stroke-opacity: 0.58;
+    stroke-linecap: round;
+  }
+  .ic .ring {
+    stroke-dasharray: 2 3;
+  }
+  .ic circle:not(.hollow) {
+    fill: currentColor;
+  }
+  :global([data-sky='day']) .ic line,
+  :global([data-sky='day']) .ic .hollow {
+    stroke-opacity: 0.8;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .steps li:hover .ic circle:not(.hollow) {
+      animation: twinkle 1.6s ease-in-out infinite alternate;
+    }
+  }
+  .steps .label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .steps .label i {
+    width: 8px;
+    height: 8px;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  .steps h3 {
+    margin-top: 14px;
+    font: 300 var(--fs-h3) / 1.2 var(--display);
+  }
+  .steps h3 + p {
+    margin-top: 8px;
+    max-width: 40ch;
+    color: var(--soft);
+  }
+  /* gizlilik notu: tezgâhın hemen altında, "ne oluyor verime?" sorusunun sorulduğu yerde */
+  .privacy {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    max-width: 78ch;
+    margin: 14px auto 0;
+    padding-inline: clamp(10px, 1.6vw, 22px);
+    color: var(--mute);
+    font-size: var(--fs-small);
+  }
+  /* küçük kilit: rafın tarayıcıdan çıkmadığını söyler */
+  .lock {
+    position: relative;
+    flex: none;
+    width: 10px;
+    height: 8px;
+    border: 1px solid currentColor;
+    border-radius: 1.5px;
+    translate: 0 1px;
+  }
+  .lock::before {
+    content: '';
+    position: absolute;
+    left: 1px;
+    bottom: 100%;
+    width: 6px;
+    height: 5px;
+    border: 1px solid currentColor;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+  }
+  @media (max-width: 860px) {
+    .steps {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* atölyenin arkasında: Planedaro */
+  .behind .sec-grid {
+    margin-top: 18px;
+  }
+  .behind h2 {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font: 300 var(--fs-big) / 1.1 var(--display);
+  }
+  /* Planedaro logosu: çizgiler yazının renginde, yıldızı lila */
+  .logo {
+    display: inline-flex;
+    flex: none;
+    width: 1.3em;
+    height: 1.3em;
+  }
+  .logo :global(svg) {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .tag {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    margin-top: 20px;
+    font-size: var(--fs-small);
+  }
+</style>

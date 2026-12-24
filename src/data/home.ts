@@ -16,6 +16,7 @@ export interface HomeCopy {
     writing: string;
     soon: string;
     contact: string;
+    workshop: string;
     galaxy: string;
     menu: string;
     close: string;
@@ -104,7 +105,27 @@ export interface HomeCopy {
     count: (n: number) => string;
     min: (n: number) => string;
   };
-  soon: { title: string; lead: string; tag: string; items: { name: string; text: string }[] };
+  soon: {
+    title: string;
+    lead: string;
+    tag: string;
+    /**
+     * tag: kartın kendi etiketi (yoksa üstteki "yakında"). Bağlantısı olan kart yanar (state: 'dev' yarı, 'live' tam).
+     * href + go: kartın altındaki bağlantı; preview varsa üzerine gelince sayfanın önizlemesi açılır.
+     * logo: adın yanında çizilen işaret. code: kaynak kodun yeri (href yoksa "yakında" olarak sönük durur).
+     */
+    items: {
+      name: string;
+      text: string;
+      tag?: string;
+      state?: 'dev' | 'live';
+      href?: string;
+      go?: string;
+      preview?: 'workshop';
+      logo?: 'planedaro';
+      code?: { label: string; href?: string; soon?: string };
+    }[];
+  };
   contact: {
     title: string;
     lead: string;
@@ -178,6 +199,7 @@ export const home: Record<Lang, HomeCopy> = {
       writing: 'Yazılar',
       soon: 'Yakında',
       contact: 'İletişim',
+      workshop: 'Atölye',
       galaxy: 'Galaksi',
       menu: 'Menü',
       close: 'Menüyü kapat',
@@ -296,8 +318,23 @@ export const home: Record<Lang, HomeCopy> = {
       lead: 'Üzerinde düşündüklerim. Hazır olduklarında burada parlayacaklar.',
       tag: 'yakında',
       items: [
-        { name: 'Kütüphane', text: 'Sıfırdan yazmak istediğim açık kaynak bir kütüphane.' },
-        { name: 'Atölye', text: 'Kendi gezegenini tasarla, indir, kendi galaksini kur.' },
+        {
+          name: 'Planedaro',
+          text: 'Sıfırdan yazdığım gezegen ve galaksi kütüphanesi: kodla gezegen ve galaksi kurmayı sağlar. Açık kaynak.',
+          tag: 'gelişmekte',
+          state: 'dev',
+          logo: 'planedaro',
+          code: { label: 'GitHub', href: 'https://github.com/planedaro/planedaro' },
+        },
+        {
+          name: 'Atölye',
+          text: 'Kendi gezegenini kur, üstündeki her şeyi yerleştir ve düzenle, indir, kendi galaksini kur. Planedaro ile yapıldı.',
+          tag: 'yeni',
+          state: 'live',
+          href: '/workshop/',
+          go: 'Atölyeye git',
+          preview: 'workshop',
+        },
         { name: 'Meraklısına', text: 'Gezegenlerin ve takımyıldızların efsaneleri, yanlarında gerçekleri.' },
       ],
     },
@@ -359,6 +396,7 @@ export const home: Record<Lang, HomeCopy> = {
       writing: 'Writing',
       soon: 'Coming soon',
       contact: 'Contact',
+      workshop: 'Workshop',
       galaxy: 'Galaxy',
       menu: 'Menu',
       close: 'Close menu',
@@ -478,8 +516,23 @@ export const home: Record<Lang, HomeCopy> = {
       lead: 'Things I am thinking about. They will shine here when they are ready.',
       tag: 'soon',
       items: [
-        { name: 'A library', text: 'An open source library I want to write from scratch.' },
-        { name: 'Workshop', text: 'Design your own planet, download it, build your own galaxy.' },
+        {
+          name: 'Planedaro',
+          text: 'A planet and galaxy library I am writing from scratch: it lets you build planets and galaxies in code. It is open source.',
+          tag: 'in development',
+          state: 'dev',
+          logo: 'planedaro',
+          code: { label: 'GitHub', href: 'https://github.com/planedaro/planedaro' },
+        },
+        {
+          name: 'Workshop',
+          text: 'Build your own planet, place and edit everything on it, download it, build your own galaxy. Made with Planedaro.',
+          tag: 'new',
+          state: 'live',
+          href: '/en/workshop/',
+          go: 'Go to the workshop',
+          preview: 'workshop',
+        },
         { name: 'For the curious', text: 'The myths of the planets and constellations, with the facts beside them.' },
       ],
     },

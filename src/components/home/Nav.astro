@@ -25,6 +25,8 @@ const at = page ? page.home : '';
 const otherHref = page ? page.other : t.other.href;
 const g = gate[lang];
 const isGate = page?.current === 'gate';
+const isWorkshop = page?.current === 'workshop';
+const workshopHref = lang === 'en' ? '/en/workshop/' : '/workshop/';
 // işaret: gece ve gün batımında yıldız, gündüz tele konmuş kuş
 const STAR = 'M0-11Q.9-.9 11 0Q.9.9 0 11Q-.9.9-11 0Q-.9-.9 0-11Z';
 const BIRD = 'M-10 3C-7-2-3-5 2-5C3-8 6-9.5 8.5-8L11.5-7L8.5-5.5C8.5 0 5 5-1 5C-4 5-7 5-11 8C-11 6-10.5 4-10 3Z';
@@ -53,6 +55,14 @@ const items = [
         </a>
       ))
     }
+    <a class="nav-page" href={workshopHref} aria-current={isWorkshop ? 'page' : undefined}>
+      <svg class="tool" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="14" r="6.6"></circle>
+        <path d="M4.2 12.4Q10 15.2 15.8 12.4"></path>
+        <path class="spark" d="M18.6 2.2Q19 5 21.8 5.4Q19 5.8 18.6 8.6Q18.2 5.8 15.4 5.4Q18.2 5 18.6 2.2Z"></path>
+      </svg>
+      <span>{t.nav.workshop}</span>
+    </a>
     <a class="nav-galaxy" href="/galaxy/" data-galaxy>
       <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2"></circle>
@@ -100,6 +110,14 @@ const items = [
         </a>
       ))
     }
+    <a class="nav-page" href={workshopHref} aria-current={isWorkshop ? 'page' : undefined}>
+      <svg class="tool" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="14" r="6.6"></circle>
+        <path d="M4.2 12.4Q10 15.2 15.8 12.4"></path>
+        <path class="spark" d="M18.6 2.2Q19 5 21.8 5.4Q19 5.8 18.6 8.6Q18.2 5.8 15.4 5.4Q18.2 5 18.6 2.2Z"></path>
+      </svg>
+      <span>{t.nav.workshop}</span>
+    </a>
     <a class="nav-galaxy" href="/galaxy/" data-galaxy>
       <svg class="orbit" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="3.2"></circle>
@@ -176,11 +194,13 @@ const items = [
     padding-block: 6px;
     color: var(--soft);
     text-decoration: none;
+    white-space: nowrap;
     transition: color 0.3s;
   }
   .nav-links a:hover,
   .nav-links a[aria-current],
-  .nav-links .nav-galaxy {
+  .nav-links .nav-galaxy,
+  .nav-links .nav-page {
     color: var(--fg);
   }
   .st {
@@ -250,16 +270,49 @@ const items = [
   .nav-galaxy:hover .orbit {
     rotate: 180deg;
   }
+  /* atölye: yapılmakta olan bir gezegen ve yanında kıvılcım. Üzerine gelince kıvılcım döner; bu sayfadaysan altı çizilidir */
+  .tool {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+  .tool .spark {
+    fill: currentColor;
+    stroke: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: rotate 0.7s var(--ease);
+  }
+  .nav-page:hover .tool .spark {
+    rotate: 90deg;
+  }
+  .nav-page[aria-current='page'] span {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 6px;
+  }
   /* yıldızlar arasındaki çizgi: önceki yıldızdan bu yıldıza çekilir */
+  /*
+    Yıldızlar arası boşluk geniş ekranda 3.6vw (en çok 54 px). 1350 pikselin altında bar sekiz bağlantıyla
+    ve sağdaki düğmelerle dolar; boşluk o zaman ekrana sığacak kadar daralır (en az 28 px), sonra menüye geçilir.
+  */
+  .nav > .nav-links {
+    --link-gap: clamp(28px, min(3.6vw, (100vw - 1010px) / 7), 54px);
+  }
   .nav > .nav-links a + a {
-    margin-left: clamp(30px, 3.6vw, 54px);
+    margin-left: var(--link-gap);
   }
   .nav > .nav-links a + a::before {
     content: '';
     position: absolute;
     right: calc(100% + 7px);
     top: 50%;
-    width: calc(clamp(30px, 3.6vw, 54px) - 14px);
+    width: calc(var(--link-gap) - 14px);
     height: 1px;
     background: var(--line-2);
   }
@@ -268,7 +321,7 @@ const items = [
     position: absolute;
     right: calc(100% + 7px);
     top: 50%;
-    width: calc(clamp(30px, 3.6vw, 54px) - 14px);
+    width: calc(var(--link-gap) - 14px);
     height: 1px;
     background: var(--star);
     opacity: 0.8;
@@ -280,6 +333,8 @@ const items = [
   .nav > .nav-links a[aria-current]::after {
     scale: 1 1;
   }
+  /* başka sayfalara giden bağlantılar (atölye, galaksi): kesik çizgiyle bağlanır */
+  .nav > .nav-links .nav-page::before,
   .nav > .nav-links .nav-galaxy::before {
     background: repeating-linear-gradient(90deg, var(--line-2) 0 3px, transparent 3px 7px);
   }
@@ -458,7 +513,8 @@ const items = [
       display: flex;
     }
   }
-  #menu .orbit {
+  #menu .orbit,
+  #menu .tool {
     width: 22px;
     height: 22px;
     margin-left: -4.5px;
@@ -502,8 +558,8 @@ const items = [
     stroke-linecap: round;
   }
 
-  /* bölüm bağlantıları + galaksi + sağdaki düğmeler (anahtar dahil) tek satıra ancak ~1140 pikselden sonra sığar */
-  @media (max-width: 1140px) {
+  /* bölüm bağlantıları + atölye + galaksi + sağdaki düğmeler (anahtar dahil) tek satıra ancak ~1210 pikselden sonra sığar */
+  @media (max-width: 1210px) {
     .nav > .nav-links {
       display: none;
     }
