@@ -12,3 +12,5 @@ public/rooms
 public/odalar
 # iletişim sunucusunun yerel çıktıları
 worker/.wrangler
+# Planedaro atölyesinin derlenmiş tek dosyası (Planedaro deposundan kopyalanır, elle düzenlenmez)
+public/planedaro
