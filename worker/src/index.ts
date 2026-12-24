@@ -17,7 +17,11 @@
  *
  * Mesajın içeriği hiçbir yerde saklanmaz ve kayıtlara yazılmaz.
  *
- * Ayarlar: wrangler.jsonc (vars) ve gizli değerler (TURNSTILE_SECRET, RESEND_API_KEY, MAIL_TO).
+ * Yönetim paneli için günlük sayaçlar da burada tutulur: kaç mesaj gönderildi, kaçı engellendi, kaçı
+ * gönderilemedi. Yalnızca sayılar; ad, e-posta, mesaj ya da IP yok. Panel bunları `GET /stats` ile okur
+ * (STATS_TOKEN ister). 120 günden eski sayılar silinir.
+ *
+ * Ayarlar: wrangler.jsonc (vars) ve gizli değerler (TURNSTILE_SECRET, RESEND_API_KEY, MAIL_TO, STATS_TOKEN).
  * Yayın: worker/ klasöründe `npx wrangler deploy` (gizli değerler: `npx wrangler secret put AD`).
  */
 import { DurableObject } from 'cloudflare:workers';
@@ -30,6 +34,8 @@ interface Env {
   TURNSTILE_SECRET: string;
   RESEND_API_KEY: string;
   MAIL_TO: string;
+  /** panelin okuduğu /stats ucu için ortak anahtar (gizli); yoksa uç kapalıdır */
+  STATS_TOKEN?: string;
   /** yalnızca yerel deneme için (.dev.vars): Resend ve Turnstile yerine başka adresler */
   RESEND_URL?: string;
   TURNSTILE_URL?: string;
@@ -48,6 +54,15 @@ const PER_PERSON: [number, number][] = [
   [HOUR, 3],
   [DAY, 5],
 ];
+
+/** Günlük sayaçların türleri: gönderildi, engellendi (bot, doğrulama, sınır), gönderilemedi. */
+type Count = 'sent' | 'blocked' | 'failed';
+interface StatDay {
+  date: string;
+  sent: number;
+  blocked: number;
+  failed: number;
+}
 
 type Fail = 'origin' | 'size' | 'invalid' | 'captcha' | 'wait' | 'limit' | 'busy' | 'send';
 const STATUS: Record<Fail, number> = {
@@ -68,6 +83,7 @@ export default {
     const cors = allowed.includes(origin) ? corsHeaders(origin) : null;
 
     if (req.method === 'OPTIONS') return new Response(null, { status: cors ? 204 : 403, headers: cors ?? {} });
+    if (req.method === 'GET' && new URL(req.url).pathname === '/stats') return stats(req, env);
     if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
 
     const reply = (body: { success: boolean; error?: Fail }, status = 200) =>
@@ -99,29 +115,65 @@ export default {
     )
       return fail('invalid');
 
+    const limiter = env.LIMITER.get(env.LIMITER.idFromName('contact'));
+
     // 3. bot tuzağı: başarılı görünür, bot yakalandığını anlamaz
-    if (data.botcheck) return reply({ success: true });
+    if (data.botcheck) {
+      await limiter.count('blocked');
+      return reply({ success: true });
+    }
 
     // 4. Turnstile
     const ip = req.headers.get('CF-Connecting-IP') ?? '';
-    if (!token || !(await human(token, ip, allowed, env))) return fail('captcha');
+    if (!token || !(await human(token, ip, allowed, env))) {
+      await limiter.count('blocked');
+      return fail('captcha');
+    }
 
     // 5. sınır
     const who = await hmac(env.TURNSTILE_SECRET, ip || 'unknown');
-    const limiter = env.LIMITER.get(env.LIMITER.idFromName('contact'));
     const verdict = await limiter.take(who, Number(env.DAILY_CAP) || 25);
-    if (verdict !== 'ok') return fail(verdict);
+    if (verdict !== 'ok') {
+      await limiter.count('blocked');
+      return fail(verdict);
+    }
 
     // 6. e-posta
     const sent = await mail(env, { name, email, message, lang, origin });
     if (!sent) {
       // gönderilemeyen mesaj kişinin hakkından düşmesin
       await limiter.giveBack(who);
+      await limiter.count('failed');
       return fail('send');
     }
+    await limiter.count('sent');
     return reply({ success: true });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Panel için günlük sayılar. Yalnızca doğru STATS_TOKEN ile; tarayıcıdan değil, panelin sunucusundan çağrılır. */
+async function stats(req: Request, env: Env): Promise<Response> {
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!env.STATS_TOKEN || !(await same(auth, `Bearer ${env.STATS_TOKEN}`)))
+    return new Response('Unauthorized', { status: 401 });
+  const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get('days')) || 30, 1), 90);
+  const limiter = env.LIMITER.get(env.LIMITER.idFromName('contact'));
+  return Response.json({ days: await limiter.stats(days) }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+/** Sabit süreli karşılaştırma: anahtarı tahmin etmeye çalışana zaman farkı vermez. */
+async function same(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  const u = new Uint8Array(x);
+  const v = new Uint8Array(y);
+  let d = 0;
+  for (let i = 0; i < u.length; i++) d |= u[i] ^ v[i];
+  return d === 0;
+}
 
 function corsHeaders(origin: string): Record<string, string> {
   return {
@@ -221,6 +273,9 @@ export class Limiter extends DurableObject<Env> {
     super(ctx, env);
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS hits (who TEXT NOT NULL, t INTEGER NOT NULL)');
     ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS hits_who ON hits (who, t)');
+    ctx.storage.sql.exec(
+      'CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, sent INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0)',
+    );
   }
 
   take(who: string, dailyCap: number): 'ok' | 'wait' | 'limit' | 'busy' {
@@ -237,6 +292,29 @@ export class Limiter extends DurableObject<Env> {
     }
     sql.exec('INSERT INTO hits (who, t) VALUES (?, ?)', who, now);
     return 'ok';
+  }
+
+  /** Günlük sayaç: yalnızca sayı, kimin olduğu yok. 120 günden eskiler silinir. */
+  count(kind: Count): void {
+    // kind yalnızca üç sabit değerden biri olabilir (Count); SQL'e dışarıdan gelen metin girmez
+    const col = ({ sent: 'sent', blocked: 'blocked', failed: 'failed' } as const)[kind];
+    const sql = this.ctx.storage.sql;
+    const day = new Date().toISOString().slice(0, 10);
+    sql.exec(`INSERT INTO daily (day, ${col}) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET ${col} = ${col} + 1`, day);
+    sql.exec('DELETE FROM daily WHERE day < ?', new Date(Date.now() - 120 * DAY).toISOString().slice(0, 10));
+  }
+
+  /** Son `days` günün sayıları (UTC günleri; hiç olay olmayan günler listede yer almaz). */
+  stats(days: number): StatDay[] {
+    const from = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10);
+    return this.ctx.storage.sql
+      .exec<{
+        date: string;
+        sent: number;
+        blocked: number;
+        failed: number;
+      }>('SELECT day AS date, sent, blocked, failed FROM daily WHERE day >= ? ORDER BY day', from)
+      .toArray();
   }
 
   giveBack(who: string): void {

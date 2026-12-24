@@ -21,6 +21,7 @@ import { stack, type HomeCopy } from '../../data/home';
 import type { Lang } from '../../data/sky';
 import { listPath } from '../../data/sky';
 import { gate } from '../../data/gate';
+import { colophon } from '../../data/colophon';
 
 interface Props {
   t: HomeCopy;
@@ -754,7 +755,7 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
         <a href={otherHref} hreflang={t.other.code.toLowerCase()} lang={t.other.code.toLowerCase()}>{t.other.label}</a>
       </p>
       <p class="built">
-        <span>{t.foot.built}:</span>
+        <span><a class="built-page" href={colophon[lang].path}>{t.foot.built}</a>:</span>
         {
           stack.map((s) => (
             <a href={s.url} target="_blank" rel="noopener">
@@ -2036,6 +2037,11 @@ const floorLines = Array.from({ length: 23 }, (_, i) => {
     padding-top: 12px;
     border-top: 1px solid var(--line);
     font-size: var(--fs-label);
+  }
+  /* "Bu sayfa nasıl yapıldı": Neyi nasıl yaptım sayfasına gider (altı ince kesik çizgi, diğerlerinden ayrılsın) */
+  .foot .built-page {
+    text-decoration: underline dashed var(--line-2) 1px;
+    text-underline-offset: 4px;
   }
   @media (max-width: 700px) {
     .foot {

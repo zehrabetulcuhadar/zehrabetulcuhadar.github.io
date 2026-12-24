@@ -4,6 +4,7 @@ import type { APIRoute } from 'astro';
 import { listPath, loadSky, postPath } from '../data/sky';
 import { planetCopy } from '../data/planet';
 import { workshop } from '../data/workshop';
+import { colophon } from '../data/colophon';
 import { loadPlanet } from '../data/planet';
 import { newer, updated } from '../data/updated';
 import { SITE, xml } from '../data/seo';
@@ -34,6 +35,8 @@ export const GET: APIRoute = async () => {
     pair(planetCopy.tr.path, planetCopy.en.path, newer(updated.planet, planetDay)) +
     '\n' +
     pair(workshop.tr.path, workshop.en.path, updated.workshop) +
+    '\n' +
+    pair(colophon.tr.path, colophon.en.path, updated.colophon) +
     '\n' +
     posts.map((p) => pair(postPath(p, 'tr'), postPath(p, 'en'), p.date)).join('\n') +
     `\n</urlset>\n`;
