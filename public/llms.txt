@@ -12,6 +12,7 @@ All content is © Zehra Betül Çuhadar, all rights reserved. You may read and c
 - [All posts (Turkish)](https://zehrabetulcuhadar.com/posts/)
 - [All posts (English)](https://zehrabetulcuhadar.com/en/posts/)
 - [Commit planet](https://zehrabetulcuhadar.com/en/planet/): a 3D cat-headed planet that grows with the author's GitHub contributions (Turkish at /planet/)
+- [Workshop](https://zehrabetulcuhadar.com/en/workshop/): make your own planet from cards, place and edit everything on it, get its birth card, download it and build a galaxy on your shelf; runs entirely in the browser ([Turkish](https://zehrabetulcuhadar.com/workshop/))
 - [RSS (Turkish)](https://zehrabetulcuhadar.com/rss.xml)
 - [RSS (English)](https://zehrabetulcuhadar.com/en/rss.xml)
 

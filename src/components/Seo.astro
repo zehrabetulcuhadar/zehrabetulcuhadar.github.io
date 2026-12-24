@@ -41,6 +41,8 @@ const ld = jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '';
 <title>{title}</title>
 <meta name="description" content={description} />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+{/* iPhone ve iPad ana ekran simgesi: favicon'un Z'si, 180×180, köşeleri iOS kendisi yuvarlar */}
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta name="author" content="Zehra Betül Çuhadar" />
 <meta name="copyright" content="© 2026 Zehra Betül Çuhadar. Tüm hakları saklıdır. All rights reserved." />
 <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />

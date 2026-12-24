@@ -1,14 +1,40 @@
 ---
-/* Yakında: henüz var olmayan işler. Bilerek sönük durur ve tıklanamaz; hazır olunca gerçek bağlantıya dönüşür.
-   Hazır olan ilk iş commit gezegeni: listenin üstünde, resmiyle ve yanmış yıldızıyla durur. */
+/*
+  Yakında: henüz var olmayan ya da yeni doğan işler. Yakında olanlar bilerek sönük durur ve tıklanamaz.
+  Hazır olan ilk iş commit gezegeni: listenin üstünde, resmiyle ve yanmış yıldızıyla durur.
+  Gelişmekte olan bir işin yıldızı yarı yanar (state 'dev'), açılmış bir işin tam yanar (state 'live').
+  Kütüphane kartında Planedaro'nun logosu ve kaynak koduna giden GitHub satırı durur.
+  Atölye kartının bağlantısının üzerine gelince (ya da klavyeyle odaklanınca) sayfanın önizlemesi açılır:
+  gökyüzünün saatine göre gece, gün batımı ya da gündüz görüntüsü. Dokunmatik ekranda önizleme yoktur, bağlantı doğrudan açılır.
+*/
+import { getImage } from 'astro:assets';
 import PlanetTeaser from './PlanetTeaser.astro';
 import StarTitle from './StarTitle.astro';
+import Arrow from './Arrow.astro';
+import PlanedaroLogo from './PlanedaroLogo.astro';
+import trNight from '../../assets/home/workshop/tr-night.webp';
+import trDusk from '../../assets/home/workshop/tr-dusk.webp';
+import trDay from '../../assets/home/workshop/tr-day.webp';
+import enNight from '../../assets/home/workshop/en-night.webp';
+import enDusk from '../../assets/home/workshop/en-dusk.webp';
+import enDay from '../../assets/home/workshop/en-day.webp';
 import type { HomeCopy } from '../../data/home';
 interface Props {
   t: HomeCopy;
   lang: 'tr' | 'en';
 }
 const { t, lang } = Astro.props;
+
+// önizleme görüntüleri: atölye sayfasının ilk ekranı (1280×1000'den küçültülmüş), her gök saati için bir tane
+const shots =
+  lang === 'en' ? { night: enNight, dusk: enDusk, day: enDay } : { night: trNight, dusk: trDusk, day: trDay };
+const previews = await Promise.all(
+  (['night', 'dusk', 'day'] as const).map(async (sky) => ({
+    sky,
+    src: (await getImage({ src: shots[sky], format: 'webp', width: 640 })).src,
+  })),
+);
+const host = 'zehrabetulcuhadar.com';
 ---
 
 <section class="sec" id="soon" aria-labelledby="t-soon">
@@ -18,13 +44,67 @@ const { t, lang } = Astro.props;
   <ul class="soon">
     {
       t.soon.items.map((it) => (
-        <li class="rise">
+        <li class:list={['rise', it.state]}>
           <p class="label">
             <i aria-hidden="true" />
-            {t.soon.tag}
+            {it.tag ?? t.soon.tag}
           </p>
-          <h3>{it.name}</h3>
+          <h3>
+            {it.logo === 'planedaro' && (
+              <span class="logo">
+                <PlanedaroLogo />
+              </span>
+            )}
+            {it.name}
+          </h3>
           <p>{it.text}</p>
+          {it.code && (
+            <p class="code">
+              {it.code.href ? (
+                <a class="link" href={it.code.href} target="_blank" rel="noopener">
+                  {it.code.label}
+                  <Arrow />
+                </a>
+              ) : (
+                <span>
+                  {it.code.label} · {it.code.soon}
+                </span>
+              )}
+            </p>
+          )}
+          {it.href && (
+            <div class="go-wrap">
+              <a class="link go" href={it.href}>
+                {it.go}
+                <Arrow />
+              </a>
+              {it.preview === 'workshop' && (
+                <figure class="peek" aria-hidden="true">
+                  <i class="c tl" />
+                  <i class="c tr" />
+                  <i class="c bl" />
+                  <i class="c br" />
+                  <span class="peek-bar">
+                    <b />
+                    <b />
+                    <b />
+                    <span>{host + it.href}</span>
+                  </span>
+                  {previews.map((p) => (
+                    <img
+                      class={`when-${p.sky}`}
+                      src={p.src}
+                      width="640"
+                      height="500"
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ))}
+                </figure>
+              )}
+            </div>
+          )}
         </li>
       ))
     }
@@ -43,6 +123,8 @@ const { t, lang } = Astro.props;
     margin-top: clamp(32px, 6vh, 56px);
   }
   .soon li {
+    display: flex;
+    flex-direction: column;
     padding: 26px 0 0;
     border-top: 1px dashed var(--line-2);
   }
@@ -59,6 +141,9 @@ const { t, lang } = Astro.props;
     border-radius: 50%;
   }
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin-top: 14px;
     font: 300 var(--fs-h3) / 1.2 var(--display);
     /* sönük: henüz yanmadı */
@@ -70,6 +155,167 @@ const { t, lang } = Astro.props;
     color: var(--mute);
     font-size: var(--fs-body);
   }
+  /* gelişmekte: yıldız yarı yanmış; açıldı: tam yanmış dört köşeli yıldız. İkisinde de ad ve metin okunur parlaklıkta */
+  .dev .label i {
+    border-color: var(--star);
+    background: linear-gradient(90deg, var(--star) 50%, transparent 50%);
+  }
+  .live .label i {
+    width: 9px;
+    height: 9px;
+    border: 0;
+    border-radius: 0;
+    background: var(--star);
+    clip-path: var(--mark);
+  }
+  .dev .label,
+  .live .label {
+    color: var(--soft);
+  }
+  .dev h3,
+  .live h3 {
+    color: var(--fg);
+  }
+  .dev h3 + p,
+  .live h3 + p {
+    color: var(--soft);
+  }
+  /* Planedaro logosu: çizgiler yazının renginde, yıldızı lila */
+  .logo {
+    display: inline-flex;
+    flex: none;
+    width: 1.6em;
+    height: 1.6em;
+    margin-block: -0.3em;
+  }
+  .logo :global(svg) {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .code {
+    margin-top: 14px;
+    font-size: var(--fs-small);
+    color: var(--mute);
+  }
+  .code span {
+    display: inline-block;
+    padding-block: 4px;
+    border-bottom: 1px dashed var(--line-2);
+  }
+  .go-wrap {
+    position: relative;
+    align-self: flex-start;
+    margin-top: 14px;
+  }
+  .go {
+    font-size: var(--fs-small);
+  }
+
+  /*
+    Sayfa önizlemesi: bağlantının altında küçük bir tarayıcı penceresi gibi açılır (kartın kendi yazısını örtmesin diye altta) (adres çubuğu + sayfanın görüntüsü),
+    köşelerinde yazılardaki vizör işaretleri. Yalnızca fareyle gelinince ya da klavyeyle odaklanınca.
+  */
+  .peek {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 14px);
+    z-index: 5;
+    width: min(336px, 80vw);
+    margin: 0;
+    padding: 8px;
+    background: var(--card);
+    border: 1px solid var(--line-2);
+    border-radius: 4px;
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.6);
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 -10px;
+    scale: 0.96;
+    transform-origin: 20% 0;
+    pointer-events: none;
+    transition:
+      opacity 0.35s var(--ease),
+      translate 0.5s var(--ease),
+      scale 0.5s var(--ease),
+      visibility 0s 0.35s;
+  }
+  .peek-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 2px 8px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--mute);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .peek-bar b {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
+  }
+  .peek-bar span {
+    margin-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .peek img {
+    display: none;
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+  }
+  /* gökyüzünün saatine uyan görüntü */
+  :global(:root:not([data-sky='dusk']):not([data-sky='day'])) .peek .when-night,
+  :global([data-sky='dusk']) .peek .when-dusk,
+  :global([data-sky='day']) .peek .when-day {
+    display: block;
+  }
+  .peek .c {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 0 solid var(--accent);
+  }
+  .peek .tl {
+    left: -6px;
+    top: -6px;
+    border-width: 1px 0 0 1px;
+  }
+  .peek .tr {
+    right: -6px;
+    top: -6px;
+    border-width: 1px 1px 0 0;
+  }
+  .peek .bl {
+    left: -6px;
+    bottom: -6px;
+    border-width: 0 0 1px 1px;
+  }
+  .peek .br {
+    right: -6px;
+    bottom: -6px;
+    border-width: 0 1px 1px 0;
+  }
+  @media (hover: hover) {
+    .go-wrap:hover .peek,
+    .go-wrap:has(.go:focus-visible) .peek {
+      opacity: 1;
+      visibility: visible;
+      translate: 0 0;
+      scale: 1;
+      transition:
+        opacity 0.35s var(--ease),
+        translate 0.5s var(--ease),
+        scale 0.5s var(--ease),
+        visibility 0s;
+    }
+  }
+
   @media (max-width: 860px) {
     .soon {
       grid-template-columns: repeat(2, minmax(0, 1fr));

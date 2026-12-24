@@ -8,8 +8,9 @@
  * Nasıl: derleme bittiğinde hazır HTML okunur, sayfanın içindeki her betiğin özeti (SHA-256) alınır ve
  * izin listesine yazılır. Sayfadaki bir betik değişirse özet de kendiliğinden değişir; elle bakım gerekmez.
  *
- * Ana sayfaya, yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler) ve commit gezegenine uygulanır: galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların
- * politikası ayrı düşünülmelidir. (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
+ * Ana sayfaya, yönetim kapısına (/gate/, /en/gate/; aynı iskelet, aynı izinler), commit gezegenine ve atölyeye uygulanır:
+ * galaksi ve yazı sayfaları Spotify gibi dış kaynaklar kullanır, onların politikası ayrı düşünülmelidir.
+ * (Astro'nun kendi `security.csp` ayarı bütün siteye uygulandığı için kullanılmadı.)
  * `frame-ancestors` ve `X-Frame-Options` <meta> ile verilemez; onlar için sunucu başlığı gerekir.
  */
 import { createHash } from 'node:crypto';
@@ -28,6 +29,11 @@ const INSIGHTS_BEACON = 'https://cloudflareinsights.com';
 */
 const PLANET_PAGES = ['planet/index.html', 'en/planet/index.html'];
 const PLANET_DATA = 'https://raw.githubusercontent.com';
+/*
+  Atölye (/workshop/, /en/workshop/; Planedaro) hiçbir dış kökene bağlanmaz; yalnızca iki ek izni vardır:
+  boyama worker'ı dosyanın içinden blob: adresiyle başlar, kart ve gezegen önizlemeleri blob: resimlerdir.
+*/
+const WORKSHOP_PAGES = ['workshop/index.html', 'en/workshop/index.html'];
 
 /**
  * @param {{ pages?: string[], form?: string }} [options]
@@ -36,7 +42,7 @@ const PLANET_DATA = 'https://raw.githubusercontent.com';
  * @returns {import('astro').AstroIntegration}
  */
 export default function homeCsp({
-  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html', ...PLANET_PAGES],
+  pages = ['index.html', 'en/index.html', 'gate/index.html', 'en/gate/index.html', ...PLANET_PAGES, ...WORKSHOP_PAGES],
   form = '',
 } = {}) {
   const formOrigin = form ? new URL(form).origin : '';
@@ -46,6 +52,7 @@ export default function homeCsp({
       'astro:build:done': async ({ dir, logger }) => {
         for (const page of pages) {
           const planet = PLANET_PAGES.includes(page);
+          const workshop = WORKSHOP_PAGES.includes(page);
           const file = fileURLToPath(new URL(page, dir));
           const html = await readFile(file, 'utf8');
           const hashes = new Set();
@@ -63,10 +70,10 @@ export default function homeCsp({
             `script-src 'self' ${[...hashes].join(' ')}${ts}${planet ? ` 'wasm-unsafe-eval'` : ''}`,
             // stiller sayfaya gömülüdür ve öğelerde style özelliği kullanılır (yıldızların yeri, gecikmeler)
             `style-src 'self' 'unsafe-inline'`,
-            `img-src 'self' data:`,
+            `img-src 'self' data:${workshop ? ' blob:' : ''}`,
             `font-src 'self'`,
             `connect-src 'self'${to}${planet ? ` ${PLANET_DATA}` : ''}`,
-            `worker-src 'self'`,
+            `worker-src 'self'${workshop ? ' blob:' : ''}`,
             `frame-src ${formOrigin ? TURNSTILE : `'none'`}`,
             `object-src 'none'`,
             `base-uri 'self'`,

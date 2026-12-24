@@ -40,6 +40,12 @@ User-agent: AI2Bot
 User-agent: YouBot
 User-agent: Timpibot
 User-agent: PetalBot
+User-agent: MistralAI-Training
+Disallow: /
+
+# Yapay zekâ eğitimine ortak hayır: adı geçmeyen şirketler de bu tek satırı okuyabilir
+# (2026 sonunda önerilen işaret; bir tarayıcı adı değil, "bu içerikle model eğitme" tercihi)
+User-agent: __usage_ai-training
 Disallow: /
 
 Sitemap: https://zehrabetulcuhadar.com/sitemap.xml
