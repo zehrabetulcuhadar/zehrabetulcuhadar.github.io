@@ -3,9 +3,9 @@
  *
  * Nereden okur?
  *  1. SKY_DIR ortam değişkeni ya da bu deponun yanındaki ../learning-sky klasörü varsa oradan
- *     (bilgisayarda `npm run dev` derken henüz göndermediğin yazıları da görürsün).
- *  2. Yoksa GitHub'dan: sky.json + her yazının README.tr.md / README.en.md dosyası
- *     (GitHub Actions'taki yayın derlemesi bu yolu kullanır).
+ *     (bilgisayarda `npm run dev` derken henüz göndermediğin yazıları da görürsün; GitHub Actions da
+ *     depoyu .sky klasörüne tek seferde indirip bu yolu kullanır).
+ *  2. Yoksa GitHub'dan: sky.json + her yazının README.tr.md / README.en.md dosyası.
  *
  * Yalnızca status: "published" olan ve tarihi gelmiş yazılar alınır (build_sky.py ile aynı kural).
  */
