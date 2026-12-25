@@ -1405,7 +1405,9 @@ export class Galaxy {
       p.gaps.length = 0;
     }
     // ölçüm payı: 119,9 Hz de 120 sayılır
-    const every = Math.max(1, Math.floor((p.hz * 1.03) / 60)) * (this.slow ? 2 : 1);
+    // tarayıcı kendisi 30'a düşürdüyse (pil tasarrufu) bir daha yarıya inilmez: 15 kare akıcı görünmez
+    const half = this.slow && p.hz > 45;
+    const every = Math.max(1, Math.floor((p.hz * 1.03) / 60)) * (half ? 2 : 1);
     return ++p.tick % every === 0;
   }
 
