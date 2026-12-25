@@ -1504,6 +1504,7 @@ function fillReader() {
 }
 /** Yazı kapanınca klavye odağı, yazıyı açan düğmeye geri döner. */
 let readerFrom: HTMLElement | null = null;
+let coverTimer = 0;
 function openReader(planetId: string, j: number) {
   const list = posts.filter((p) => p.planet === planetId);
   const post = list[j];
@@ -1533,6 +1534,8 @@ function openReader(planetId: string, j: number) {
   root.classList.add('reading');
   setBehind(true);
   lockScroll('reader', true);
+  // açılma dairesi ekranı kaplayınca arkadaki galaksi durur (daire 0,75 sn sürer)
+  coverTimer = window.setTimeout(() => galaxy?.setCovered(true), reduce ? 0 : 800);
   readerFrom =
     document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
@@ -1546,6 +1549,8 @@ function closeReader() {
   root.classList.remove('reading');
   setBehind(false);
   lockScroll('reader', false);
+  clearTimeout(coverTimer);
+  galaxy?.setCovered(false);
   if (readerFrom?.isConnected) readerFrom.focus({ preventScroll: true });
   else (document.activeElement as HTMLElement | null)?.blur?.();
   readerFrom = null;
