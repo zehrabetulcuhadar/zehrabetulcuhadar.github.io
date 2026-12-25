@@ -76,8 +76,8 @@ Local settings go in `.env` (copy `.env.example`; `.env` is never committed). Al
 `src/data/sky.ts` reads posts while the site builds:
 
 1. From `SKY_DIR`, or from a sibling `../learning-sky` folder if it exists. Locally this shows posts that are not pushed yet.
-2. Otherwise from GitHub (`sky.json` plus each post's `README.tr.md` / `README.en.md`). The live build uses this path,
-   and a failed fetch fails the build in CI.
+   CI and the live build check that repository out into `.sky` and use this path too.
+2. Otherwise from GitHub, file by file (`sky.json` plus each post's `README.tr.md` / `README.en.md`).
 
 Only posts with `status: "published"` and a date that has arrived are shown. Publishing a post means pushing it to
 `learning-sky`; that repository then triggers this site's deploy. **Never add post content to this repository.**

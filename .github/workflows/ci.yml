@@ -19,7 +19,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
+      # Yazılar tek seferde iner: tek tek okununca GitHub ara sıra bir dosyayı vermiyor ve derleme kırılıyordu
+      - uses: actions/checkout@v4
+        with:
+          repository: zehrabetulcuhadar/learning-sky
+          path: .sky
+          persist-credentials: false
       - run: npm run build
         env:
+          SKY_DIR: .sky
           PUBLIC_CONTACT_ENDPOINT: ${{ vars.PUBLIC_CONTACT_ENDPOINT }}
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}

@@ -22,3 +22,6 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# GitHub Actions derlemede learning-sky deposunu buraya indirir
+.sky/
