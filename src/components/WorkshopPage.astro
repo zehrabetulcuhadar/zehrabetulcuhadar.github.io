@@ -8,6 +8,11 @@
   sitenin CSS'i içine karışmaz; görünüşü yalnızca --planedaro-* özellikleriyle sitenin renklerine ayarlanır
   (gökyüzünün saati değişince atölye de değişir). Dosya yalnızca bu sayfada yüklenir; ana sayfa hafif kalır.
 
+  Yüklenme: önce atölyenin ilk gezegeninin hazır resmi görünür; dosya hemen inmeye başlar ama sayfa
+  çizildikten sonra çalışır (scripts/workshop-start.ts). Atölye kurulunca resim sahnedeki yerine oturur, gerçek gezegen hazır olunca
+  silinir. Atölyenin ilk gezegeni değişirse resim de yenilenmeli: öğenin toPng({ size: 900, transparent: true })
+  çıktısı 640 piksele küçültülür (src/assets/workshop-planet.webp).
+
   Dosya henüz sitede yoksa (derlemede bakılır) tezgâhın yerinde "hazırlanıyor" notu durur ve hiçbir betik istenmez.
   Şu anki dosya Planedaro 0.2.1'den derlendi (etiket v0.2.1). Güncellemek: Planedaro'da istenen etiketi aç,
   `pnpm install`, `pnpm --filter @planedaro/kit build`, `pnpm --filter @planedaro/workshop build`; sonra
@@ -24,6 +29,7 @@ import ToTop from './home/ToTop.astro';
 import PlanedaroLogo from './home/PlanedaroLogo.astro';
 import { home } from '../data/home';
 import { workshop } from '../data/workshop';
+import poster from '../assets/workshop-planet.webp';
 import { SITE } from '../data/seo';
 import type { Lang } from '../data/sky';
 
@@ -162,6 +168,7 @@ const inner = [
   jsonld={ld}
   prefetch={['/galaxy/']}
 >
+  {ready && <link rel="modulepreload" href="/planedaro/planedaro-workshop.js" />}
   <a class="skip" href="#main">{t.skip}</a>
   <SkyBackdrop />
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -202,6 +209,7 @@ const inner = [
             ready ? (
               <>
                 <planedaro-workshop lang={lang} share-url={`${SITE}${w.path}`} hide-title />
+                <img class="poster" src={poster.src} width="640" height="640" alt="" decoding="async" />
                 <p class="wait" role="status">
                   <span class="spin" aria-hidden="true" />
                   {w.bench.loading}
@@ -328,9 +336,9 @@ const inner = [
   </div>
   <Rooftop {t} {lang} otherHref={w.other} />
   <ToTop label={t.foot.top} />
-  {ready && <script is:inline type="module" src="/planedaro/planedaro-workshop.js" />}
   <script>
     import '../scripts/home/main.ts';
+    import '../scripts/workshop-start.ts';
   </script>
 </Home>
 
@@ -472,7 +480,27 @@ const inner = [
   planedaro-workshop:not(:defined) {
     min-height: min(78vh, 760px);
     border-radius: 6px;
-    background: color-mix(in srgb, var(--card) 70%, transparent);
+    background: var(--planedaro-stage);
+  }
+  /* hazır resim: önce tezgâhın ortasında durur, atölye kurulunca sahnenin üstüne oturur (--x, --y, --w, --h betikten) */
+  .poster {
+    position: absolute;
+    inset: 0;
+    width: min(74%, 560px);
+    height: 82%;
+    margin: auto;
+    object-fit: contain;
+    pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  .poster.placed {
+    inset: var(--y) auto auto var(--x);
+    width: var(--w);
+    height: var(--h);
+    margin: 0;
+  }
+  .poster.gone {
+    opacity: 0;
   }
   .wait {
     display: none;
@@ -481,10 +509,12 @@ const inner = [
     position: absolute;
     inset: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
     gap: 12px;
-    color: var(--soft);
+    padding-bottom: 34px;
+    /* arkası her saatte koyu sahne: yazı da her saatte açık renk */
+    color: #cfd6ea;
     font-size: var(--fs-small);
   }
   .spin {
