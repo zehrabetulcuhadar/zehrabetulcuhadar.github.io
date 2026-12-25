@@ -1189,6 +1189,8 @@ export class Galaxy {
     const now = performance.now();
     // yazılımla çizen cihazda en fazla ~30 kare/sn
     if (this.software && now - this.lastFrame < 31) return;
+    // `renderNow` lastFrame'i sıfırlar: o kare hiçbir şeye takılmadan hemen çizilir
+    if (this.lastFrame && (this.covered || !this.pace(now))) return;
     const raw = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     const dt = Math.min(raw, 0.05);
@@ -1374,8 +1376,41 @@ export class Galaxy {
     if (!this.introHold || this.holdFrames++ < 4) this.renderer.render(this.scene, this.camera);
   };
 
+  private behind = false;
+  /** Yazı ekranı tamamen örtünce (true) galaksi çizilmez; kapanmaya başlayınca (false) kaldığı yerden sürer. */
+  setCovered(on: boolean) {
+    this.behind = on;
+  }
+  /** Örtülüyken bile süren gece/gündüz dönüşümü tamamlanır: sayfanın teması o karelerde değişir. */
+  private get covered() {
+    return this.behind && !this.morph && Math.abs(this.nightTarget - this.night) < 0.01;
+  }
+
+  /**
+   * Kare hızı sınırı. Ekran 120 Hz ve üstündeyse her ikinci (240 Hz'de dördüncü) yenilemede çizilir: hız 60'ın altına
+   * inmez, iş yarıya iner. Çözünürlük en alta indiği hâlde yetişemeyen cihazda (`slow`) bu da yarıya iner
+   * (60 Hz'de 30): düzensiz 40 kareden daha akıcı görünür, işlemci dinlenir. Atlama hep eşit aralıklıdır, hareket titremez.
+   */
+  private beat = { last: 0, gaps: [] as number[], hz: 60, tick: 0 };
+  private slow = false;
+  private pace(now: number) {
+    const p = this.beat;
+    const gap = now - p.last;
+    p.last = now;
+    if (gap < 100) p.gaps.push(gap);
+    if (p.gaps.length >= 60) {
+      // alt çeyrek: ağır karelerin uzattığı aralıklar değil, ekranın kendi yenileme aralığı
+      p.gaps.sort((a, b) => a - b);
+      p.hz = 1000 / Math.max(2, p.gaps[15]);
+      p.gaps.length = 0;
+    }
+    // ölçüm payı: 119,9 Hz de 120 sayılır
+    const every = Math.max(1, Math.floor((p.hz * 1.03) / 60)) * (this.slow ? 2 : 1);
+    return ++p.tick % every === 0;
+  }
+
   /** Zayıf cihazlarda kare süresi uzarsa çözünürlüğü kademeli düşürür; akıcılık keskinlikten önce gelir. */
-  private perf = { n: 0, acc: 0 };
+  private perf = { n: 0, acc: 0, late: 0, wait: 10, until: 0 };
   private tunePerf(raw: number) {
     if (this.time < 5 || document.hidden || raw > 0.25) return;
     const p = this.perf;
@@ -1387,7 +1422,18 @@ export class Galaxy {
     if (avg > 0.024 && dpr > 1) {
       this.renderer.setPixelRatio(Math.max(1, dpr - 0.5));
       this.resize();
-    }
+    } else if (this.slow) {
+      // geçici bir yavaşlık (arka planda başka iş) kalıcı olmasın: ara ara tam hız yeniden denenir, her seferinde daha seyrek
+      if (this.time > p.until) this.slow = false;
+    } else if (avg > 0.024) {
+      // üst üste iki ölçüm de yavaşsa tek bir takılma değildir
+      if (++p.late >= 2) {
+        this.slow = true;
+        p.late = 0;
+        p.until = this.time + p.wait;
+        p.wait *= 3;
+      }
+    } else p.late = 0;
   }
 
   private updateSun(dt: number) {
