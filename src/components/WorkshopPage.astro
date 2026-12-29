@@ -14,9 +14,12 @@
   çıktısı 640 piksele küçültülür (src/assets/workshop-planet.webp).
 
   Dosya henüz sitede yoksa (derlemede bakılır) tezgâhın yerinde "hazırlanıyor" notu durur ve hiçbir betik istenmez.
-  Şu anki dosya Planedaro 0.2.1'den derlendi (etiket v0.2.1). Güncellemek: Planedaro'da istenen etiketi aç,
+  Şu anki dosya Planedaro 0.3.0'dan derlendi (etiket v0.3.0). Güncellemek: Planedaro'da istenen etiketi aç,
   `pnpm install`, `pnpm --filter @planedaro/kit build`, `pnpm --filter @planedaro/workshop build`; sonra
   apps/workshop/dist-embed/ içindeki iki dosyayı public/planedaro/ içine kopyala.
+
+  packs="none": Planedaro'nun "sevimli ve oyuncak" paketini sunan kutu bu sayfada gösterilmez, çünkü o paketin
+  havası siteye uymuyor. Başka yerde o paketle yapılmış bir gezegenin bağlantısı burada yine açılır.
 */
 import fs from 'node:fs';
 import Home from '../layouts/Home.astro';
@@ -208,7 +211,7 @@ const inner = [
           {
             ready ? (
               <>
-                <planedaro-workshop lang={lang} share-url={`${SITE}${w.path}`} hide-title />
+                <planedaro-workshop lang={lang} share-url={`${SITE}${w.path}`} hide-title packs="none" />
                 <img class="poster" src={poster.src} width="640" height="640" alt="" decoding="async" />
                 <p class="wait" role="status">
                   <span class="spin" aria-hidden="true" />
@@ -464,10 +467,25 @@ const inner = [
     --planedaro-stage: radial-gradient(120% 120% at 50% 40%, #0c1226 0%, #03050b 62%, #000 100%);
     --planedaro-radius: 6px;
     --planedaro-height: min(calc(100svh - 84px), 820px);
+    container-type: inline-size;
   }
   planedaro-workshop {
     display: block;
     text-shadow: none;
+  }
+  /* telefonda durum yazısı koyu sahnenin üstünde durur: her saatte açık renk (atölyenin kendi telefon sınırı 639 piksel) */
+  @container (max-width: 639px) {
+    planedaro-workshop::part(status) {
+      color: #cfd6ea;
+    }
+  }
+  /* dar pencerede (yaklaşık 1000 piksel) dört sekme yan yana sığsın, adları birbirine değmesin */
+  @container (min-width: 780px) and (max-width: 1020px) {
+    planedaro-workshop::part(tab) {
+      gap: 4px;
+      padding-inline: 3px;
+      font-size: 0.82em;
+    }
   }
   :global([data-sky='day']) .bench {
     --planedaro-on-accent: #fff;
