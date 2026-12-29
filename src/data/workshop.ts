@@ -68,11 +68,11 @@ export const workshop: Record<Lang, WorkshopCopy> = {
         },
         {
           name: 'Düzenle',
-          text: 'Gezegenin üstündeki bir şeye dokun: sürükleyip taşı, halkasıyla döndür ve büyüt, rengini ya da malzemesini değiştir, çoğalt, sil. Listeden yeni eşya ekle, iki eşyanın arasına boru, çit ya da köprü çek. Elinle koyduğun her şey yeniden karıştırınca da yerinde kalır; her adım geri alınır.',
+          text: 'Gezegenin üstündeki bir şeye dokun: sürükleyip taşı, halkasıyla döndür ve büyüt, rengini ya da malzemesini değiştir, çoğalt, sil. Listeden yeni eşya ekle, iki eşyanın arasına boru, çit ya da köprü çek. Gezegenin kendisine şapka, kulaklık ya da gözlük tak, halkasını değiştir, kutuplarına ışık koy; dokununca ne olacağını da sen seç: parçalanıp toplanabilir, tohumdan doğabilir. Elinle koyduğun her şey yeniden karıştırınca da yerinde kalır; her adım geri alınır.',
         },
         {
           name: 'Al ve paylaş',
-          text: 'Doğum kartını, resmini, 3B modelini ya da tarifini indir. Bağlantıyı paylaş, açan aynı gezegeni görür. Rafına koy; rafın senin galaksin olur, onu da indirebilirsin.',
+          text: 'Doğum kartını, resmini, 3B modelini ya da tarifini indir. Bağlantıyı paylaş, açan aynı gezegeni görür. Rafına koy; rafın senin galaksin olur, onu da indirebilirsin. Raftaki iki gezegeni birleştirirsen ikisine de benzeyen yeni bir gezegen çıkar.',
         },
       ],
       privacy:
@@ -118,11 +118,11 @@ export const workshop: Record<Lang, WorkshopCopy> = {
         },
         {
           name: 'Edit',
-          text: 'Touch anything on the planet: drag it somewhere else, turn and size it with its ring, change its colour or material, duplicate it, delete it. Add new things from the list, or join two of them with a pipe, a fence or a bridge. What you place by hand stays when you shuffle again, and every step can be undone.',
+          text: 'Touch anything on the planet: drag it somewhere else, turn and size it with its ring, change its colour or material, duplicate it, delete it. Add new things from the list, or join two of them with a pipe, a fence or a bridge. Give the planet itself a hat, headphones or glasses, change its ring, put polar lights over its poles, and choose what happens when it is tapped: it can break apart and come back together, or grow from a seed. What you place by hand stays when you shuffle again, and every step can be undone.',
         },
         {
           name: 'Keep and share',
-          text: 'Download its birth card, picture, 3D model or recipe. Share the link and whoever opens it sees the same planet. Put it on your shelf; your shelf becomes your galaxy, and you can download that too.',
+          text: 'Download its birth card, picture, 3D model or recipe. Share the link and whoever opens it sees the same planet. Put it on your shelf; your shelf becomes your galaxy, and you can download that too. Cross two planets from the shelf and you get a new one that takes after both.',
         },
       ],
       privacy:
